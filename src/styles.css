@@ -1544,3 +1544,6 @@ table.report th {
   color: var(--muted);
   font-weight: 600;
 }
+.legal-grid .field {
+  flex: 1 1 140px;
+}

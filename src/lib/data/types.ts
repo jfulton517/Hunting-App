@@ -25,6 +25,14 @@ export interface Stand extends Base {
   facing?: Compass8 | null;
   /** Wind directions (FROM) this stand can be hunted on, worked out from `facing` */
   winds: Compass8[];
+  /** Main food near the stand, weighted by season */
+  food?: FoodType | null;
+  /** Lay of the land, for thermals */
+  terrain?: Terrain | null;
+  /** Direction from the stand to where deer bed */
+  bedding?: Compass8 | null;
+  /** Direction you walk in from */
+  access?: Compass8 | null;
   kind: 'stand' | 'blind';
   notes: string;
 }
@@ -38,6 +46,9 @@ export interface Camera extends Base {
   lon: number | null;
   notes: string;
 }
+
+export type FoodType = 'acorns' | 'ag_standing' | 'ag_cut' | 'food_plot' | 'browse' | 'water' | 'none';
+export type Terrain = 'ridge' | 'hillside' | 'bottom' | 'flat';
 
 export type AgeClass = 'young' | 'mid-age' | 'mature' | 'unknown';
 
@@ -110,9 +121,43 @@ export interface UserSettings {
   weeks: number;
   rutPeak: string | null; // "MM-DD"
   aiTier: AiTier;
+  /** Legal shooting time: minutes before sunrise / after sunset (negative = before sunset) */
+  legalDeerBefore: number;
+  legalDeerAfter: number;
+  legalTurkeyBefore: number;
+  legalTurkeyAfter: number;
+  /** Firearm (gun) season for deer, "YYYY-MM-DD": brings hunting pressure */
+  firearmStart: string | null;
+  firearmEnd: string | null;
+  /** Public land gets heavier, weekend-driven pressure */
+  publicLand: boolean;
+  herdDensity: 'low' | 'medium' | 'high' | null;
+  buckDoeRatio: 'balanced' | 'doe_heavy' | 'buck_heavy' | null;
+  /** Local peak spring gobbling "MM-DD" (overrides the latitude estimate) */
+  gobblePeak: string | null;
+  /** Where turkeys roost from your usual setup */
+  roostDir: Compass8 | null;
+  roostYards: number | null;
 }
 
-export const DEFAULT_SETTINGS: UserSettings = { species: 'deer', weeks: 6, rutPeak: null, aiTier: 'off' };
+export const DEFAULT_SETTINGS: UserSettings = {
+  species: 'deer',
+  weeks: 6,
+  rutPeak: null,
+  aiTier: 'off',
+  legalDeerBefore: 30,
+  legalDeerAfter: 30,
+  legalTurkeyBefore: 30,
+  legalTurkeyAfter: 0,
+  firearmStart: null,
+  firearmEnd: null,
+  publicLand: false,
+  herdDensity: null,
+  buckDoeRatio: null,
+  gobblePeak: null,
+  roostDir: null,
+  roostYards: null,
+};
 
 export type HuntEventKind = 'saw_buck' | 'saw_doe' | 'saw_target' | 'buck_hung_up' | 'heard_gobble' | 'saw_turkey' | 'called' | 'bumped' | 'moved' | 'harvest';
 

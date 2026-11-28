@@ -3,6 +3,7 @@
 import type { Camera, Deer, SightingConditions, Stand } from './data/types';
 import type { DayForecast } from './forecast';
 import { distanceM, formatDistance, targetIsDownwind } from './geo';
+import { beddingFactor } from './standFactors';
 import { compass, compass8, type Compass8, type HourWeather } from './weather';
 import { DAY, HOUR, MINUTE } from './time';
 
@@ -201,6 +202,7 @@ function pickStand(camera: Camera | null, stands: Stand[], windDeg: number | nul
     .filter(({ s, d }) => (d != null ? d <= 1200 : s.place_id != null && s.place_id === camera.place_id));
   const ok = nearby.filter(({ s }) => {
     if (dir && s.winds.length && !s.winds.includes(dir)) return false;
+    if (windDeg != null && s.bedding && beddingFactor(s, windDeg)!.delta < 0) return false;
     if (windDeg != null && camera.lat != null && s.lat != null && s.lon != null && targetIsDownwind({ lat: s.lat, lon: s.lon }, { lat: camera.lat, lon: camera.lon! }, windDeg)) return false;
     return true;
   });

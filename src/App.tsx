@@ -14,6 +14,7 @@ import { bestDays, buildForecast } from './lib/forecast';
 import type { Place } from './lib/location';
 import { load, save } from './lib/storage';
 import { useOnline } from './lib/useOnline';
+import { prefsFromSettings } from './lib/prefs';
 import { formatTime, HOUR } from './lib/time';
 import { fetchForecast, fetchNormals, type HourWeather, type Normals, type WeatherForecast } from './lib/weather';
 
@@ -141,17 +142,18 @@ function Main() {
   }, []);
 
   const { weather, normals, loading, error } = useWeather(place, reloadTick);
+  const prefs = useMemo(() => prefsFromSettings(settings), [settings]);
 
   const forecast = useMemo(() => {
     if (!place) return null;
-    return buildForecast({ lat: place.lat, lon: place.lon, species, weather, normals, days: settings.weeks * 7, now, rutPeak: settings.rutPeak });
-  }, [place, species, weather, normals, settings.weeks, settings.rutPeak, now]);
+    return buildForecast({ lat: place.lat, lon: place.lon, species, weather, normals, days: settings.weeks * 7, now, rutPeak: settings.rutPeak, gobblePeak: settings.gobblePeak, prefs });
+  }, [place, species, weather, normals, settings.weeks, settings.rutPeak, settings.gobblePeak, prefs, now]);
   // Target-buck recommendations are always for deer, whichever species the forecast tab shows.
   const deerForecast = useMemo(() => {
     if (!place) return null;
     if (species === 'deer') return forecast;
-    return buildForecast({ lat: place.lat, lon: place.lon, species: 'deer', weather, normals, days: 16, now, rutPeak: settings.rutPeak });
-  }, [place, species, forecast, weather, normals, now, settings.rutPeak]);
+    return buildForecast({ lat: place.lat, lon: place.lon, species: 'deer', weather, normals, days: 16, now, rutPeak: settings.rutPeak, prefs });
+  }, [place, species, forecast, weather, normals, now, settings.rutPeak, prefs]);
 
   const wxMap = useMemo(() => new Map<number, HourWeather>((weather?.hours ?? []).map((h) => [h.time, h])), [weather]);
   const topKeys = useMemo(() => new Set(forecast ? bestDays(forecast.days.filter((d) => !d.estimated), 3).map((d) => d.key) : []), [forecast]);

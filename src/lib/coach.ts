@@ -2,11 +2,14 @@
 // buck pattern and what the hunter has logged so far into concrete advice — what to do now,
 // when to call (and how), whether to stay or move, scent control and attractants.
 // Pure functions so the advice is testable and works offline.
-import type { Camera, Deer, HuntEvent, Stand } from './data/types';
+import type { Camera, Deer, Hunt, HuntEvent, Sighting, Stand } from './data/types';
+import type { Compass8 } from './weather';
+import { accessAdvice, beddingFactor, cameraTrendFactor, foodFactor, restFactor, thermalFactor, type StandFactor } from './standFactors';
+import { angleDiff } from './geo';
 import type { DayForecast } from './forecast';
 import { distanceM, formatDistance, targetIsDownwind } from './geo';
 import type { DeerPattern, TimeBin } from './patterns';
-import { legalWindow, type Species } from './scoring';
+import type { Species } from './scoring';
 import type { SeasonPhase } from './season';
 import { formatHour, formatTime, HOUR, MINUTE } from './time';
 import { compass, compass8, type HourWeather } from './weather';
@@ -35,6 +38,8 @@ export interface CallPlan {
 
 export interface StandOption {
   stand: Stand;
+  /** No problems flagged (wind, scent toward target or bedding, pressure, thermals) */
+  ok: boolean;
   windOk: boolean;
   targetSafe: boolean; // scent won't blow toward the target's camera
   nearTargetM: number | null;
@@ -73,6 +78,14 @@ export interface CoachInput {
   tz: string;
   /** What hunters have actually seen from each stand (learned from the hunt log) */
   standStats?: Map<string, { hunts: number; perHour: number; ratio: number }>;
+  /** Past hunts (for stand rest / pressure) */
+  hunts?: Hunt[];
+  /** Trail-cam photos (for activity trends at each stand's camera) */
+  sightings?: Sighting[];
+  herd?: { density: 'low' | 'medium' | 'high' | null; ratio: 'balanced' | 'doe_heavy' | 'buck_heavy' | null };
+  roost?: { dir: Compass8; yards: number | null } | null;
+  /** Hunting pressure note (gun season / public land), if any */
+  pressureNote?: string | null;
 }
 
 const hourOf = (t: number) => Math.floor(t / HOUR) * HOUR;
@@ -86,7 +99,7 @@ function wxAt(wx: Map<number, HourWeather>, t: number) {
 
 function huntPhase(input: CoachInput): { key: string; label: string } {
   const { now, day, species, startedAt } = input;
-  const [l0, l1] = legalWindow(species, day.sun);
+  const [l0, l1] = day.legal;
   const sr = day.sun.sunrise;
   const ss = day.sun.sunset;
   if (now > l1) return { key: 'walkout', label: 'Walk out' };
@@ -275,14 +288,32 @@ export function rankStands(input: CoachInput, t: number): StandOption[] {
       // Learned from the hunt log: stands where hunters actually see more deer rank higher.
       const learned = input.standStats?.get(s.id);
       if (learned) score += Math.max(-1.5, Math.min(1.5, (learned.ratio - 1) * 2));
+      const extra: StandFactor[] = [];
+      if (input.species === 'deer') {
+        for (const fct of [
+          beddingFactor(s, deg),
+          restFactor(s, input.hunts ?? [], t),
+          foodFactor(s.food, input.day.phase.key, bin, w?.tempF ?? null, w?.snowDepthIn ?? 0),
+          thermalFactor(s.terrain, t, sr, ss),
+          cameraTrendFactor(s, input.cameras, input.sightings ?? [], t),
+        ])
+          if (fct) extra.push(fct);
+      } else {
+        const rest = restFactor(s, input.hunts ?? [], t);
+        if (rest) extra.push(rest);
+      }
+      score += extra.reduce((sum, x) => sum + x.delta, 0);
       const why = [
         !dir ? 'Light and variable wind.' : windOk ? `${dir} wind works here.` : `Wrong wind (${dir}) for this stand.`,
         input.standStats?.get(s.id) ? `Your hunts here: ${input.standStats.get(s.id)!.perHour.toFixed(1)} seen an hour over ${input.standStats.get(s.id)!.hunts} hunt${input.standStats.get(s.id)!.hunts === 1 ? '' : 's'}.` : '',
         cam && near === 0 && cam.stand_id === s.id ? `Watches ${cam.name}, where your target shows up.` : cam && near != null ? `${formatDistance(near)} from ${cam.name}${targetSafe ? '' : ', but your scent would drift toward it'}.` : '',
+        ...extra.filter((x) => x.bad).map((x) => x.text),
+        ...extra.filter((x) => !x.bad && x.delta > 0).map((x) => x.text),
       ]
         .filter(Boolean)
         .join(' ');
-      return { stand: s, windOk, targetSafe, nearTargetM: near, score, why };
+      const ok = windOk && targetSafe && !extra.some((x) => x.bad && x.delta <= -1);
+      return { stand: s, ok, windOk, targetSafe, nearTargetM: near, score, why };
     })
     .sort((a, b) => b.score - a.score);
 }
@@ -352,15 +383,17 @@ export function coach(input: CoachInput): CoachAdvice {
   const season = day.phase;
   const w = wxAt(input.wx, now);
   const wind = w ? { deg: w.windDirDeg, mph: w.windMph } : null;
-  const [l0, l1] = legalWindow(species, day.sun);
+  const [l0, l1] = day.legal;
   const calling = species === 'deer' ? deerCalling(input, phase.key, season, w?.windMph ?? 5) : turkeyCalling(input, phase.key, season, w?.windMph ?? 5);
   const stands = rankStands(input, now);
   const alerts: CoachAlert[] = [];
   const tips: Tip[] = [];
 
   // Approach route: walk with the wind in your face so your scent trails behind you.
-  const approach =
-    wind && wind.mph >= 2
+  const standAccess = stand ? accessAdvice(stand, wind && wind.mph >= 2 ? wind.deg : null) : null;
+  const approach = standAccess
+    ? standAccess
+    : wind && wind.mph >= 2
       ? `Wind is from the ${compass(wind.deg)}. Walk in from the ${compass((wind.deg + 180) % 360)} side with the wind in your face, and avoid crossing trails or fields deer will use${species === 'deer' ? ' this morning' : ''}.`
       : 'Light and variable wind: take the quietest route and avoid crossing bedding areas and food sources.';
 
@@ -481,6 +514,30 @@ export function coach(input: CoachInput): CoachAdvice {
   if (input.startedAt && now - input.startedAt > 3 * HOUR && !events.some((e) => ['saw_buck', 'saw_doe', 'saw_target', 'heard_gobble', 'saw_turkey'].includes(e.kind)) && phase.key === 'midday')
     tips.push({ category: 'stand', text: 'Slow sit. Use the midday lull to move closer to bedding or a pinch point with a good wind, rather than waiting where nothing\'s moving.' });
 
+  if (input.pressureNote) tips.unshift({ category: 'stand', text: input.pressureNote });
+  if (w && species === 'deer') {
+    const w3 = wxAt(input.wx, now - 3 * HOUR);
+    const shift = w3 && w3.windMph >= 3 && w.windMph >= 3 ? angleDiff(w3.windDirDeg, w.windDirDeg) : 0;
+    if (w.gustMph - w.windMph > 12 || shift > 60)
+      alerts.push({ id: `swirl-${hourOf(now)}`, level: 'warn', text: `Swirling wind (${shift > 60 ? `shifted ${Math.round(shift)}° in 3 hours` : `gusts to ${Math.round(w.gustMph)} mph`}). Check it often with powder or milkweed, and favor a stand with a backup wind.` });
+    if ((w.snowDepthIn ?? 0) >= 1) tips.push({ category: 'now', text: 'Snow on the ground: read fresh tracks on your walk in. Deer burn more energy and feed in daylight, so stay later on afternoon sits.' });
+    if (w.weatherCode === 45 || w.weatherCode === 48 || (w.visibilityM != null && w.visibilityM < 1000)) tips.push({ category: 'now', text: 'Fog keeps deer moving later into the morning. Stay put until it lifts.' });
+  }
+  if (species === 'deer' && input.herd) {
+    const { density, ratio } = input.herd;
+    if (ratio === 'doe_heavy') tips.push({ category: 'calling', text: "Lots of does here, so bucks don't have to search. Rattling works less; soft grunts and estrus bleats are better, and hunt doe bedding during the rut." });
+    if ((ratio === 'balanced' || ratio === 'buck_heavy') && ['prerut', 'seeking', 'peak', 'secondrut'].includes(season.key))
+      tips.push({ category: 'calling', text: 'A balanced buck-to-doe ratio means real competition, so rattling and grunting draw bucks well now.' });
+    if (density === 'low') tips.push({ category: 'calling', text: 'Low deer numbers: call a little more often, and give each sit time. Bucks may come from farther away.' });
+    if (density === 'high') tips.push({ category: 'stand', text: 'Lots of deer means lots of eyes and noses. Extra care on your entry route and with scent pays off.' });
+  }
+  if (species === 'turkey' && input.roost && ['prep', 'walkin', 'roost', 'settle', 'flydown'].includes(phase.key)) {
+    const away = compass((({ N: 0, NE: 45, E: 90, SE: 135, S: 180, SW: 225, W: 270, NW: 315 } as Record<string, number>)[input.roost.dir] + 180) % 360);
+    tips.unshift({
+      category: 'now',
+      text: `Birds roost to the ${input.roost.dir}${input.roost.yards ? ` about ${input.roost.yards} yards out` : ''}. Set up 100–150 yards from the roost, toward where they go after fly-down, and come in from the ${away} without a light.`,
+    });
+  }
   tips.push(...attractantTips(species, season));
   if (phase.key !== 'prep') tips.push(...scentTips(species, wind?.mph ?? null).slice(-1));
   tips.push(...SAFETY);

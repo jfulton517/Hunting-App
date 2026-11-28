@@ -43,6 +43,14 @@ Start a hunt when you reach your stand, and the coach updates every 20 seconds u
 - Anything logged without signal is queued on the phone and syncs to your account automatically when service returns. Repeated edits collapse into one, and nothing is dropped if your login expired in the woods.
 - The Hunt tab's **Ready for no service?** checklist confirms that the app, forecast, and your data are saved before you head out. **Ask the coach** (AI) is the only part that needs signal.
 
+## What goes into the prediction
+
+**Hourly Huntability:** time of day around sunrise and sunset, solunar periods and moon phase (including a bright moon setting at dawn), barometric pressure and its trend, temperature against the historical normal and day-to-day drops, cold fronts, wind speed, **gusty or shifting (swirling) wind**, rain, **fresh snow and snow cover**, **fog and heavy overcast** (which stretch morning movement), rut or gobbling phase (with your local dates), **gun-season pressure** (opening days, the rest of the season, public-land weekends), and your **legal shooting minutes**.
+
+**Stand choice (coach and recommendations):** the wind against the direction each stand faces, keeping scent off your target buck's camera and **out of the bedding area**, your **walk-in route**, **how recently the stand was hunted**, **the food nearby** weighted by season, time of day and cold, **terrain thermals** (ridge, hillside, bottom), **the stand's camera activity trend**, and **deer seen per hour from your hunt log**.
+
+**Coaching:** calling adjusted for **deer numbers and buck-to-doe ratio**, turkey setups from **where birds roost**, plus pressure, snow, and fog tips.
+
 ## Accounts, trail cameras & target bucks
 
 - **1–10 Huntability** scores, hour by hour and per day, in the style of HuntWise's HuntCast. 8 or higher is a great time to hunt.

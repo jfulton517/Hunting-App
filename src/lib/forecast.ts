@@ -1,5 +1,5 @@
 import { moonEvents, moonPhase, solunarPeriods, sunDay, type MoonEvent, type MoonPhaseInfo, type SunDay } from './astro';
-import { scoreHour, type Factor, type HourScore, type Species } from './scoring';
+import { legalWindow, scoreHour, type Factor, type ForecastPrefs, type HourScore, type Species } from './scoring';
 import { deerPhase, turkeyPhase, type SeasonPhase } from './season';
 import { DAY, HOUR, dateKey, localMidnight, localNoon } from './time';
 import { normalFor, type HourWeather, type Normals, type WeatherForecast } from './weather';
@@ -47,6 +47,8 @@ export interface DayForecast {
   normal: { highF: number; lowF: number } | null;
   tempAnomaly: number | null;
   highlights: Highlight[];
+  /** Legal shooting window for this day, from the user's settings */
+  legal: [number, number];
   /** Mean wind direction (from) during the morning / evening windows, degrees */
   windDir: { morning: number | null; evening: number | null };
 }
@@ -61,6 +63,8 @@ export interface ForecastInput {
   now?: number;
   timezone?: string;
   rutPeak?: string | null; // "MM-DD"
+  gobblePeak?: string | null; // "MM-DD"
+  prefs?: ForecastPrefs;
 }
 
 const avg = (a: number[]) => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0);
@@ -143,7 +147,8 @@ export function buildForecast(input: ForecastInput): { tz: string; days: DayFore
     const sun = sunDay(noon, input.lat, input.lon);
     const moon = moonPhase(noon);
     const mEvents = moonEvents(midnight - 4 * HOUR, nextMidnight + 4 * HOUR, input.lat, input.lon);
-    const phase = input.species === 'deer' ? deerPhase(noon, input.lat, input.rutPeak) : turkeyPhase(noon, input.lat);
+    const phase = input.species === 'deer' ? deerPhase(noon, input.lat, input.rutPeak) : turkeyPhase(noon, input.lat, input.gobblePeak);
+    const prefs: ForecastPrefs = { ...input.prefs, tz };
 
     const dayWx: HourWeather[] = [];
     for (let t = midnight; t < nextMidnight; t += HOUR) {
@@ -158,6 +163,8 @@ export function buildForecast(input: ForecastInput): { tz: string; days: DayFore
     for (let t = midnight; t < nextMidnight; t += HOUR) {
       const wx = hasWx ? (wxByTime.get(t) ?? null) : null;
       const prev3 = [1, 2, 3].map((k) => wxByTime.get(t - k * HOUR)?.precipIn ?? 0).reduce((a, b) => a + b, 0);
+      let snowPrev24h = 0;
+      for (let k = 1; k <= 24; k++) snowPrev24h += wxByTime.get(t - k * HOUR)?.snowIn ?? 0;
       hours.push(
         scoreHour(input.species, {
           t,
@@ -170,6 +177,8 @@ export function buildForecast(input: ForecastInput): { tz: string; days: DayFore
           moon,
           phase,
           tempAnomaly,
+          prefs,
+          snowPrev24h,
         }),
       );
     }
@@ -227,6 +236,7 @@ export function buildForecast(input: ForecastInput): { tz: string; days: DayFore
       normal,
       tempAnomaly,
       highlights: highlightsFor(windowHours, partial, input.species),
+      legal: legalWindow(input.species, sun, prefs),
       windDir: { morning: dirs(morning), evening: dirs(evening) },
     });
   }

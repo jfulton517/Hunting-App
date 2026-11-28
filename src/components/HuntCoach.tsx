@@ -5,6 +5,8 @@ import { newId, type Hunt, type HuntEvent, type HuntEventKind, type HuntOutcome,
 import { load, save as saveLocal } from '../lib/storage';
 import { DAY, formatTime, HOUR, MINUTE } from '../lib/time';
 import { useDeerAnalysis } from '../lib/useDeerAnalysis';
+import { prefsFromSettings } from '../lib/prefs';
+import { huntingPressure } from '../lib/scoring';
 import { useAppCached, useOnline } from '../lib/useOnline';
 import { compass, hpaToInHg } from '../lib/weather';
 import type { ForecastCtx } from './CameraInsights';
@@ -30,6 +32,7 @@ const CATEGORY_LABEL: Partial<Record<TipCategory, string>> = {
   decoy: 'Decoys',
   wind: 'Wind & thermals',
   stand: 'Stand strategy',
+  calling: 'Calling for this herd',
   safety: 'Safety',
 };
 
@@ -254,9 +257,14 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
             events: active?.events ?? [],
             tz: fc.tz,
             standStats,
+            hunts: rows.hunts.filter((h) => h.ended_at),
+            sightings: rows.sightings,
+            herd: { density: settings.herdDensity, ratio: settings.buckDoeRatio },
+            roost: settings.roostDir ? { dir: settings.roostDir, yards: settings.roostYards } : null,
+            pressureNote: huntSpecies === 'deer' ? huntingPressure(now, { ...prefsFromSettings(settings), tz: fc.tz }).label : null,
           }
         : null,
-    [fc, day, huntSpecies, now, active, stand, rows.stands, rows.cameras, targetDeer, pattern, standStats],
+    [fc, day, huntSpecies, now, active, stand, rows.stands, rows.cameras, rows.hunts, rows.sightings, settings, targetDeer, pattern, standStats],
   );
   const advice = useMemo(() => (input ? coach(input) : null), [input]);
 
@@ -314,9 +322,9 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
                 <input type="radio" name="stand" checked={standId === o.stand.id} onChange={() => setStandId(o.stand.id)} />
                 <span>
                   <strong>
-                    {o.stand.name} {i === 0 && o.windOk && <span className="pill phase">Best now</span>}
+                    {o.stand.name} {i === 0 && o.ok && <span className="pill phase">Best now</span>}
                   </strong>
-                  <span className={`small ${o.windOk && o.targetSafe ? 'muted' : 'warn-text'}`}>{o.why}</span>
+                  <span className={`small ${o.ok ? 'muted' : 'warn-text'}`}>{o.why}</span>
                 </span>
               </label>
             ))}
@@ -457,7 +465,7 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
                 <strong>
                   {o.stand.name} {o.stand.id === active.stand_id && <span className="pill">You're here</span>}
                 </strong>
-                <div className={`small ${o.windOk && o.targetSafe ? 'muted' : 'warn-text'}`}>{o.why}</div>
+                <div className={`small ${o.ok ? 'muted' : 'warn-text'}`}>{o.why}</div>
               </div>
               {o.stand.id !== active.stand_id && (
                 <button

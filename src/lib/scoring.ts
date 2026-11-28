@@ -5,6 +5,7 @@
 import { solunarStrength, type MoonEvent, type MoonPhaseInfo, type SunDay } from './astro';
 import type { SeasonPhase } from './season';
 import { HOUR, MINUTE } from './time';
+import { angleDiff } from './geo';
 import { hpaToInHg, type HourWeather } from './weather';
 
 export type Species = 'deer' | 'turkey';
@@ -16,6 +17,18 @@ export interface Factor {
   score: number; // 0..1
   detail: string;
   effect: Effect;
+}
+
+/** User / property settings that change how hours are scored. */
+export interface ForecastPrefs {
+  /** Minutes before sunrise / after sunset that are legal to hunt */
+  legal?: { deer: [number, number]; turkey: [number, number] };
+  /** Gun season for deer, "YYYY-MM-DD" (local dates) */
+  firearmStart?: string | null;
+  firearmEnd?: string | null;
+  publicLand?: boolean;
+  /** Time zone of the hunting location (for local dates/weekends) */
+  tz?: string;
 }
 
 export interface HourContext {
@@ -30,6 +43,9 @@ export interface HourContext {
   phase: SeasonPhase;
   /** Day's forecast mean temp minus the historical normal (°F), if known */
   tempAnomaly: number | null;
+  prefs?: ForecastPrefs;
+  /** Snowfall (inches) in the 24 hours before t */
+  snowPrev24h?: number;
 }
 
 export interface HourScore {
@@ -56,10 +72,31 @@ const f = (key: string, label: string, score: number, detail: string): Factor =>
 });
 
 /** Legal shooting hours (typical; many states differ — always check local regs). */
-export function legalWindow(species: Species, sun: SunDay): [number, number] {
-  return species === 'deer'
-    ? [sun.sunrise - 30 * MINUTE, sun.sunset + 30 * MINUTE]
-    : [sun.sunrise - 30 * MINUTE, sun.sunset];
+export function legalWindow(species: Species, sun: SunDay, prefs?: ForecastPrefs): [number, number] {
+  const [before, after] = prefs?.legal?.[species] ?? (species === 'deer' ? [30, 30] : [30, 0]);
+  return [sun.sunrise - before * MINUTE, sun.sunset + after * MINUTE];
+}
+
+const ymd = (t: number, tz: string) => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(t));
+
+/** Hunting pressure from gun season and public-land weekends. */
+export function huntingPressure(t: number, prefs?: ForecastPrefs): { multiplier: number; middayBoost: number; label: string | null } {
+  if (!prefs?.firearmStart) return { multiplier: 1, middayBoost: 0, label: null };
+  const tz = prefs.tz ?? 'UTC';
+  const today = ymd(t, tz);
+  const end = prefs.firearmEnd ?? prefs.firearmStart;
+  if (today < prefs.firearmStart || today > end) return { multiplier: 1, middayBoost: 0, label: null };
+  const days = Math.round((Date.parse(today) - Date.parse(prefs.firearmStart)) / 86400000);
+  const weekday = new Date(today + 'T12:00:00Z').getUTCDay();
+  const weekend = weekday === 0 || weekday === 6;
+  if (days <= 2)
+    return {
+      multiplier: prefs.publicLand ? 0.95 : 1,
+      middayBoost: 0.12,
+      label: 'Opening days of gun season: other hunters push deer around. Stay put all day, because midday can be good as hunters walk out.',
+    };
+  if (prefs.publicLand && weekend) return { multiplier: 0.82, middayBoost: 0, label: 'Public-land weekend during gun season: heavy pressure. Hunt thick escape cover away from roads.' };
+  return { multiplier: prefs.publicLand ? 0.88 : 0.92, middayBoost: 0, label: 'Gun season pressure: mature deer go nocturnal. Hunt thick cover and travel routes to bedding.' };
 }
 
 function overlapMinutes(a0: number, a1: number, b0: number, b1: number) {
@@ -142,11 +179,20 @@ function precipFactor(ctx: HourContext, species: Species): Factor {
 function deerActivity(ctx: HourContext, mid: number): { value: number; factors: Factor[]; notes: string[] } {
   const { sun, moon, phase } = ctx;
   const notes: string[] = [];
-  const morning = gauss(mid - (sun.sunrise + 20 * MINUTE), 70 * MINUTE);
+  const fog = !!ctx.wx && (ctx.wx.weatherCode === 45 || ctx.wx.weatherCode === 48 || (ctx.wx.visibilityM != null && ctx.wx.visibilityM < 1000));
+  const gloomy = fog || (ctx.wx?.cloudCover ?? 0) > 85;
+  // Fog and heavy overcast keep the light low, so deer stay on their feet later into the morning.
+  const morningWidth = gloomy ? 100 : 70;
+  // A bright moon setting near sunrise means deer fed all night, so dawn movement is shorter.
+  const moonSetsAtDawn = moon.illumination > 0.7 && ctx.moonEvents.some((e) => e.type === 'set' && Math.abs(e.time - sun.sunrise) < HOUR);
+  let morning = gauss(mid - (sun.sunrise + (gloomy ? 40 : 20) * MINUTE), morningWidth * MINUTE);
+  if (moonSetsAtDawn) morning *= 0.88;
   const evening = gauss(mid - (sun.sunset - 30 * MINUTE), 70 * MINUTE);
+  if (gloomy && morning > 0.3 && mid > sun.sunrise) notes.push(fog ? 'Fog keeps the light low, so morning movement lasts longer.' : 'Heavy overcast stretches morning movement later.');
+  if (moonSetsAtDawn && morning > 0.5) notes.push('A bright moon setting at dawn means deer fed all night. Expect a short morning flurry.');
   const isNight = mid < sun.civilDawn || mid > sun.civilDusk;
   const cloud = ctx.wx?.cloudCover ?? 50;
-  let midday = 0.18 + phase.middayBoost + 0.12 * (cloud / 100);
+  let midday = 0.18 + phase.middayBoost + 0.12 * (cloud / 100) + huntingPressure(mid, ctx.prefs).middayBoost;
   // Bitter cold pushes deer to feed in the warmest part of the afternoon.
   if (ctx.wx && ctx.wx.tempF < 25 && mid > sun.solarNoon && mid < sun.sunset) midday += 0.12;
   if (isNight) midday = 0.35;
@@ -224,6 +270,14 @@ function deerWind(ctx: HourContext): Factor {
   else if (w <= 20) [s, d] = [0.5, 'Windy. Deer are nervous and bed in leeward cover.'];
   else [s, d] = [0.25, 'Very windy, so movement drops sharply.'];
   if (g > 30) s -= 0.15;
+  // Gusty or shifting wind swirls scent, so deer pick hunters off more easily.
+  const prev = ctx.wx3hAgo;
+  const shift = prev && prev.windMph >= 3 && w >= 3 ? angleDiff(prev.windDirDeg, ctx.wx!.windDirDeg) : 0;
+  const swirling = g - w > 12 || shift > 60;
+  if (swirling) {
+    s -= 0.15;
+    d += ` ${shift > 60 ? `The wind has shifted ${Math.round(shift)}° in 3 hours` : 'Gusty'}, so expect it to swirl. Check the wind often.`;
+  }
   return f('wind', 'Wind', s, `${Math.round(w)} mph${g > w + 8 ? `, gusts ${Math.round(g)}` : ''}. ${d}`);
 }
 
@@ -311,7 +365,7 @@ const NEUTRAL_WEATHER = 0.72;
 
 export function scoreHour(species: Species, ctx: HourContext): HourScore {
   const mid = ctx.t + 30 * MINUTE;
-  const [l0, l1] = legalWindow(species, ctx.sun);
+  const [l0, l1] = legalWindow(species, ctx.sun, ctx.prefs);
   const legal = overlapMinutes(ctx.t, ctx.t + HOUR, l0, l1) >= 20;
   const fall = 'season' in ctx.phase && (ctx.phase as { season: string }).season !== 'spring';
 
@@ -345,6 +399,19 @@ export function scoreHour(species: Species, ctx: HourContext): HourScore {
     if (worst < 0.3) weather = Math.min(weather, 0.35 + worst);
     factors.push(...weighted.map(([fa]) => fa));
 
+    // Snow: fresh snow gets deer moving; snow cover plus cold pushes them to food in daylight.
+    if (species === 'deer') {
+      const depth = ctx.wx.snowDepthIn ?? 0;
+      if ((ctx.snowPrev24h ?? 0) >= 0.5 && ctx.wx.snowIn < 0.1) {
+        weather = clamp(weather + 0.06);
+        notes.push('Fresh snow just ended. Deer get up and move, and tracks show you exactly where.');
+      }
+      if (depth >= 1 && ctx.wx.tempF < 32) {
+        weather = clamp(weather + 0.05);
+        factors.push(f('snow', 'Snow cover', 0.9, `${depth.toFixed(0)}" of snow on the ground. Deer burn more energy and feed in daylight, especially afternoons over food.`));
+      }
+    }
+
     // Cold front passage: pressure up and temperature down over the last day.
     if (species === 'deer' && ctx.wx24hAgo) {
       const dp = ctx.wx.pressureHpa - ctx.wx24hAgo.pressureHpa;
@@ -360,7 +427,9 @@ export function scoreHour(species: Species, ctx: HourContext): HourScore {
     f('season', 'Season', clamp(ctx.phase.multiplier / 1.2), `${ctx.phase.name}. ${ctx.phase.note}`),
   );
 
-  const raw = weather * (0.3 + 0.7 * act.value) * ctx.phase.multiplier;
+  const pressure = species === 'deer' ? huntingPressure(mid, ctx.prefs) : { multiplier: 1, label: null };
+  if (pressure.label) factors.push(f('hunting_pressure', 'Hunting pressure', pressure.multiplier >= 1 ? 0.8 : pressure.multiplier, pressure.label));
+  const raw = weather * (0.3 + 0.7 * act.value) * ctx.phase.multiplier * pressure.multiplier;
   return {
     t: ctx.t,
     score: Math.round(clamp(raw) * 100),

@@ -4,7 +4,7 @@ import type { SightingConditions } from './data/types';
 import { DAY, HOUR, MINUTE } from './time';
 import { parseForecast, type HourWeather } from './weather';
 
-const VARS = 'temperature_2m,relative_humidity_2m,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation,cloud_cover,weather_code';
+const VARS = 'temperature_2m,relative_humidity_2m,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation,snowfall,snow_depth,cloud_cover,weather_code';
 
 const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
 
