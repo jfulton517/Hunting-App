@@ -1486,3 +1486,61 @@ select.input {
   padding: 6px 8px;
   font-size: 0.85rem;
 }
+
+/* ---------- hunt log ---------- */
+.tally {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 6px 0 10px;
+}
+.tally-row {
+  display: grid;
+  grid-template-columns: 1fr 44px 40px 44px;
+  align-items: center;
+  gap: 8px;
+}
+.tally-row .btn {
+  min-height: 40px;
+  font-size: 1.2rem;
+  padding: 0;
+}
+.tally-n {
+  text-align: center;
+  font-weight: 800;
+  font-size: 1.2rem;
+}
+.section-head.tight {
+  margin: 0 0 6px;
+}
+.hunt-row-side {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.hunt-row-side > span {
+  font-weight: 800;
+  min-width: 26px;
+  text-align: right;
+}
+.field.grow {
+  flex: 1;
+  min-width: 150px;
+}
+table.report {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0;
+  font-size: 0.85rem;
+}
+table.report th,
+table.report td {
+  text-align: left;
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--border);
+}
+table.report th {
+  color: var(--muted);
+  font-weight: 600;
+}

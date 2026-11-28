@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { coach, scentTips, type CoachAdvice, type CoachInput, type Tip, type TipCategory } from '../lib/coach';
 import { useData } from '../lib/data/store';
-import { newId, type Hunt, type HuntEvent, type HuntEventKind } from '../lib/data/types';
+import { newId, type Hunt, type HuntEvent, type HuntEventKind, type HuntOutcome, type HuntTally } from '../lib/data/types';
 import { load, save as saveLocal } from '../lib/storage';
 import { DAY, formatTime, HOUR, MINUTE } from '../lib/time';
 import { useDeerAnalysis } from '../lib/useDeerAnalysis';
 import { useAppCached, useOnline } from '../lib/useOnline';
 import { compass, hpaToInHg } from '../lib/weather';
 import type { ForecastCtx } from './CameraInsights';
+import { ForecastReport, HuntLog, OUTCOME_LABEL, TallyCounters, useHuntSummary } from './HuntLog';
 import { WindArrow } from './ui';
 
 const EVENT_LABEL: Record<HuntEventKind, string> = {
@@ -233,6 +234,9 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
   const targetDeer = rows.deer.find((d) => d.id === (active?.target_deer_id ?? targetId)) ?? null;
   const { pattern } = useDeerAnalysis(huntSpecies === 'deer' ? targetDeer : null, fc?.place ?? null);
 
+  const { summary, scoring } = useHuntSummary(fc);
+  const standStats = useMemo(() => new Map((summary?.stands ?? []).map((x) => [x.standId, x])), [summary]);
+  const [outcome, setOutcome] = useState<HuntOutcome>('none');
   const day = fc ? fc.days.find((d) => now >= d.midnight && now < d.midnight + DAY) ?? fc.days[0] : null;
   const input: CoachInput | null = useMemo(
     () =>
@@ -249,9 +253,10 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
             target: huntSpecies === 'deer' && targetDeer && pattern && pattern.confidence !== 'none' ? { deer: targetDeer, pattern } : null,
             events: active?.events ?? [],
             tz: fc.tz,
+            standStats,
           }
         : null,
-    [fc, day, huntSpecies, now, active, stand, rows.stands, rows.cameras, targetDeer, pattern],
+    [fc, day, huntSpecies, now, active, stand, rows.stands, rows.cameras, targetDeer, pattern, standStats],
   );
   const advice = useMemo(() => (input ? coach(input) : null), [input]);
 
@@ -268,17 +273,20 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
 
   const log = async (kind: HuntEventKind, extra: Partial<HuntEvent> = {}) => {
     if (!active) return;
-    await save('hunts', { ...active, events: [...active.events, { t: Date.now(), kind, standId: active.stand_id, ...extra }] });
+    const tally: HuntTally = { ...(active.tally ?? {}) };
+    if (kind === 'saw_buck' || kind === 'saw_target') tally.bucks = (tally.bucks ?? 0) + 1;
+    if (kind === 'saw_doe') tally.does = (tally.does ?? 0) + 1;
+    await save('hunts', { ...active, tally, events: [...active.events, { t: Date.now(), kind, standId: active.stand_id, ...extra }] });
   };
   const startHunt = async () => {
-    const h: Hunt = { id: newId(), species, stand_id: standId, target_deer_id: species === 'deer' ? targetId : null, started_at: new Date().toISOString(), ended_at: null, events: [], notes: '' };
+    const h: Hunt = { id: newId(), species, stand_id: standId, target_deer_id: species === 'deer' ? targetId : null, started_at: new Date().toISOString(), ended_at: null, events: [], notes: '', hunter: '', tally: {}, outcome: 'none' };
+    setOutcome('none');
     saveLocal('coach:stand', standId);
     await save('hunts', h);
   };
 
   // ------------------------------------------------------------------ planning
   if (!active) {
-    const recent = rows.hunts.filter((h) => h.ended_at).sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at)).slice(0, 5);
     const prep = scentTips(species, advice.wind?.mph ?? null);
     return (
       <div className="coach">
@@ -345,22 +353,8 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
         </button>
         <p className="small muted center">Start when you reach your stand or setup. Keep the app open: the coach updates every 20 seconds.</p>
 
-        {recent.length > 0 && (
-          <section className="card">
-            <h3>Recent hunts</h3>
-            {recent.map((h) => (
-              <div key={h.id} className="list-row">
-                <div>
-                  <strong>{rows.stands.find((s) => s.id === h.stand_id)?.name ?? (h.species === 'turkey' ? 'Turkey hunt' : 'Deer hunt')}</strong>
-                  <div className="small muted">
-                    {new Date(h.started_at).toLocaleDateString()} · {formatTime(Date.parse(h.started_at), fc.tz)}–{h.ended_at ? formatTime(Date.parse(h.ended_at), fc.tz) : ''}
-                  </div>
-                  <div className="small">{h.events.filter((e) => e.kind !== 'called').map((e) => EVENT_LABEL[e.kind]).join(', ') || 'Nothing logged'}</div>
-                </div>
-              </div>
-            ))}
-          </section>
-        )}
+        <ForecastReport summary={summary} />
+        <HuntLog fc={fc} summary={summary} scoring={scoring} />
       </div>
     );
   }
@@ -436,6 +430,11 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
           🔊 I just called
         </button>
         <p className="small muted">About every {advice.calling.intervalMin} minutes at this stage.</p>
+      </section>
+
+      <section className="card">
+        <h3>{huntSpecies === 'turkey' ? 'Turkeys seen this hunt' : 'Deer seen this hunt'}</h3>
+        <TallyCounters species={huntSpecies} tally={active.tally ?? {}} onChange={(tally) => save('hunts', { ...active, tally })} />
       </section>
 
       <section className="card">
@@ -527,7 +526,17 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
           Red low-light mode (easier on night vision, less glow)
         </label>
         <textarea className="input" rows={2} placeholder="Notes for this hunt (optional)" value={endNotes} onChange={(e) => setEndNotes(e.target.value)} />
-        <button className="btn block danger-outline" onClick={() => save('hunts', { ...active, ended_at: new Date().toISOString(), notes: endNotes })}>
+        <label className="field">
+          <span>Result</span>
+          <select className="input" value={outcome} onChange={(e) => setOutcome(e.target.value as HuntOutcome)}>
+            {(huntSpecies === 'turkey' ? (['none', 'tom', 'hen', 'missed'] as const) : (['none', 'buck', 'doe', 'missed'] as const)).map((o) => (
+              <option key={o} value={o}>
+                {OUTCOME_LABEL[o]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button className="btn block danger-outline" onClick={() => save('hunts', { ...active, ended_at: new Date().toISOString(), notes: endNotes, outcome: outcome !== 'none' ? outcome : active.events.some((e) => e.kind === 'harvest') ? (huntSpecies === 'turkey' ? 'tom' : 'buck') : 'none' })}>
           ■ End hunt
         </button>
       </section>

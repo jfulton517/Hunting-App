@@ -71,6 +71,8 @@ export interface CoachInput {
   target: { deer: Deer; pattern: DeerPattern } | null;
   events: HuntEvent[];
   tz: string;
+  /** What hunters have actually seen from each stand (learned from the hunt log) */
+  standStats?: Map<string, { hunts: number; perHour: number; ratio: number }>;
 }
 
 const hourOf = (t: number) => Math.floor(t / HOUR) * HOUR;
@@ -270,8 +272,12 @@ export function rankStands(input: CoachInput, t: number): StandOption[] {
       let score = (windOk ? 3 : 0) + (targetSafe ? 1 : -2);
       if (near != null) score += near < 300 ? 2 : near < 700 ? 1 : 0;
       if (input.species === 'deer' && s.kind === 'blind' && bin === 'midday') score -= 0.2;
+      // Learned from the hunt log: stands where hunters actually see more deer rank higher.
+      const learned = input.standStats?.get(s.id);
+      if (learned) score += Math.max(-1.5, Math.min(1.5, (learned.ratio - 1) * 2));
       const why = [
         !dir ? 'Light and variable wind.' : windOk ? `${dir} wind works here.` : `Wrong wind (${dir}) for this stand.`,
+        input.standStats?.get(s.id) ? `Your hunts here: ${input.standStats.get(s.id)!.perHour.toFixed(1)} seen an hour over ${input.standStats.get(s.id)!.hunts} hunt${input.standStats.get(s.id)!.hunts === 1 ? '' : 's'}.` : '',
         cam && near === 0 && cam.stand_id === s.id ? `Watches ${cam.name}, where your target shows up.` : cam && near != null ? `${formatDistance(near)} from ${cam.name}${targetSafe ? '' : ', but your scent would drift toward it'}.` : '',
       ]
         .filter(Boolean)

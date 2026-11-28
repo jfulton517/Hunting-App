@@ -124,6 +124,17 @@ export interface HuntEvent {
 }
 
 /** One trip to the woods, logged by the hunting coach. */
+/** Animals seen during a hunt. Deer hunts use bucks/does/fawns; turkey hunts use toms/hens. */
+export interface HuntTally {
+  bucks?: number;
+  does?: number;
+  fawns?: number;
+  toms?: number;
+  hens?: number;
+}
+
+export type HuntOutcome = 'none' | 'buck' | 'doe' | 'tom' | 'hen' | 'missed';
+
 export interface Hunt extends Base {
   species: 'deer' | 'turkey';
   stand_id: string | null;
@@ -132,6 +143,10 @@ export interface Hunt extends Base {
   ended_at: string | null;
   events: HuntEvent[];
   notes: string;
+  /** Who hunted: empty = you (the account owner); otherwise another hunter on the property */
+  hunter?: string;
+  tally?: HuntTally;
+  outcome?: HuntOutcome;
 }
 
 export interface TableRows {
