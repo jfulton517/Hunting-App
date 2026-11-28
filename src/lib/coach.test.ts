@@ -139,3 +139,17 @@ describe('stand facing direction', () => {
     expect(windsForFacing('E')).toEqual(['NE', 'E', 'SE']);
   });
 });
+
+describe('learning from the hunt log', () => {
+  it('ranks a stand higher when hunters see more deer there', () => {
+    const date = Date.UTC(2026, 10, 8, 18);
+    const { day, wx } = setup({ date, species: 'deer', windFor: () => 90 }); // E wind: neither stand's listed winds
+    const a = { ...north, id: 'a', name: 'A', winds: [] as never[] };
+    const b = { ...creek, id: 'b', name: 'B', winds: [] as never[] };
+    const without = rankStands(base({ now: day.sun.sunrise + HOUR, day, wx, stands: [a, b] }), day.sun.sunrise + HOUR);
+    const learned = rankStands(base({ now: day.sun.sunrise + HOUR, day, wx, stands: [a, b], standStats: new Map([['b', { hunts: 6, perHour: 3, ratio: 1.6 }]]) }), day.sun.sunrise + HOUR);
+    expect(without[0].stand.id).toBe('a');
+    expect(learned[0].stand.id).toBe('b');
+    expect(learned[0].why).toMatch(/Your hunts here: 3\.0 seen an hour over 6 hunts/);
+  });
+});
