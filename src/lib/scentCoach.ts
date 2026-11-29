@@ -233,3 +233,15 @@ export function scentLaws(state: string | null, name?: string | null): ScentLaw[
   return [...out, ...GENERAL_LAWS];
 }
 
+
+/**
+ * Scent cone for drawing on a map: direction, spread and reach. Reach grows with wind speed
+ * (scent carries farther in a steady breeze) and is shorter in light, swirling air.
+ */
+export function scentCone(windFromDeg: number, windMph: number, gustMph: number | null): { bearing: number; half: number; meters: number } {
+  const gust = gustMph ?? windMph;
+  const steady = windMph >= 4 && gust - windMph <= 10;
+  const half = windMph < 3 ? 70 : steady ? 25 : 40;
+  const meters = windMph < 3 ? 90 : Math.min(400, 120 + windMph * 18);
+  return { bearing: (windFromDeg + 180) % 360, half, meters };
+}

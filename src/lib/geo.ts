@@ -35,3 +35,21 @@ export function targetIsDownwind(stand: { lat: number; lon: number }, target: { 
   const toTarget = bearingDeg(stand.lat, stand.lon, target.lat, target.lon);
   return angleDiff(toTarget, (windDeg + 180) % 360) < 60;
 }
+
+/** The point `meters` away from (lat, lon) along compass bearing `deg`. */
+export function destination(lat: number, lon: number, deg: number, meters: number): [number, number] {
+  const d = meters / R;
+  const b = rad(deg);
+  const p1 = rad(lat);
+  const l1 = rad(lon);
+  const p2 = Math.asin(Math.sin(p1) * Math.cos(d) + Math.cos(p1) * Math.sin(d) * Math.cos(b));
+  const l2 = l1 + Math.atan2(Math.sin(b) * Math.sin(d) * Math.cos(p1), Math.cos(d) - Math.sin(p1) * Math.sin(p2));
+  return [(p2 * 180) / Math.PI, ((((l2 * 180) / Math.PI + 540) % 360) - 180)];
+}
+
+/** A wedge (for drawing a scent cone): center point, then the arc from bearing−half to bearing+half. */
+export function wedge(lat: number, lon: number, bearing: number, half: number, meters: number, steps = 12): [number, number][] {
+  const pts: [number, number][] = [[lat, lon]];
+  for (let i = 0; i <= steps; i++) pts.push(destination(lat, lon, bearing - half + (2 * half * i) / steps, meters));
+  return pts;
+}

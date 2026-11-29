@@ -9,6 +9,7 @@ import { CompareSpots } from './components/CompareSpots';
 import { DayStrip } from './components/DayStrip';
 import { HuntCoach } from './components/HuntCoach';
 import { LocationPicker } from './components/LocationPicker';
+import { MapView } from './components/MapView';
 import { TopSits } from './components/TopSits';
 import { TrailCam } from './components/TrailCam';
 import { DataProvider, useData } from './lib/data/store';
@@ -26,7 +27,7 @@ import type { HourWeather, Normals, WeatherForecast } from './lib/weather';
 import { cachedForecast, cachedNormals, forecastFor, normalsFor, placeKey } from './lib/placeWeather';
 
 type Tab = 'forecast' | 'hunt' | 'bucks' | 'cam' | 'account';
-type ForecastView = 'sits' | 'day' | 'best' | 'compare';
+type ForecastView = 'sits' | 'day' | 'best' | 'compare' | 'map';
 
 
 
@@ -258,8 +259,11 @@ function Main() {
                 <button className={view === 'day' ? 'active' : ''} onClick={() => setView('day')}>
                   Day
                 </button>
+                <button className={view === 'map' ? 'active' : ''} onClick={() => setView('map')}>
+                  Map
+                </button>
                 <button className={view === 'best' ? 'active' : ''} onClick={() => setView('best')}>
-                  Best days
+                  Best
                 </button>
                 <button className={view === 'compare' ? 'active' : ''} onClick={() => setView('compare')}>
                   Spots
@@ -280,6 +284,7 @@ function Main() {
                   }}
                 />
               )}
+              {view === 'map' && <MapView days={forecast.days} wx={wxMap} tz={tz} place={place} />}
               {view === 'day' && selectedDay && <DayDetail day={selectedDay} tz={tz} species={species} wx={wxMap} now={now} stands={rows.stands} />}
               {view === 'compare' && (
                 <CompareSpots
