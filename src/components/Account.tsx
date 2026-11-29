@@ -544,7 +544,7 @@ function HowIHuntSection() {
       <div className="weapon-grid">
         {WEAPON_ORDER.filter((w) => WEAPONS[w].species.includes('turkey')).map((w) => (
           <button key={w} className={settings.turkeyWeapon === w ? 'active' : ''} onClick={() => set({ turkeyWeapon: w as TurkeyWeapon })}>
-            <span>{WEAPONS[w].icon}</span> {w === 'muzzleloader' ? 'Muzzleloading shotgun' : WEAPONS[w].label}
+            <span>{WEAPONS[w].icon}</span> {WEAPONS[w].label}
           </button>
         ))}
       </div>

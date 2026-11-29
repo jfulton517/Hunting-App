@@ -14,7 +14,7 @@ export function WeaponTipsCard({ species, phaseKey, phaseName, initialOpen = fal
   const tips = huntTips({ species, weapon, phaseKey, methods: species === 'deer' ? settings.deerMethods : settings.turkeyMethods, skill: settings.callingSkill });
   if (!tips.length) return null;
   const info = WEAPONS[weapon];
-  const name = species === 'turkey' && weapon === 'muzzleloader' ? 'Muzzleloading shotgun' : info.label;
+  const name = info.label;
   const topics = ORDER.filter((t) => tips.some((x) => x.topic === t));
   return (
     <section className="card bow-tips">
