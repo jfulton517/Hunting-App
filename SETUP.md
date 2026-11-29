@@ -59,6 +59,7 @@ Only needed for the Basic AI or Pro AI plan. Each photo is one request to Claude
    - Delete the sample code, then paste the contents of [`supabase/functions/identify-deer/index.ts`](supabase/functions/identify-deer/index.ts). Use the **Copy raw file** button on GitHub.
    - Click **Deploy function**.
    - Repeat for the **AI hunting coach**: deploy a second function named exactly `hunt-coach` with the contents of [`supabase/functions/hunt-coach/index.ts`](supabase/functions/hunt-coach/index.ts).
+   - Repeat for the **area harvest lookup**: deploy a third function named exactly `area-research` with the contents of [`supabase/functions/area-research/index.ts`](supabase/functions/area-research/index.ts). It searches state wildlife agency harvest reports and news for each hunting spot's county.
 5. In Supabase, go to **Edge Functions → Secrets** (or **Project Settings → Edge Functions**) and add a secret:
    - Name: `ANTHROPIC_API_KEY`
    - Value: the key from step 3

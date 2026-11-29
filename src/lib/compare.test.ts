@@ -41,3 +41,19 @@ describe('comparing hunting places', () => {
     expect(days.some((d) => d.bestPlaceId === 'public')).toBe(false);
   });
 });
+
+describe('area harvest data in the comparison', () => {
+  it('lets a much better area win when the weather is the same', () => {
+    const a = { ...placeForecast('farm', 35.93, -86.18, () => 6), areaFactor: 1.12 };
+    const b = { ...placeForecast('other', 35.931, -86.181, () => 6), areaFactor: 0.92 };
+    const days = compareDays([a, b], 5);
+    expect(days.every((d) => d.bestPlaceId === 'farm')).toBe(true);
+    expect(days[0].cells[0].dayScore).toBe(days[0].cells[1].dayScore);
+  });
+
+  it('does not override a big weather difference', () => {
+    const calm = { ...placeForecast('calm', 35.93, -86.18, () => 6), areaFactor: 0.9 };
+    const windy = { ...placeForecast('windy', 35.93, -86.18, () => 28), areaFactor: 1.15 };
+    expect(compareDays([calm, windy], 3)[0].bestPlaceId).toBe('calm');
+  });
+});

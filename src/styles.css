@@ -1630,3 +1630,33 @@ table.report th {
 .place-search .results {
   margin-top: 4px;
 }
+
+/* Area harvest data */
+.area-tag {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+.area-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+}
+.area-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.area-result {
+  border-left: 3px solid var(--accent);
+  padding-left: 10px;
+}
+.area-result p {
+  margin: 6px 0;
+}
+ul.sources {
+  margin: 4px 0;
+  padding-left: 18px;
+  word-break: break-word;
+}

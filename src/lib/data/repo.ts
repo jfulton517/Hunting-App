@@ -23,6 +23,8 @@ export interface Repo {
   /** AI photo identification; only available with an account (the API key lives on the server). */
   identify: ((req: IdentifyRequest) => Promise<AiResult>) | null;
   /** AI hunting coach answer (upgrade). */
+  /** Look up public harvest data for a place (upgrade). */
+  researchArea: ((req: { tier: Exclude<AiTier, 'off'>; lat: number; lon: number; name: string; county?: string | null; state?: string | null }) => Promise<unknown>) | null;
   askCoach: ((req: { tier: Exclude<AiTier, 'off'>; question: string; situation: string; history: { q: string; a: string }[] }) => Promise<string>) | null;
   /** Checks that the AI server function is deployed and has its API key. */
   checkAi: (() => Promise<{ ok: boolean; message: string }>) | null;
@@ -125,6 +127,7 @@ export function localRepo(): Repo {
       }
     },
     identify: null,
+    researchArea: null,
     askCoach: null,
     checkAi: null,
   };
@@ -215,6 +218,14 @@ export function cloudRepo(sb: SupabaseClient, userId: string): Repo {
       });
       if (error) throw new Error(await errorText(error, 'Photo identification failed'));
       return data as AiResult;
+    },
+    async researchArea(body) {
+      const { data, error } = await sb.functions.invoke('area-research', { body });
+      if (error) {
+        const msg = await errorText(error, 'The lookup failed');
+        throw new Error(/not found|404|Failed to send/i.test(msg + error.name) ? "The area lookup isn't deployed yet (see SETUP.md, Part 2)." : msg);
+      }
+      return data?.area ?? null;
     },
     async askCoach(body) {
       const { data, error } = await sb.functions.invoke('hunt-coach', { body });

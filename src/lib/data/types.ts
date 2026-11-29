@@ -1,5 +1,6 @@
 // Records saved per user (in Supabase when signed in, or on the device otherwise).
 import type { Compass8 } from '../weather';
+import type { AreaStats } from '../area';
 
 export type Table = 'places' | 'stands' | 'cameras' | 'deer' | 'sightings' | 'hunts';
 
@@ -16,6 +17,8 @@ export interface SavedPlace extends Base {
   is_primary: boolean;
   /** Public land gets more (weekend) hunting pressure than private */
   land?: 'public' | 'private' | null;
+  /** Public harvest data for the county/unit around this place */
+  area?: AreaStats | null;
 }
 
 export interface Stand extends Base {

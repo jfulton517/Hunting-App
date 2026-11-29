@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { rateArea } from '../lib/area';
 import { compareDays, summarizePlaces, type PlaceForecast } from '../lib/compare';
 import { useData } from '../lib/data/store';
 import { newId, type SavedPlace } from '../lib/data/types';
@@ -9,6 +10,7 @@ import { prefsFromSettings } from '../lib/prefs';
 import { huntability, type Species } from '../lib/scoring';
 import { formatDay, formatTime } from '../lib/time';
 import type { Normals, WeatherForecast } from '../lib/weather';
+import { AreaEditor } from './AreaEditor';
 import { LocationPicker } from './LocationPicker';
 import { scoreColor } from './ui';
 
@@ -24,6 +26,7 @@ export function CompareSpots({ species, onOpen }: { species: Species; onOpen: (p
   const [loading, setLoading] = useState(false);
   const [adding, setAdding] = useState(false);
   const [tick, setTick] = useState(0);
+  const [areaFor, setAreaFor] = useState<string | null>(null);
   const sig = places.map((p) => `${p.id}:${p.lat}:${p.lon}`).join('|');
 
   useEffect(() => {
@@ -67,7 +70,7 @@ export function CompareSpots({ species, onOpen }: { species: Species; onOpen: (p
           gobblePeak: settings.gobblePeak,
           prefs: prefsFromSettings(settings, p.land),
         });
-        return { id: p.id, name: p.name, days: f.days };
+        return { id: p.id, name: p.name, days: f.days, areaFactor: rateArea(p.area, species)?.factor ?? null };
       }),
     [places, data, species, settings],
   );
@@ -75,12 +78,17 @@ export function CompareSpots({ species, onOpen }: { species: Species; onOpen: (p
   const days = useMemo(() => compareDays(forecasts, DAYS), [forecasts]);
   const summary = useMemo(() => summarizePlaces(forecasts, days), [forecasts, days]);
   const byId = new Map(places.map((p) => [p.id, p]));
+  const ratings = new Map(places.map((p) => [p.id, rateArea(p.area, species)]));
+  const anyArea = [...ratings.values()].some(Boolean);
+  const editing = areaFor ? byId.get(areaFor) : null;
 
   const addPlace = async (pl: Place) => {
     const sp: SavedPlace = { id: newId(), name: pl.name, lat: pl.lat, lon: pl.lon, is_primary: places.length === 0, land: null };
     await save('places', sp);
     setAdding(false);
   };
+
+  if (editing) return <AreaEditor place={editing} onClose={() => setAreaFor(null)} />;
 
   if (adding || places.length === 0)
     return (
@@ -118,7 +126,11 @@ export function CompareSpots({ species, onOpen }: { species: Species; onOpen: (p
           ) : (
             <p>Your spots are forecast about the same over the next {DAYS} days. Pick by stands, food, and pressure.</p>
           )}
-          <p className="small muted">Scores include weather, wind, moon, rut timing, and hunting pressure (public land gets more on weekends during gun season). Tap a score to open that spot and day.</p>
+          <p className="small muted">
+            Scores include weather, wind, moon, rut timing, and hunting pressure (public land gets more on weekends during gun season)
+            {anyArea ? ", adjusted by each spot's area harvest data" : ''}. Tap a score to open that spot and day.
+          </p>
+          {!anyArea && <p className="small muted">Tip: add each spot's county harvest data (deer taken, bucks vs. does, trend) with “Area data” below to factor in how many deer the area holds.</p>}
         </div>
       )}
 
@@ -133,6 +145,9 @@ export function CompareSpots({ species, onOpen }: { species: Species; onOpen: (p
                 </button>
               ))}
             </div>
+            <button className="btn small ghost" onClick={() => setAreaFor(p.id)}>
+              {ratings.get(p.id) ? `Area ${ratings.get(p.id)!.rating.toFixed(1)}/10` : p.area ? 'Area data' : '+ Area data'}
+            </button>
             {data[p.id]?.error && !data[p.id]?.weather && <span className="small warn-text">No forecast yet ({data[p.id]!.error})</span>}
           </div>
         ))}
@@ -144,7 +159,15 @@ export function CompareSpots({ species, onOpen }: { species: Species; onOpen: (p
             <tr>
               <th>Day</th>
               {places.map((p) => (
-                <th key={p.id}>{p.name}</th>
+                <th key={p.id}>
+                  {p.name}
+                  {ratings.get(p.id) && (
+                    <span className="area-tag" title={ratings.get(p.id)!.reasons.join('\n')}>
+                      Area {ratings.get(p.id)!.factor >= 1 ? '+' : ''}
+                      {Math.round((ratings.get(p.id)!.factor - 1) * 100)}%
+                    </span>
+                  )}
+                </th>
               ))}
             </tr>
           </thead>
@@ -178,7 +201,12 @@ export function CompareSpots({ species, onOpen }: { species: Species; onOpen: (p
           </tbody>
         </table>
       </div>
-      {byId.size > 0 && <p className="small muted">★ = clearly the better spot that day. Days 1–10 use each spot's own hourly weather forecast.</p>}
+      {byId.size > 0 && (
+        <p className="small muted">
+          ★ = clearly the better spot that day. Days 1–10 use each spot's own hourly weather forecast.
+          {anyArea ? ' Area % = how much public harvest data (deer numbers, buck size, trend, disease) raises or lowers that spot.' : ''}
+        </p>
+      )}
     </section>
   );
 }
