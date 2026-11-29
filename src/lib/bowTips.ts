@@ -143,7 +143,7 @@ export const BOW_TIPS: BowTip[] = [
   { id: 'r-backstop', species: 'deer', topic: 'setup', weapons: ['rifle', 'muzzleloader', 'shotgun'], text: 'Know your backstop. Never shoot at a deer on a skyline or toward houses, roads, livestock or other hunters.' },
   { id: 'r-zero', species: 'deer', topic: 'gear', weapons: ['rifle'], text: 'Confirm your zero at 100 yards before the season, and again if the scope gets bumped. Hunt with a controlled-expansion deer bullet.' },
   { id: 'r-practice', species: 'deer', topic: 'practice', weapons: ['rifle'], text: 'Practice from field positions (sitting with sticks, kneeling, from the stand) at 100–200 yards, not just from a bench.' },
-  { id: 'g-orange', species: 'deer', topic: 'season', weapons: ['rifle', 'muzzleloader', 'shotgun'], text: 'Wear blaze orange during gun and muzzleloader seasons. Tennessee requires 500 square inches visible on your head, chest and back (check your state).' },
+  { id: 'g-orange', species: 'deer', topic: 'season', weapons: ['rifle', 'muzzleloader', 'shotgun'], text: 'Wear blaze orange during gun and muzzleloader seasons. Most states require it, and the amount varies (Tennessee: 500 square inches on head, chest and back). Check your state.' },
   { id: 'g-pressure', species: 'deer', topic: 'season', weapons: ['rifle', 'muzzleloader', 'shotgun'], text: 'Mature bucks go nocturnal fast once guns start. Hunt thick escape cover between bedding and the pressure, and sit all day on opening weekend while other hunters move deer.' },
   { id: 'g-recover', species: 'deer', topic: 'recovery', weapons: ['rifle', 'muzzleloader', 'shotgun'], text: 'After the shot, watch him out of sight, mark where he stood, and wait 30 minutes before trailing. Look for hair and blood at the hit site; a deer that bucks or kicks was usually hit well.' },
 
@@ -232,7 +232,7 @@ export function sitPlan(opts: {
     if (trad) out.push(`Keep shots under ${yards} yards on a relaxed deer. Draw and shoot in one motion.`);
     else if (bow) out.push(`Range your lanes and keep shots under ${yards} yards: broadside or quartering away only.`);
     else out.push(`Shots under ${yards} yards from a rest, broadside or quartering away, with a safe backstop.`);
-    if (opts.gunSeason) out.push(bow ? 'Gun season is open: wear blaze orange even with a bow (it is required in Tennessee), and expect deer to be pushed into thick cover.' : 'Wear blaze orange, and expect pressured deer in thick cover. Sit through midday while other hunters move them.');
+    if (opts.gunSeason) out.push(bow ? 'Gun season is open: wear blaze orange even with a bow (many states, including Tennessee, require it), and expect deer to be pushed into thick cover.' : 'Wear blaze orange, and expect pressured deer in thick cover. Sit through midday while other hunters move them.');
   } else {
     if (bow) {
       out.push('Pop-up blind, black clothes, back windows closed.');

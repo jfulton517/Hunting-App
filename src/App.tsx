@@ -20,6 +20,8 @@ import { useOnline } from './lib/useOnline';
 import { prefsFromSettings } from './lib/prefs';
 import { formatTime } from './lib/time';
 import { useRut } from './lib/useRut';
+import { useRegion } from './lib/geoState';
+import { ALL_STATES, stateSettings } from './lib/regs';
 import type { HourWeather, Normals, WeatherForecast } from './lib/weather';
 import { cachedForecast, cachedNormals, forecastFor, normalsFor, placeKey } from './lib/placeWeather';
 
@@ -125,6 +127,13 @@ function Main() {
   const savedPlace = place ? rows.places.find((p) => placeKey(p) === placeKey(place)) : undefined;
   const prefs = useMemo(() => prefsFromSettings(settings, savedPlace?.land), [settings, savedPlace?.land]);
   const rut = useRut(place?.lat ?? null, place?.lon ?? null);
+  // First time: set the hunter's state from where they hunt (they can change it in Account).
+  const region = useRegion(place?.lat ?? null, place?.lon ?? null);
+  useEffect(() => {
+    if (!loaded || settings.stateCode || !region?.state || !ALL_STATES[region.state]) return;
+    setSettings({ ...settings, ...stateSettings(region.state) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, region?.state, settings.stateCode]);
 
   const forecast = useMemo(() => {
     if (!place) return null;

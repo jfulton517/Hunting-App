@@ -43,3 +43,45 @@ describe('weapon settings', () => {
     expect(withSettingDefaults(null).deerWeapon).toBe('compound');
   });
 });
+
+describe('any state', () => {
+  it('uses the hunter\'s own season dates outside Tennessee', async () => {
+    const { seasonOpen, customSegments, gunWindow, stateSettings, regsLink, sanitizeSeasonLookup } = await import('./regs');
+    const ky = [
+      { kind: 'archery' as const, start: '2026-09-05', end: '2027-01-18' },
+      { kind: 'muzzleloader' as const, start: '2026-10-17', end: '2026-10-18' },
+      { kind: 'gun' as const, start: '2026-11-14', end: '2026-11-29' },
+      { kind: 'turkey_spring' as const, start: '2027-04-17', end: '2027-05-09' },
+    ];
+    expect(seasonOpen('KY', 'deer', 'rifle', '2026-11-20', ky)!.open).toBe(true);
+    expect(seasonOpen('KY', 'deer', 'rifle', '2026-12-10', ky)!.open).toBe(false);
+    expect(seasonOpen('KY', 'deer', 'longbow', '2026-12-10', ky)!.open).toBe(true);
+    expect(seasonOpen('KY', 'deer', 'muzzleloader', '2026-10-17', ky)!.open).toBe(true);
+    expect(seasonOpen('KY', 'turkey', 'shotgun', '2027-04-20', ky)!.open).toBe(true);
+    expect(seasonOpen('KY', 'deer', 'compound', '2026-10-01', [])).toBeNull(); // no dates yet: don't skip days
+    expect(seasonOpen('KY', 'turkey', 'shotgun', '2026-10-01', ky.slice(0, 3))).toBeNull();
+    // Crossbows can be excluded from archery season
+    const noX = customSegments([{ kind: 'archery', start: '2026-10-01', end: '2026-10-31', crossbow: false }]);
+    expect(noX[0].weapons).not.toContain('crossbow');
+    expect(gunWindow(ky)).toEqual({ start: '2026-11-14', end: '2026-11-29' });
+    expect(stateSettings('KY')).toMatchObject({ stateCode: 'KY', legalDeerBefore: 30 });
+    expect(regsLink('KY')).toMatch(/Kentucky/);
+    const r = sanitizeSeasonLookup({ seasons: [{ kind: 'gun', start: '2026-11-14', end: '2026-11-29' }, { kind: 'bogus', start: 'x', end: 'y' }, { kind: 'archery', start: '2026-10-01', end: '2026-09-01' }], legal: { deerBefore: 30, deerAfter: 999 }, sources: [{ url: 'javascript:x' }, { title: 'KDFWR', url: 'https://fw.ky.gov' }] });
+    expect(r.seasons).toHaveLength(1);
+    expect(r.legal.deerAfter).toBeNull();
+    expect(r.sources).toEqual([{ title: 'KDFWR', url: 'https://fw.ky.gov' }]);
+  });
+
+  it('applies custom gun dates to hunting pressure', async () => {
+    const { prefsFromSettings } = await import('./prefs');
+    const { DEFAULT_SETTINGS } = await import('./data/types');
+    const p = prefsFromSettings({ ...DEFAULT_SETTINGS, customSeasons: [{ kind: 'gun', start: '2026-11-14', end: '2026-11-29' }] });
+    expect(p.firearmStart).toBe('2026-11-14');
+  });
+
+  it('lists state scent laws', async () => {
+    const { scentLaws } = await import('./scentCoach');
+    expect(scentLaws('VA', 'Virginia')[0].text).toMatch(/Virginia is reported to ban natural deer urine/);
+    expect(scentLaws('OH', 'Ohio')[0].text).toMatch(/Check Ohio's rules/);
+  });
+});

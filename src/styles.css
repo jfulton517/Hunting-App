@@ -1904,3 +1904,40 @@ p.turn {
   color: var(--accent);
   font-weight: 700;
 }
+
+/* Season dates editor */
+.season-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0;
+}
+.season-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 6px;
+  align-items: center;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.season-row > select {
+  grid-column: 1 / 3;
+}
+.season-row > button {
+  grid-column: 3;
+  grid-row: 1;
+}
+.season-row .input {
+  min-width: 0;
+  padding-left: 6px;
+  padding-right: 6px;
+  font-size: 0.8rem;
+}
+.season-xbow,
+.season-note {
+  grid-column: 1 / -1;
+}
+.season-found ul {
+  padding-left: 18px;
+}

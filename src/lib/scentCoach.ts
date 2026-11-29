@@ -210,7 +210,26 @@ const STATE_LAWS: Record<string, ScentLaw[]> = {
   ],
 };
 
-export function scentLaws(state: string | null): ScentLaw[] {
-  return [...(state ? STATE_LAWS[state.toUpperCase()] ?? [] : []), ...GENERAL_LAWS];
+// States reported to ban natural deer urine / deer-derived lures (secondary sources; confirm).
+const URINE_SRC = {
+  CS: { title: 'Carolina Sportsman', url: 'https://www.carolinasportsman.com/hunting/deer-hunting/will-nc-ban-deer-urine-products/' },
+  RT: { title: 'Realtree: 6 things to know about CWD', url: 'https://realtree.com/brow-tines-and-backstrap/6-things-hunters-have-to-know-about-chronic-wasting-disease' },
+  BDN: { title: 'Bangor Daily News (2026)', url: 'https://www.bangordailynews.com/2026/09/30/outdoors/outdoors-contributors/should-maine-ban-deer-urine-lures-for-hunting-joam40zk0w/' },
+};
+const URINE_BAN: Record<string, ScentLaw['source']> = {
+  AZ: URINE_SRC.RT, AR: URINE_SRC.RT, ID: URINE_SRC.RT, NM: URINE_SRC.RT, SC: URINE_SRC.RT, VA: URINE_SRC.RT,
+  VT: URINE_SRC.BDN, CT: URINE_SRC.BDN, RI: URINE_SRC.BDN, MA: URINE_SRC.BDN,
+};
+
+export function scentLaws(state: string | null, name?: string | null): ScentLaw[] {
+  const code = state?.toUpperCase() ?? null;
+  const out: ScentLaw[] = [...(code ? STATE_LAWS[code] ?? [] : [])];
+  if (code && URINE_BAN[code])
+    out.push({ text: `${name ?? code} is reported to ban natural deer urine and other deer-derived scents because of CWD. Use synthetic scents, and confirm in the state's hunting guide.`, source: URINE_BAN[code] });
+  if (code === 'MS')
+    out.push({ text: 'Mississippi is reported to allow deer urine products only if they carry Archery Trade Association (ATA) certification. Check MDWFP rules.', source: URINE_SRC.BDN });
+  if (code && !STATE_LAWS[code])
+    out.push({ text: `Check ${name ?? code}'s rules on baiting, feeding, scents and electronic calls, and any CWD zones, before the season. They vary by county or zone in many states.` });
+  return [...out, ...GENERAL_LAWS];
 }
 

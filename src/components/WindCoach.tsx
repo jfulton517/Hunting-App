@@ -5,6 +5,7 @@ import { distanceM } from '../lib/geo';
 import { useRegion } from '../lib/geoState';
 import { useLiveWind, type LiveWind } from '../lib/liveWind';
 import { getDevicePosition } from '../lib/location';
+import { stateLabel } from '../lib/regs';
 import { scentAdvice, scentLaws, SCENT_TIPS, SCENT_TOPICS, type ScentTip } from '../lib/scentCoach';
 import { HOUR, formatTime } from '../lib/time';
 import { useHeading } from '../lib/useHeading';
@@ -62,7 +63,8 @@ export function WindCoach({ day, wx, tz, place }: { day: DayForecast; wx: Map<nu
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [wind, w3?.windDirDeg, day, heading, stands, here, Math.floor(now / (5 * 60_000))],
   );
-  const laws = scentLaws(region?.state ?? settings.stateCode);
+  const lawState = region?.state ?? settings.stateCode;
+  const laws = scentLaws(lawState, stateLabel(lawState));
 
   if (!wind || !advice) return <section className="card"><h3>🌬 Wind & scent</h3><p className="small muted">Wind isn't available yet. It needs the forecast or a signal.</p></section>;
 

@@ -182,7 +182,7 @@ export function topSits(input: TopSitsInput, limit = 3): { sits: TopSit[]; close
   const candidates: TopSit[] = [];
 
   for (const day of days) {
-    const open = seasonOpen(settings.stateCode, species, weapon, day.key);
+    const open = seasonOpen(settings.stateCode, species, weapon, day.key, settings.customSeasons);
     if (open && !open.open) {
       closedDays++;
       note ??= open.text;

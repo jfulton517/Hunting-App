@@ -1,6 +1,7 @@
 // Records saved per user (in Supabase when signed in, or on the device otherwise).
 import type { Compass8 } from '../weather';
 import type { AreaStats } from '../area';
+import type { CustomSeason } from '../regs';
 import { normalizeWeapon, type Weapon } from '../weapons';
 
 export type Table = 'places' | 'stands' | 'cameras' | 'deer' | 'sightings' | 'hunts';
@@ -151,7 +152,9 @@ export interface UserSettings {
   /** Youngest buck worth targeting, in years */
   matureAge: number;
   /** State whose season dates and legal hours are filled in automatically */
-  stateCode: 'TN' | null;
+  stateCode: string | null;
+  /** The hunter's own season dates (used for states without built-in dates, or to override them) */
+  customSeasons: CustomSeason[];
   /** How you hunt — used to tailor rankings, calling plans and tips */
   deerWeapon: DeerWeapon;
   turkeyWeapon: TurkeyWeapon;
@@ -193,6 +196,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   roostYards: null,
   matureAge: 3.5,
   stateCode: null,
+  customSeasons: [],
   deerWeapon: 'compound',
   turkeyWeapon: 'compound',
   deerMethods: ['rattle', 'grunt', 'decoy'],

@@ -60,6 +60,7 @@ Only needed for the Basic AI or Pro AI plan. Each photo is one request to Claude
    - Click **Deploy function**.
    - Repeat for the **AI hunting coach**: deploy a second function named exactly `hunt-coach` with the contents of [`supabase/functions/hunt-coach/index.ts`](supabase/functions/hunt-coach/index.ts).
    - Repeat for the **area harvest lookup**: deploy a third function named exactly `area-research` with the contents of [`supabase/functions/area-research/index.ts`](supabase/functions/area-research/index.ts). It searches state wildlife agency harvest reports and news for each hunting spot's county.
+   - And for the **season date lookup**: a function named exactly `season-research` from [`supabase/functions/season-research/index.ts`](supabase/functions/season-research/index.ts). It finds a state's deer and turkey season dates and legal hours.
 5. In Supabase, go to **Edge Functions → Secrets** (or **Project Settings → Edge Functions**) and add a secret:
    - Name: `ANTHROPIC_API_KEY`
    - Value: the key from step 3
