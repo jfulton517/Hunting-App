@@ -98,11 +98,11 @@ Browning doesn't offer a way for other apps to sign in to Strike Force Wireless,
 **On a computer (best for lots of photos)**
 1. Sign in at **strikeforcewireless.com** and open **Photos**.
 2. Filter to one camera, click **Select All** (top right), and download.
-3. In Hunt Forecast, go to **Trail Cam**, pick that camera, then drag the downloaded photos, folder, or **ZIP file** onto the Add Photos box. You can also use **Choose photos or ZIP** or **Choose a whole folder**.
+3. In HuntCoach, go to **Trail Cam**, pick that camera, then drag the downloaded photos, folder, or **ZIP file** onto the Add Photos box. You can also use **Choose photos or ZIP** or **Choose a whole folder**.
 
 **On your phone**
 1. In the **Strike Force Wireless** app, tap **Select All**, then **Share → Save Images**.
-2. In Hunt Forecast, go to **Trail Cam**, pick the camera, tap **Choose photos or ZIP**, and select the saved photos.
+2. In HuntCoach, go to **Trail Cam**, pick the camera, tap **Choose photos or ZIP**, and select the saved photos.
 
 **What happens to each photo (free)**
 - **Date and time:** taken from the photo file when it's there. If not, the app **reads the date/time stamp printed on the photo**, right on your phone with free text recognition. The first use downloads the reader (about 3 MB).

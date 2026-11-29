@@ -1,4 +1,4 @@
-# Hunt Forecast: Whitetail & Turkey
+# HuntCoach: Whitetail & Turkey
 
 A mobile-friendly web app that predicts hunting conditions for **whitetail deer** and **wild turkey**, hour by hour, at your current location. It also ranks the best days to hunt up to **8 weeks** ahead.
 
