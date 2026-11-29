@@ -154,20 +154,20 @@ export const BOW_TIPS: BowTip[] = [
   { id: 'm-smoke', species: 'deer', topic: 'recovery', weapons: ['muzzleloader'], text: "Smoke hides the hit. Note exactly where he stood and which way he ran before the smoke clears, then wait 30 minutes." },
   { id: 'm-unload', species: 'deer', topic: 'gear', weapons: ['muzzleloader'], text: 'Unload safely at the end of the day (fire into a safe backstop or use a CO2 discharger), and clean the bore after shooting. Residue rusts it fast.' },
 
-  // ---------------------------------------------------------------- shotgun (deer)
-  { id: 's-slugs', species: 'deer', topic: 'gear', weapons: ['shotgun'], text: 'A rifled barrel with sabot slugs is good to about 100 yards. With a smoothbore and Foster-style slugs, keep shots under 60–75 yards.' },
+  // ---------------------------------------------------------------- shotgun with slugs (deer)
+  { id: 's-slugs', species: 'deer', topic: 'gear', weapons: ['shotgun'], text: 'Shotguns are for slugs on deer. A rifled barrel (or rifled choke) with sabot slugs is good to about 100 yards; a smoothbore with Foster-style rifled slugs, keep it under 60–75 yards.' },
+  { id: 's-scope', species: 'deer', topic: 'gear', weapons: ['shotgun'], text: 'A low-power scope or red dot on a slug gun makes 75–100 yard shots far more accurate than a bead. Mount it on the receiver or a cantilever barrel.' },
+  { id: 's-aim', species: 'deer', topic: 'shot', weapons: ['shotgun'], text: 'Slugs drop fast past 75 yards. Aim behind the front shoulder and know your drop at 100; a slug hits hard, so a good hit usually drops him close.' },
   { id: 's-sight', species: 'deer', topic: 'practice', weapons: ['shotgun'], text: 'Sight in with the exact slug you will hunt. Brands and weights hit in very different places.' },
-  { id: 's-buck', species: 'deer', topic: 'shot', weapons: ['shotgun'], text: "Buckshot is a 40-yards-and-under load for thick cover. Check that buckshot is legal for deer where you hunt." },
   { id: 's-cover', species: 'deer', topic: 'setup', weapons: ['shotgun'], text: 'Shotguns shine in thick cover and small woodlots. Set up where shots will be 30–80 yards: funnels, thicket edges and creek crossings.' },
 
-  // ---------------------------------------------------------------- shotgun & muzzleloader (turkey)
-  { id: 'ts-pattern', species: 'turkey', topic: 'practice', weapons: ['shotgun', 'muzzleloader'], text: 'Pattern your gun with your exact load and choke at 20, 30 and 40 yards on a turkey-head target. You want 10+ pellets in the head and neck at your longest shot.' },
-  { id: 'ts-aim', species: 'turkey', topic: 'shot', weapons: ['shotgun', 'muzzleloader'], text: 'Aim at the head and neck where the wattles meet the feathers. A strutting tom tucks his head, so make a sharp cluck or putt; he stretches his neck and that is your shot.' },
+  // ---------------------------------------------------------------- shotgun (turkey)
+  { id: 'ts-pattern', species: 'turkey', topic: 'practice', weapons: ['shotgun'], text: 'Pattern your gun with your exact load and choke at 20, 30 and 40 yards on a turkey-head target. You want 10+ pellets in the head and neck at your longest shot.' },
+  { id: 'ts-aim', species: 'turkey', topic: 'shot', weapons: ['shotgun'], text: 'Aim at the head and neck where the wattles meet the feathers. A strutting tom tucks his head, so make a sharp cluck or putt; he stretches his neck and that is your shot.' },
   { id: 'ts-range', species: 'turkey', topic: 'shot', weapons: ['shotgun'], text: 'Keep shots under 40 yards (TSS loads stretch it a little; trust your pattern, not the box). Set a decoy at 20 yards as a range marker.' },
-  { id: 'ts-ml', species: 'turkey', topic: 'shot', weapons: ['muzzleloader'], text: 'Muzzleloader for turkey: many states (Tennessee included) allow only muzzleloaders that shoot shot, not a single bullet, so check your rules. Most are 25–30 yard turkey guns; let him come in close, and remember a reload takes time.' },
-  { id: 'ts-gunup', species: 'turkey', topic: 'setup', weapons: ['shotgun', 'muzzleloader'], text: "Sit against a tree wider than your shoulders with your gun up on your knee, pointed where he'll appear. Move the gun only when his head is behind a tree or his fan." },
-  { id: 'ts-safety', species: 'turkey', topic: 'setup', weapons: ['shotgun', 'muzzleloader'], text: "Safety: never wear red, white, blue or black (gobbler head and body colors). If another hunter walks in, call out loudly; don't wave or gobble." },
-  { id: 'ts-calls', species: 'turkey', topic: 'calling', weapons: ['shotgun', 'muzzleloader'], text: 'With a gun you can call him to 40 yards instead of 10, so you can set up in the open woods and let him come to the call without a decoy.' },
+  { id: 'ts-gunup', species: 'turkey', topic: 'setup', weapons: ['shotgun'], text: "Sit against a tree wider than your shoulders with your gun up on your knee, pointed where he'll appear. Move the gun only when his head is behind a tree or his fan." },
+  { id: 'ts-safety', species: 'turkey', topic: 'setup', weapons: ['shotgun'], text: "Safety: never wear red, white, blue or black (gobbler head and body colors). If another hunter walks in, call out loudly; don't wave or gobble." },
+  { id: 'ts-calls', species: 'turkey', topic: 'calling', weapons: ['shotgun'], text: 'With a gun you can call him to 40 yards instead of 10, so you can set up in the open woods and let him come to the call without a decoy.' },
 ];
 
 export interface BowContext {
@@ -228,6 +228,7 @@ export function sitPlan(opts: {
     if (opts.standKind === 'blind' && hand) out.push('In the blind: sit back in the shadows, open only your shooting windows, and draw slowly.');
     if (w === 'crossbow') out.push('Cock it in the stand, rest it on the rail, and check limb clearance.');
     if (w === 'muzzleloader') out.push('One shot: keep a speed loader handy and reload right after you fire.');
+    if (w === 'shotgun') out.push('Slugs: set up where shots will be 30–80 yards, like funnels and thicket edges.');
     if (trad) out.push(`Keep shots under ${yards} yards on a relaxed deer. Draw and shoot in one motion.`);
     else if (bow) out.push(`Range your lanes and keep shots under ${yards} yards: broadside or quartering away only.`);
     else out.push(`Shots under ${yards} yards from a rest, broadside or quartering away, with a safe backstop.`);

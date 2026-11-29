@@ -536,7 +536,7 @@ function HowIHuntSection() {
       <div className="weapon-grid">
         {WEAPON_ORDER.map((w) => (
           <button key={w} className={settings.deerWeapon === w ? 'active' : ''} onClick={() => set({ deerWeapon: w, maxShotYards: WEAPONS[w].yards.deer })}>
-            <span>{WEAPONS[w].icon}</span> {WEAPONS[w].label}
+            <span>{WEAPONS[w].icon}</span> {w === 'shotgun' ? 'Shotgun (slugs)' : WEAPONS[w].label}
           </button>
         ))}
       </div>
@@ -548,7 +548,7 @@ function HowIHuntSection() {
           </button>
         ))}
       </div>
-      <p className="small muted">Rifles aren't legal for spring turkey in Tennessee or most states.</p>
+      <p className="small muted">Turkey: bow, crossbow or shotgun. Rifles and muzzleloaders are for deer.</p>
       <label className="field">
         <span>Longest shot I'll take at a deer (yards)</span>
         <input className="input" type="number" min={5} max={400} value={settings.maxShotYards} onChange={(e) => set({ maxShotYards: Number(e.target.value) || 30 })} />

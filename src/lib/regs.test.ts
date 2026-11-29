@@ -23,6 +23,7 @@ describe('Tennessee seasons', () => {
     expect(seasonOpen('TN', 'deer', 'shotgun', '2026-11-25')!.open).toBe(true);
     expect(seasonOpen('TN', 'turkey', 'shotgun', '2027-04-20')!.open).toBe(true);
     expect(seasonOpen('TN', 'turkey', 'rifle', '2027-04-20')!.open).toBe(false);
+    expect(seasonOpen('TN', 'turkey', 'muzzleloader', '2027-04-20')!.open).toBe(false);
   });
   it('is null for unsupported states and suggests TN from a location', () => {
     expect(seasonOpen(null, 'deer', 'compound', '2026-10-15')).toBeNull();
@@ -38,6 +39,7 @@ describe('weapon settings', () => {
     const s = withSettingDefaults({ deerWeapon: 'bow' as never, turkeyWeapon: 'rifle' as never });
     expect(s.deerWeapon).toBe('compound');
     expect(s.turkeyWeapon).toBe('shotgun');
+    expect(withSettingDefaults({ turkeyWeapon: 'muzzleloader' as never }).turkeyWeapon).toBe('shotgun');
     expect(withSettingDefaults(null).deerWeapon).toBe('compound');
   });
 });

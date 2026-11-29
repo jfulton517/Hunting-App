@@ -169,8 +169,8 @@ export interface UserSettings {
 }
 
 export type DeerWeapon = Weapon;
-/** Rifles aren't legal for spring turkey in most states. */
-export type TurkeyWeapon = Exclude<Weapon, 'rifle'>;
+/** Turkey: bows, crossbows and shotguns. */
+export type TurkeyWeapon = Exclude<Weapon, 'rifle' | 'muzzleloader'>;
 export type DeerMethod = 'rattle' | 'grunt' | 'decoy' | 'scent' | 'mock_scrape';
 export type TurkeyMethod = 'box' | 'slate' | 'mouth' | 'locator' | 'decoy' | 'blind' | 'run_gun';
 

@@ -32,8 +32,8 @@ export interface StateRegs {
 const ARCHERY: Weapon[] = ['compound', 'recurve', 'longbow', 'crossbow'];
 const ML: Weapon[] = [...ARCHERY, 'muzzleloader'];
 const ALL_DEER: Weapon[] = [...ML, 'rifle', 'shotgun'];
-// Spring turkey: archery, shotguns and muzzleloaders (shot only; no rifles).
-const TURKEY: Weapon[] = [...ARCHERY, 'shotgun', 'muzzleloader'];
+// Spring turkey: archery and shotguns.
+const TURKEY: Weapon[] = [...ARCHERY, 'shotgun'];
 
 export const TN: StateRegs = {
   code: 'TN',

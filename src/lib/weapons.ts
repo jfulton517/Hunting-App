@@ -20,7 +20,8 @@ export const WEAPONS: Record<Weapon, WeaponInfo> = {
   longbow: { label: 'Longbow', icon: '🏹', archery: true, traditional: true, yards: { deer: 18, turkey: 12 }, species: ['deer', 'turkey'] },
   crossbow: { label: 'Crossbow', icon: '🎯', archery: true, traditional: false, yards: { deer: 40, turkey: 30 }, species: ['deer', 'turkey'] },
   rifle: { label: 'Rifle', icon: '🎯', archery: false, traditional: false, yards: { deer: 250, turkey: 0 }, species: ['deer'] },
-  muzzleloader: { label: 'Muzzleloader', icon: '💨', archery: false, traditional: false, yards: { deer: 125, turkey: 30 }, species: ['deer', 'turkey'] },
+  muzzleloader: { label: 'Muzzleloader', icon: '💨', archery: false, traditional: false, yards: { deer: 125, turkey: 0 }, species: ['deer'] },
+  /** Slugs for deer, shot for turkey */
   shotgun: { label: 'Shotgun', icon: '🔫', archery: false, traditional: false, yards: { deer: 75, turkey: 40 }, species: ['deer', 'turkey'] },
 };
 
