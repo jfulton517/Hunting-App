@@ -12,7 +12,7 @@ import { useAppCached, useOnline } from '../lib/useOnline';
 import { compass, hpaToInHg } from '../lib/weather';
 import type { ForecastCtx } from './CameraInsights';
 import { ForecastReport, HuntLog, OUTCOME_LABEL, TallyCounters, useHuntSummary } from './HuntLog';
-import { BowTipsCard } from './BowTipsCard';
+import { WeaponTipsCard } from './WeaponTipsCard';
 import { WindCoach } from './WindCoach';
 import { WindArrow } from './ui';
 
@@ -37,7 +37,7 @@ const CATEGORY_LABEL: Partial<Record<TipCategory, string>> = {
   stand: 'Stand strategy',
   calling: 'Calling for this herd',
   safety: 'Safety',
-  bow: 'Bow hunting',
+  bow: 'Your weapon',
 };
 
 function useNow(ms: number) {
@@ -367,7 +367,7 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
           ))}
         </section>
 
-        <BowTipsCard species={species} phaseKey={day.phase.key} phaseName={day.phase.name} />
+        <WeaponTipsCard species={species} phaseKey={day.phase.key} phaseName={day.phase.name} />
 
         <OfflineReady fc={fc} />
 

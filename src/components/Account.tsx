@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useData } from '../lib/data/store';
-import { newId, type AiTier, type Camera, type DeerMethod, type SavedPlace, type Stand, type TurkeyMethod, type UserSettings } from '../lib/data/types';
+import { newId, type AiTier, type Camera, type DeerMethod, type SavedPlace, type Stand, type TurkeyMethod, type TurkeyWeapon, type UserSettings } from '../lib/data/types';
+import { WEAPON_ORDER, WEAPONS } from '../lib/weapons';
 import { AGE_OPTIONS } from '../lib/maturity';
 import { disablePush, enablePush, pushState, type PushState } from '../lib/push';
 import { STATES, stateSettings, suggestState } from '../lib/regs';
@@ -532,23 +533,24 @@ function HowIHuntSection() {
   return (
     <Section title="How I hunt" hint="The Top sits ranking, calling plans and coaching tips are tailored to your weapon, methods and experience.">
       <span className="small">Deer weapon</span>
-      <div className="seg">
-        {(['bow', 'crossbow', 'muzzleloader', 'rifle'] as const).map((w) => (
-          <button key={w} className={settings.deerWeapon === w ? 'active' : ''} onClick={() => set({ deerWeapon: w, maxShotYards: w === 'bow' ? 30 : w === 'crossbow' ? 40 : w === 'muzzleloader' ? 125 : 250 })}>
-            {w === 'bow' ? 'Bow' : w === 'crossbow' ? 'Crossbow' : w === 'muzzleloader' ? 'Muzzleloader' : 'Rifle'}
+      <div className="weapon-grid">
+        {WEAPON_ORDER.map((w) => (
+          <button key={w} className={settings.deerWeapon === w ? 'active' : ''} onClick={() => set({ deerWeapon: w, maxShotYards: WEAPONS[w].yards.deer })}>
+            <span>{WEAPONS[w].icon}</span> {WEAPONS[w].label}
           </button>
         ))}
       </div>
       <span className="small">Turkey weapon</span>
-      <div className="seg">
-        {(['bow', 'shotgun'] as const).map((w) => (
-          <button key={w} className={settings.turkeyWeapon === w ? 'active' : ''} onClick={() => set({ turkeyWeapon: w })}>
-            {w === 'bow' ? 'Bow' : 'Shotgun'}
+      <div className="weapon-grid">
+        {WEAPON_ORDER.filter((w) => WEAPONS[w].species.includes('turkey')).map((w) => (
+          <button key={w} className={settings.turkeyWeapon === w ? 'active' : ''} onClick={() => set({ turkeyWeapon: w as TurkeyWeapon })}>
+            <span>{WEAPONS[w].icon}</span> {w === 'muzzleloader' ? 'Muzzleloading shotgun' : WEAPONS[w].label}
           </button>
         ))}
       </div>
+      <p className="small muted">Rifles aren't legal for spring turkey in Tennessee or most states.</p>
       <label className="field">
-        <span>Longest shot I'll take (yards)</span>
+        <span>Longest shot I'll take at a deer (yards)</span>
         <input className="input" type="number" min={5} max={400} value={settings.maxShotYards} onChange={(e) => set({ maxShotYards: Number(e.target.value) || 30 })} />
       </label>
       <span className="small">Deer tactics I use</span>

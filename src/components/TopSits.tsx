@@ -10,8 +10,9 @@ import { formatDay, formatTime } from '../lib/time';
 import { topSits } from '../lib/topSits';
 import { useDeerAnalysis } from '../lib/useDeerAnalysis';
 import { compass, type HourWeather } from '../lib/weather';
-import { BowTipsCard } from './BowTipsCard';
+import { WeaponTipsCard } from './WeaponTipsCard';
 import { RutCard } from './RutCard';
+import { weaponLabel } from '../lib/weapons';
 import { useRut } from '../lib/useRut';
 import { useHuntSummary } from './HuntLog';
 import { scoreColor, WindArrow } from './ui';
@@ -89,7 +90,7 @@ export function TopSits({
         <h2>Top sits this week</h2>
       </div>
       <p className="small muted">
-        Ranked for the best chance at {goal} with your {weapon}: the forecast, wind for each stand, stand rest, and {species === 'deer' ? 'where mature bucks have shown up on camera (daylight and recent visits count most)' : 'where turkeys show up on your cameras'}.
+        Ranked for the best chance at {goal} with your {weaponLabel(weapon).toLowerCase()}: the forecast, wind for each stand, stand rest, and {species === 'deer' ? 'where mature bucks have shown up on camera (daylight and recent visits count most)' : 'where turkeys show up on your cameras'}.
       </p>
       {open && <p className={`small ${open.open ? 'ok-text' : 'warn-text'}`}>{settings.stateCode ? `${STATES[settings.stateCode].name}: ` : ''}{open.text}</p>}
       {!settings.stateCode && <p className="small muted">Pick your state in Account → Season & property to skip closed days automatically.</p>}
@@ -145,12 +146,12 @@ export function TopSits({
           </article>
         );
       })}
-      {result.closedDays > 0 && result.sits.length > 0 && <p className="small muted">Skipped {result.closedDays} day{result.closedDays === 1 ? '' : 's'} when the season is closed for your {weapon}.</p>}
+      {result.closedDays > 0 && result.sits.length > 0 && <p className="small muted">Skipped {result.closedDays} day{result.closedDays === 1 ? '' : 's'} when the season is closed for your {weaponLabel(weapon).toLowerCase()}.</p>}
       {stands.length === 0 && <p className="small muted">Add your stands and blinds (Account tab) and link cameras to them to rank exact stands.</p>}
       {species === 'deer' && rows.deer.every((d) => d.age_years == null && d.age_class === 'unknown') && (
         <p className="small muted">Tip: set each buck's age on the Bucks tab so the app knows which ones are mature.</p>
       )}
-      {today && <BowTipsCard species={species} phaseKey={today.phase.key} phaseName={today.phase.name} />}
+      {today && <WeaponTipsCard species={species} phaseKey={today.phase.key} phaseName={today.phase.name} />}
     </section>
   );
 }
