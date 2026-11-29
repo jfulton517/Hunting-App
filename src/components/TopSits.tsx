@@ -4,7 +4,7 @@ import type { DayForecast } from '../lib/forecast';
 import { distanceM } from '../lib/geo';
 import type { Place } from '../lib/location';
 import { placeKey } from '../lib/placeWeather';
-import { seasonOpen, STATES } from '../lib/regs';
+import { seasonOpen, stateLabel } from '../lib/regs';
 import type { ForecastPrefs, Species } from '../lib/scoring';
 import { formatDay, formatTime } from '../lib/time';
 import { topSits } from '../lib/topSits';
@@ -81,7 +81,7 @@ export function TopSits({
   const { result, stands } = useTopSits(species, days, wx, tz, place, prefs);
   const today = days[0];
   const weapon = species === 'deer' ? settings.deerWeapon : settings.turkeyWeapon;
-  const open = today ? seasonOpen(settings.stateCode, species, weapon, today.key) : null;
+  const open = today ? seasonOpen(settings.stateCode, species, weapon, today.key, settings.customSeasons) : null;
   const goal = species === 'deer' ? `a ${settings.matureAge}+ year-old buck` : 'a gobbler';
 
   return (
@@ -92,8 +92,12 @@ export function TopSits({
       <p className="small muted">
         Ranked for the best chance at {goal} with your {weaponLabel(weapon).toLowerCase()}: the forecast, wind for each stand, stand rest, and {species === 'deer' ? 'where mature bucks have shown up on camera (daylight and recent visits count most)' : 'where turkeys show up on your cameras'}.
       </p>
-      {open && <p className={`small ${open.open ? 'ok-text' : 'warn-text'}`}>{settings.stateCode ? `${STATES[settings.stateCode].name}: ` : ''}{open.text}</p>}
-      {!settings.stateCode && <p className="small muted">Pick your state in Account → Season & property to skip closed days automatically.</p>}
+      {open && <p className={`small ${open.open ? 'ok-text' : 'warn-text'}`}>{settings.stateCode ? `${stateLabel(settings.stateCode)}: ` : ''}{open.text}</p>}
+      {!open && (
+        <p className="small muted">
+          {settings.stateCode ? `Add your ${stateLabel(settings.stateCode)} season dates` : 'Pick your state and add its season dates'} in Account → Season & property to skip closed days automatically.
+        </p>
+      )}
 
       {species === 'deer' && <RutTiming place={place} />}
       {result.sits.length === 0 && (!open || open.open || result.note !== open.text) && <div className="card">{result.note ?? 'No sits to rank yet.'}</div>}

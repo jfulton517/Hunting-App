@@ -4,7 +4,7 @@ import { newId, type AiTier, type Camera, type DeerMethod, type SavedPlace, type
 import { WEAPON_ORDER, WEAPONS } from '../lib/weapons';
 import { AGE_OPTIONS } from '../lib/maturity';
 import { disablePush, enablePush, pushState, type PushState } from '../lib/push';
-import { STATES, stateSettings, suggestState } from '../lib/regs';
+import { SeasonEditor } from './SeasonEditor';
 import { getDevicePosition, searchPlaces, type SearchResult } from '../lib/location';
 import { useRut } from '../lib/useRut';
 import { RutCard } from './RutCard';
@@ -603,45 +603,9 @@ function SeasonSection({ lat, lon }: { lat: number | null; lon: number | null })
   const { settings, setSettings } = useData();
   const set = (patch: Partial<typeof settings>) => setSettings({ ...settings, ...patch });
   const num = (v: string) => (v === '' ? 0 : Number(v));
-  const suggested = lat != null && lon != null ? suggestState(lat, lon) : null;
   return (
     <Section title="Season & property" hint="These shape the forecast and the coach: hunting pressure, legal shooting time, how deer respond to calling, and turkey timing.">
-      <label className="field">
-        <span>State (fills in season dates and legal hours)</span>
-        <select className="input" value={settings.stateCode ?? ''} onChange={(e) => (e.target.value ? set(stateSettings(e.target.value as 'TN')) : set({ stateCode: null }))}>
-          <option value="">Other state: I'll set dates myself</option>
-          {Object.values(STATES).map((st) => (
-            <option key={st.code} value={st.code}>
-              {st.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      {!settings.stateCode && suggested && (
-        <button className="btn small primary" onClick={() => set(stateSettings(suggested))}>
-          Use {STATES[suggested].name} 2026–27 seasons
-        </button>
-      )}
-      {settings.stateCode && (
-        <p className="small muted">
-          {STATES[settings.stateCode].name} 2026–27 dates from {STATES[settings.stateCode].agency}. Bow-only days, gun season and spring turkey are marked in Top sits.{' '}
-          <a href={STATES[settings.stateCode].url} target="_blank" rel="noreferrer">
-            Confirm in the official guide
-          </a>
-          .
-        </p>
-      )}
-      <span className="small">Deer gun (firearm) season</span>
-      <div className="row wrap">
-        <label className="field grow">
-          <span>Opens</span>
-          <input className="input" type="date" value={settings.firearmStart ?? ''} onChange={(e) => set({ firearmStart: e.target.value || null })} />
-        </label>
-        <label className="field grow">
-          <span>Closes</span>
-          <input className="input" type="date" value={settings.firearmEnd ?? ''} onChange={(e) => set({ firearmEnd: e.target.value || null })} />
-        </label>
-      </div>
+      <SeasonEditor lat={lat} lon={lon} />
       <label className="toggle">
         <input type="checkbox" checked={settings.publicLand} onChange={(e) => set({ publicLand: e.target.checked })} /> I mostly hunt public land (more pressure, especially weekends)
       </label>
