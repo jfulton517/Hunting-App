@@ -95,6 +95,7 @@ alter table public.sightings add column if not exists photo_hash text;
 alter table public.sightings add column if not exists photo_phash text;
 alter table public.cameras add column if not exists stand_id uuid references public.stands on delete set null;
 alter table public.stands add column if not exists facing text;
+alter table public.places add column if not exists land text;
 alter table public.stands add column if not exists food text;
 alter table public.stands add column if not exists terrain text;
 alter table public.stands add column if not exists bedding text;

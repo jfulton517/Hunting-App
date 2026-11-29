@@ -6,6 +6,7 @@ import { load, save as saveLocal } from '../lib/storage';
 import { DAY, formatTime, HOUR, MINUTE } from '../lib/time';
 import { useDeerAnalysis } from '../lib/useDeerAnalysis';
 import { prefsFromSettings } from '../lib/prefs';
+import { placeKey } from '../lib/placeWeather';
 import { huntingPressure } from '../lib/scoring';
 import { useAppCached, useOnline } from '../lib/useOnline';
 import { compass, hpaToInHg } from '../lib/weather';
@@ -261,10 +262,10 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
             sightings: rows.sightings,
             herd: { density: settings.herdDensity, ratio: settings.buckDoeRatio },
             roost: settings.roostDir ? { dir: settings.roostDir, yards: settings.roostYards } : null,
-            pressureNote: huntSpecies === 'deer' ? huntingPressure(now, { ...prefsFromSettings(settings), tz: fc.tz }).label : null,
+            pressureNote: huntSpecies === 'deer' ? huntingPressure(now, { ...prefsFromSettings(settings, rows.places.find((p) => placeKey(p) === placeKey(fc.place))?.land), tz: fc.tz }).label : null,
           }
         : null,
-    [fc, day, huntSpecies, now, active, stand, rows.stands, rows.cameras, rows.hunts, rows.sightings, settings, targetDeer, pattern, standStats],
+    [fc, day, huntSpecies, now, active, stand, rows.stands, rows.cameras, rows.hunts, rows.sightings, rows.places, settings, targetDeer, pattern, standStats],
   );
   const advice = useMemo(() => (input ? coach(input) : null), [input]);
 

@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useData } from '../lib/data/store';
 import { newId, type AiTier, type Camera, type SavedPlace, type Stand } from '../lib/data/types';
-import { getDevicePosition } from '../lib/location';
+import { getDevicePosition, searchPlaces, type SearchResult } from '../lib/location';
 import { defaultRutPeak } from '../lib/season';
 import { COMPASS_8 } from '../lib/weather';
 import { FACING_NAME, windsForFacing } from '../lib/wind';
@@ -35,6 +35,58 @@ function CoordsField({ lat, lon, onChange }: { lat: number | null; lon: number |
         {busy ? 'Locating…' : '📍 Use my current location'}
       </button>
       {err && <p className="error small">{err}</p>}
+    </div>
+  );
+}
+
+/** Find a place by town name or US ZIP code. */
+function PlaceSearch({ onPick }: { onPick: (r: { lat: number; lon: number; label: string }) => void }) {
+  const [q, setQ] = useState('');
+  const [results, setResults] = useState<SearchResult[]>([]);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    if (q.trim().length < 2) {
+      setResults([]);
+      return;
+    }
+    const ctrl = new AbortController();
+    const id = setTimeout(() => {
+      setErr(null);
+      searchPlaces(q.trim(), ctrl.signal)
+        .then((r) => {
+          setResults(r);
+          if (!r.length) setErr('No matches.');
+        })
+        .catch((e) => e.name !== 'AbortError' && setErr('Search is unavailable right now.'));
+    }, 350);
+    return () => {
+      clearTimeout(id);
+      ctrl.abort();
+    };
+  }, [q]);
+  return (
+    <div className="place-search">
+      <input className="input" type="search" placeholder="Find by town or ZIP code" value={q} onChange={(e) => setQ(e.target.value)} />
+      {results.length > 0 && (
+        <ul className="results">
+          {results.slice(0, 5).map((r) => (
+            <li key={`${r.lat},${r.lon}`}>
+              <button
+                type="button"
+                onClick={() => {
+                  onPick({ lat: Number(r.lat.toFixed(5)), lon: Number(r.lon.toFixed(5)), label: r.detail ? `${r.name}, ${r.detail}` : r.name });
+                  setQ('');
+                  setResults([]);
+                }}
+              >
+                <strong>{r.name}</strong>
+                <span className="muted">{r.detail}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {err && <p className="small muted">{err}</p>}
     </div>
   );
 }
@@ -76,6 +128,7 @@ function PlacesSection() {
           <div>
             <strong>{p.name}</strong> {p.is_primary && <span className="pill phase">Primary</span>}
             <div className="small muted">
+              {p.land ? `${p.land === 'public' ? 'Public' : 'Private'} land · ` : ''}
               {p.lat.toFixed(4)}, {p.lon.toFixed(4)}
             </div>
           </div>
@@ -102,7 +155,15 @@ function PlacesSection() {
           }}
         >
           <input className="input" placeholder="Name, e.g. Back 40" required value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+          <PlaceSearch onPick={(r) => setDraft({ ...draft, lat: r.lat, lon: r.lon, name: draft.name || r.label })} />
           <CoordsField lat={draft.lat} lon={draft.lon} onChange={(lat, lon) => setDraft({ ...draft, lat: lat as number, lon: lon as number })} />
+          <div className="seg">
+            {(['private', 'public'] as const).map((l) => (
+              <button type="button" key={l} className={draft.land === l ? 'active' : ''} onClick={() => setDraft({ ...draft, land: l })}>
+                {l === 'private' ? 'Private land' : 'Public land'}
+              </button>
+            ))}
+          </div>
           <div className="row">
             <button className="btn primary">Save</button>
             <button type="button" className="btn ghost" onClick={() => setDraft(null)}>

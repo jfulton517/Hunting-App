@@ -14,6 +14,8 @@ export interface SavedPlace extends Base {
   lat: number;
   lon: number;
   is_primary: boolean;
+  /** Public land gets more (weekend) hunting pressure than private */
+  land?: 'public' | 'private' | null;
 }
 
 export interface Stand extends Base {

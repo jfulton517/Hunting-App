@@ -4,6 +4,7 @@ import { AuthScreen, NewPasswordForm } from './components/AuthScreen';
 import { BestDays } from './components/BestDays';
 import { Bucks } from './components/Bucks';
 import { DayDetail } from './components/DayDetail';
+import { CompareSpots } from './components/CompareSpots';
 import { DayStrip } from './components/DayStrip';
 import { HuntCoach } from './components/HuntCoach';
 import { LocationPicker } from './components/LocationPicker';
@@ -15,23 +16,14 @@ import type { Place } from './lib/location';
 import { load, save } from './lib/storage';
 import { useOnline } from './lib/useOnline';
 import { prefsFromSettings } from './lib/prefs';
-import { formatTime, HOUR } from './lib/time';
-import { fetchForecast, fetchNormals, type HourWeather, type Normals, type WeatherForecast } from './lib/weather';
+import { formatTime } from './lib/time';
+import type { HourWeather, Normals, WeatherForecast } from './lib/weather';
+import { cachedForecast, cachedNormals, forecastFor, normalsFor, placeKey } from './lib/placeWeather';
 
 type Tab = 'forecast' | 'hunt' | 'bucks' | 'cam' | 'account';
-type ForecastView = 'day' | 'best';
+type ForecastView = 'day' | 'best' | 'compare';
 
-const placeKey = (p: { lat: number; lon: number }) => `${p.lat.toFixed(2)},${p.lon.toFixed(2)}`;
 
-interface CachedWeather {
-  key: string;
-  data: WeatherForecast;
-}
-interface CachedNormals {
-  key: string;
-  at: number;
-  entries: [number, { highF: number; lowF: number }][];
-}
 
 export default function App() {
   return (
@@ -75,41 +67,26 @@ function useWeather(place: Place | null, reloadTick: number) {
 
   useEffect(() => {
     if (!place) return;
-    const key = placeKey(place);
-    const cachedWx = load<CachedWeather | null>('weather', null);
-    const cachedNormals = load<CachedNormals | null>('normals', null);
-    const wxFresh = cachedWx?.key === key && Date.now() - cachedWx.data.fetchedAt < HOUR;
-    setWeather(cachedWx?.key === key ? cachedWx.data : null);
-    setNormals(cachedNormals?.key === key ? { byDayOfYear: new Map(cachedNormals.entries) } : null);
-
+    const saved = cachedForecast(place);
+    setWeather(saved);
+    setNormals(cachedNormals(place));
     const ctrl = new AbortController();
     setError(null);
-    if (!wxFresh || reloadTick > 0) {
-      setLoading(true);
-      fetchForecast(place.lat, place.lon, ctrl.signal)
-        .then((data) => {
-          setWeather(data);
-          save('weather', { key, data } satisfies CachedWeather);
-        })
-        .catch((e) => {
-          if (e.name === 'AbortError') return;
-          setError(
-            cachedWx?.key === key
-              ? `Couldn't refresh the weather${navigator.onLine ? '' : ' (no signal)'}, so you're seeing the forecast saved ${new Date(cachedWx.data.fetchedAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.`
-              : `Couldn't load the weather (${e.message}). Showing a sun, moon, and season outlook only.`,
-          );
-        })
-        .finally(() => !ctrl.signal.aborted && setLoading(false));
-    }
-    if (!(cachedNormals?.key === key && Date.now() - cachedNormals.at < 30 * 24 * HOUR)) {
-      fetchNormals(place.lat, place.lon, ctrl.signal)
-        .then((n) => {
-          if (!n) return;
-          setNormals(n);
-          save('normals', { key, at: Date.now(), entries: [...n.byDayOfYear.entries()] } satisfies CachedNormals);
-        })
-        .catch(() => {});
-    }
+    setLoading(true);
+    forecastFor(place, { force: reloadTick > 0, signal: ctrl.signal })
+      .then(setWeather)
+      .catch((e) => {
+        if (e.name === 'AbortError') return;
+        setError(
+          saved
+            ? `Couldn't refresh the weather${navigator.onLine ? '' : ' (no signal)'}, so you're seeing the forecast saved ${new Date(saved.fetchedAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.`
+            : `Couldn't load the weather (${e.message}). Showing a sun, moon, and season outlook only.`,
+        );
+      })
+      .finally(() => !ctrl.signal.aborted && setLoading(false));
+    normalsFor(place, ctrl.signal)
+      .then((n) => n && setNormals(n))
+      .catch(() => {});
     return () => ctrl.abort();
   }, [place, reloadTick]);
 
@@ -142,7 +119,8 @@ function Main() {
   }, []);
 
   const { weather, normals, loading, error } = useWeather(place, reloadTick);
-  const prefs = useMemo(() => prefsFromSettings(settings), [settings]);
+  const savedPlace = place ? rows.places.find((p) => placeKey(p) === placeKey(place)) : undefined;
+  const prefs = useMemo(() => prefsFromSettings(settings, savedPlace?.land), [settings, savedPlace?.land]);
 
   const forecast = useMemo(() => {
     if (!place) return null;
@@ -264,8 +242,23 @@ function Main() {
                 <button className={view === 'best' ? 'active' : ''} onClick={() => setView('best')}>
                   Best days
                 </button>
+                <button className={view === 'compare' ? 'active' : ''} onClick={() => setView('compare')}>
+                  Compare spots
+                </button>
               </div>
               {view === 'day' && selectedDay && <DayDetail day={selectedDay} tz={tz} species={species} wx={wxMap} now={now} stands={rows.stands} />}
+              {view === 'compare' && (
+                <CompareSpots
+                  species={species}
+                  onOpen={(p, dayKey) => {
+                    setPlace(p);
+                    save('place', p);
+                    setSelected(dayKey);
+                    setView('day');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                />
+              )}
               {view === 'best' && (
                 <BestDays
                   days={forecast.days}
