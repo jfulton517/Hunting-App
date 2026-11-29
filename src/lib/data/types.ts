@@ -1,6 +1,7 @@
 // Records saved per user (in Supabase when signed in, or on the device otherwise).
 import type { Compass8 } from '../weather';
 import type { AreaStats } from '../area';
+import { normalizeWeapon, type Weapon } from '../weapons';
 
 export type Table = 'places' | 'stands' | 'cameras' | 'deer' | 'sightings' | 'hunts';
 
@@ -167,8 +168,9 @@ export interface UserSettings {
   alertTime: string;
 }
 
-export type DeerWeapon = 'bow' | 'crossbow' | 'muzzleloader' | 'rifle';
-export type TurkeyWeapon = 'bow' | 'shotgun';
+export type DeerWeapon = Weapon;
+/** Turkey: bows, crossbows and shotguns. */
+export type TurkeyWeapon = Exclude<Weapon, 'rifle' | 'muzzleloader'>;
 export type DeerMethod = 'rattle' | 'grunt' | 'decoy' | 'scent' | 'mock_scrape';
 export type TurkeyMethod = 'box' | 'slate' | 'mouth' | 'locator' | 'decoy' | 'blind' | 'run_gun';
 
@@ -191,8 +193,8 @@ export const DEFAULT_SETTINGS: UserSettings = {
   roostYards: null,
   matureAge: 3.5,
   stateCode: null,
-  deerWeapon: 'bow',
-  turkeyWeapon: 'bow',
+  deerWeapon: 'compound',
+  turkeyWeapon: 'compound',
   deerMethods: ['rattle', 'grunt', 'decoy'],
   turkeyMethods: ['box', 'slate', 'decoy', 'blind'],
   callingSkill: 'intermediate',
@@ -254,4 +256,12 @@ export function newId(): string {
     const r = (Math.random() * 16) | 0;
     return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
   });
+}
+
+/** Saved settings merged with defaults, upgrading older values (e.g. weapon "bow" → compound). */
+export function withSettingDefaults(saved: Partial<UserSettings> | null | undefined): UserSettings {
+  const s = { ...DEFAULT_SETTINGS, ...(saved ?? {}) };
+  s.deerWeapon = normalizeWeapon(s.deerWeapon, 'deer');
+  s.turkeyWeapon = normalizeWeapon(s.turkeyWeapon, 'turkey') as TurkeyWeapon;
+  return s;
 }

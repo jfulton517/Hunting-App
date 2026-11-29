@@ -1,9 +1,10 @@
 // State season dates and legal hours, filled in automatically for supported states.
 // Tennessee first. Dates come from TWRA's 2026-27 season announcements; always confirm
 // with the current TWRA hunting guide (regulations change every year).
-import type { DeerWeapon, TurkeyWeapon, UserSettings } from './data/types';
+import type { UserSettings } from './data/types';
+import { weaponLabel, type Weapon } from './weapons';
 
-export type Weapon = DeerWeapon | TurkeyWeapon;
+export type { Weapon };
 
 export interface SeasonSegment {
   species: 'deer' | 'turkey';
@@ -28,9 +29,11 @@ export interface StateRegs {
   bbox: [number, number, number, number]; // south, west, north, east
 }
 
-const ARCHERY: Weapon[] = ['bow', 'crossbow'];
-const ML: Weapon[] = ['bow', 'crossbow', 'muzzleloader'];
-const ALL_DEER: Weapon[] = ['bow', 'crossbow', 'muzzleloader', 'rifle'];
+const ARCHERY: Weapon[] = ['compound', 'recurve', 'longbow', 'crossbow'];
+const ML: Weapon[] = [...ARCHERY, 'muzzleloader'];
+const ALL_DEER: Weapon[] = [...ML, 'rifle', 'shotgun'];
+// Spring turkey: archery and shotguns.
+const TURKEY: Weapon[] = [...ARCHERY, 'shotgun'];
 
 export const TN: StateRegs = {
   code: 'TN',
@@ -48,8 +51,8 @@ export const TN: StateRegs = {
     { species: 'deer', name: 'Muzzleloader / archery', start: '2026-11-07', end: '2026-11-20', weapons: ML },
     { species: 'deer', name: 'Gun / muzzleloader / archery', start: '2026-11-21', end: '2027-01-03', weapons: ALL_DEER, note: 'Wear blaze orange during gun season, even when bow hunting.' },
     { species: 'deer', name: 'Young Sportsman', start: '2027-01-09', end: '2027-01-10', weapons: ALL_DEER, youthOnly: true },
-    { species: 'turkey', name: 'Spring turkey: Young Sportsman', start: '2027-03-27', end: '2027-03-28', weapons: ['bow', 'shotgun'], youthOnly: true },
-    { species: 'turkey', name: 'Spring turkey', start: '2027-04-03', end: '2027-05-16', weapons: ['bow', 'shotgun'], note: 'Bearded turkeys only; hens (including bearded hens) are illegal.' },
+    { species: 'turkey', name: 'Spring turkey: Young Sportsman', start: '2027-03-27', end: '2027-03-28', weapons: TURKEY, youthOnly: true },
+    { species: 'turkey', name: 'Spring turkey', start: '2027-04-03', end: '2027-05-16', weapons: TURKEY, note: 'Bearded turkeys only; hens (including bearded hens) are illegal.' },
   ],
   bbox: [34.98, -90.31, 36.68, -81.65],
 };
@@ -99,5 +102,5 @@ export function seasonOpen(code: 'TN' | null, species: 'deer' | 'turkey', weapon
 }
 
 export function weaponName(w: Weapon): string {
-  return { bow: 'bow', crossbow: 'crossbow', muzzleloader: 'muzzleloader', rifle: 'rifle', shotgun: 'shotgun' }[w];
+  return weaponLabel(w).toLowerCase();
 }

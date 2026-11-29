@@ -4,7 +4,7 @@ import { accountsEnabled, SUPABASE_ANON_KEY, SUPABASE_URL } from '../../config';
 import { load, save as saveLocal } from '../storage';
 import { enqueue, flush, isAuthError, isNetworkError, type OutboxOp } from './outbox';
 import { cloudRepo, localRepo, type Repo } from './repo';
-import { DEFAULT_SETTINGS, type Table, type TableRows, type UserSettings } from './types';
+import { DEFAULT_SETTINGS, withSettingDefaults, type Table, type TableRows, type UserSettings } from './types';
 
 let client: SupabaseClient | null = null;
 export function supabase(): SupabaseClient | null {
@@ -186,7 +186,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     const snap = repo.kind === 'cloud' && snapKey ? load<Snapshot | null>(snapKey, null) : null;
     if (snap) {
       setRows({ ...EMPTY, ...snap.rows });
-      setSettingsState({ ...DEFAULT_SETTINGS, ...snap.settings });
+      setSettingsState(withSettingDefaults(snap.settings));
       setSavedAt(snap.at);
       setLoaded(true);
     }
@@ -204,7 +204,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
           } else if (op.kind === 'remove') next = { ...next, [op.table]: (next[op.table] as { id: string }[]).filter((r) => r.id !== op.id) };
         }
         setRows(next);
-        setSettingsState({ ...DEFAULT_SETTINGS, ...(s ?? {}) });
+        setSettingsState(withSettingDefaults(s));
         setError(null);
         setOffline(queueRef.current.length > 0);
         setSavedAt(Date.now());
@@ -217,7 +217,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         if (cancelled) return;
         if (repo.kind === 'cloud' && snap && (isNetworkError(e) || isAuthError(e))) {
           setRows({ ...EMPTY, ...snap.rows });
-          setSettingsState({ ...DEFAULT_SETTINGS, ...snap.settings });
+          setSettingsState(withSettingDefaults(snap.settings));
           setSavedAt(snap.at);
           setOffline(true);
           setError(null);

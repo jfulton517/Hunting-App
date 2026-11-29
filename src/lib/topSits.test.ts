@@ -85,23 +85,43 @@ describe('top sits for a mature buck', () => {
 
 describe('bow tips', () => {
   it('filters by species, phase, methods and skill', () => {
-    const rut = bowTips({ species: 'deer', weapon: 'bow', phaseKey: 'seeking', methods: ['rattle', 'decoy'], skill: 'intermediate' });
+    const rut = bowTips({ species: 'deer', weapon: 'compound', phaseKey: 'seeking', methods: ['rattle', 'decoy'], skill: 'intermediate' });
     expect(rut.some((t) => t.id === 'd-rattle-setup')).toBe(true);
     expect(rut.some((t) => t.id === 'd-rattle-how')).toBe(false); // beginner how-to
     expect(rut.some((t) => t.id === 'd-decoy-buck')).toBe(true);
-    const noRattle = bowTips({ species: 'deer', weapon: 'bow', phaseKey: 'seeking', methods: [], skill: 'beginner' });
+    const noRattle = bowTips({ species: 'deer', weapon: 'compound', phaseKey: 'seeking', methods: [], skill: 'beginner' });
     expect(noRattle.some((t) => t.method === 'rattle')).toBe(false);
-    expect(bowTips({ species: 'deer', weapon: 'rifle', phaseKey: 'late', methods: [], skill: 'advanced' })).toHaveLength(0);
-    const turkey = bowTips({ species: 'turkey', weapon: 'bow', phaseKey: 'peakgobble', methods: ['decoy'], skill: 'intermediate' });
+    const rifle = bowTips({ species: 'deer', weapon: 'rifle', phaseKey: 'late', methods: [], skill: 'advanced' });
+    expect(rifle.some((t) => t.id === 'r-aim')).toBe(true);
+    expect(rifle.some((t) => t.id === 'd-broadside' || t.id === 'd-lanes')).toBe(false); // no archery tips
+    const trad = bowTips({ species: 'deer', weapon: 'longbow', phaseKey: 'late', methods: [], skill: 'intermediate' });
+    expect(trad.some((t) => t.id === 'tr-range')).toBe(true);
+    expect(trad.some((t) => t.id === 'd-draw')).toBe(false); // compound-only "hold at full draw"
+    const xbow = bowTips({ species: 'deer', weapon: 'crossbow', phaseKey: 'late', methods: [], skill: 'intermediate' });
+    expect(xbow.some((t) => t.id === 'x-cock')).toBe(true);
+    expect(xbow.some((t) => t.id === 'd-stop')).toBe(false);
+    const ml = bowTips({ species: 'deer', weapon: 'muzzleloader', phaseKey: 'late', methods: [], skill: 'intermediate' });
+    expect(ml.some((t) => t.id === 'm-one')).toBe(true);
+    const tgun = bowTips({ species: 'turkey', weapon: 'shotgun', phaseKey: 'peakgobble', methods: ['decoy'], skill: 'intermediate' });
+    expect(tgun.some((t) => t.id === 'ts-pattern')).toBe(true);
+    expect(tgun.some((t) => t.id === 't-blind')).toBe(false);
+    const turkey = bowTips({ species: 'turkey', weapon: 'compound', phaseKey: 'peakgobble', methods: ['decoy'], skill: 'intermediate' });
     expect(turkey.some((t) => t.id === 't-decoy-close')).toBe(true);
     expect(turkey.every((t) => t.species === 'turkey')).toBe(true);
   });
 
   it('builds a sit plan', () => {
-    const plan = sitPlan({ species: 'turkey', weapon: 'bow', methods: ['decoy'], phaseKey: 'peakgobble', window: 'am', standKind: 'blind', downwind: null, gunSeason: false, maxShotYards: 20 });
+    const plan = sitPlan({ species: 'turkey', weapon: 'compound', methods: ['decoy'], phaseKey: 'peakgobble', window: 'am', standKind: 'blind', downwind: null, gunSeason: false, maxShotYards: 20 });
     expect(plan.join(' ')).toMatch(/5–10 yards/);
-    const gun = sitPlan({ species: 'deer', weapon: 'bow', methods: ['rattle'], phaseKey: 'seeking', window: 'am', standKind: 'stand', downwind: 'SE', gunSeason: true, maxShotYards: 30 });
+    const gun = sitPlan({ species: 'deer', weapon: 'compound', methods: ['rattle'], phaseKey: 'seeking', window: 'am', standKind: 'stand', downwind: 'SE', gunSeason: true, maxShotYards: 30 });
     expect(gun.join(' ')).toMatch(/blaze orange/);
     expect(gun[0]).toMatch(/SE/);
+    const rifle = sitPlan({ species: 'deer', weapon: 'rifle', methods: [], phaseKey: 'late', window: 'pm', standKind: 'stand', downwind: 'SE', gunSeason: true, maxShotYards: 250 });
+    expect(rifle.join(' ')).toMatch(/sightline/);
+    expect(rifle.join(' ')).toMatch(/250 yards from a rest/);
+    const longbow = sitPlan({ species: 'deer', weapon: 'longbow', methods: [], phaseKey: 'late', window: 'pm', standKind: 'stand', downwind: 'SE', gunSeason: false, maxShotYards: 18 });
+    expect(longbow.join(' ')).toMatch(/under 18 yards on a relaxed deer/);
+    const tshot = sitPlan({ species: 'turkey', weapon: 'shotgun', methods: ['decoy'], phaseKey: 'peakgobble', window: 'am', standKind: null, downwind: null, gunSeason: false, maxShotYards: 250 });
+    expect(tshot[0]).toMatch(/Head-and-neck shot under 40 yards/);
   });
 });

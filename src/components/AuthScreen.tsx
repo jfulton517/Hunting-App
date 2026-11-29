@@ -40,7 +40,7 @@ export function AuthScreen() {
     <div className="app">
       <header className="app-header">
         <h1>
-          <span className="logo">⌖</span> Hunt Forecast
+          <span className="logo">⌖</span> HuntCoach
         </h1>
       </header>
       <div className="intro">
