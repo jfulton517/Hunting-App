@@ -63,6 +63,8 @@ export interface Deer extends Base {
   description: string;
   points: number | null;
   age_class: AgeClass;
+  /** Estimated age in years (1.5, 2.5, 3.5…); more precise than age_class */
+  age_years?: number | null;
   is_target: boolean;
   status: 'active' | 'harvested' | 'gone';
   reference_sighting_id: string | null;
@@ -77,6 +79,8 @@ export interface AiResult {
   buck_description: string;
   points_estimate: number | null;
   age_class: AgeClass;
+  /** Estimated age in years from body shape (1.5–6.5) */
+  age_estimate_years?: number | null;
   match_deer_id: string | null;
   match_confidence: 'high' | 'medium' | 'low' | 'none';
   match_reasoning: string;
@@ -143,7 +147,30 @@ export interface UserSettings {
   /** Where turkeys roost from your usual setup */
   roostDir: Compass8 | null;
   roostYards: number | null;
+  /** Youngest buck worth targeting, in years */
+  matureAge: number;
+  /** State whose season dates and legal hours are filled in automatically */
+  stateCode: 'TN' | null;
+  /** How you hunt — used to tailor rankings, calling plans and tips */
+  deerWeapon: DeerWeapon;
+  turkeyWeapon: TurkeyWeapon;
+  deerMethods: DeerMethod[];
+  turkeyMethods: TurkeyMethod[];
+  callingSkill: 'beginner' | 'intermediate' | 'advanced';
+  scentControl: 'basic' | 'thorough';
+  /** Longest shot you'll take, yards */
+  maxShotYards: number;
+  /** Push alerts */
+  alertNightBefore: boolean;
+  alertDaylightBuck: boolean;
+  /** Local time for the night-before alert, "HH:MM" */
+  alertTime: string;
 }
+
+export type DeerWeapon = 'bow' | 'crossbow' | 'muzzleloader' | 'rifle';
+export type TurkeyWeapon = 'bow' | 'shotgun';
+export type DeerMethod = 'rattle' | 'grunt' | 'decoy' | 'scent' | 'mock_scrape';
+export type TurkeyMethod = 'box' | 'slate' | 'mouth' | 'locator' | 'decoy' | 'blind' | 'run_gun';
 
 export const DEFAULT_SETTINGS: UserSettings = {
   species: 'deer',
@@ -162,6 +189,18 @@ export const DEFAULT_SETTINGS: UserSettings = {
   gobblePeak: null,
   roostDir: null,
   roostYards: null,
+  matureAge: 3.5,
+  stateCode: null,
+  deerWeapon: 'bow',
+  turkeyWeapon: 'bow',
+  deerMethods: ['rattle', 'grunt', 'decoy'],
+  turkeyMethods: ['box', 'slate', 'decoy', 'blind'],
+  callingSkill: 'intermediate',
+  scentControl: 'thorough',
+  maxShotYards: 30,
+  alertNightBefore: false,
+  alertDaylightBuck: false,
+  alertTime: '19:30',
 };
 
 export type HuntEventKind = 'saw_buck' | 'saw_doe' | 'saw_target' | 'buck_hung_up' | 'heard_gobble' | 'saw_turkey' | 'called' | 'bumped' | 'moved' | 'harvest';

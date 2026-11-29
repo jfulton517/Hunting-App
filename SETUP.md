@@ -71,6 +71,26 @@ That's it. Photos you add on the **Trail Cam** tab now get an AI suggestion that
 
 ---
 
+## Part 3 (optional): push alerts, free
+
+Alerts (night-before top sit, mature buck on camera in daylight) are sent by a small Supabase function on a 10-minute schedule. No AI is involved, so it costs nothing.
+
+1. Generate a push key pair (for example with `npx web-push generate-vapid-keys`). Put the **public** key in `src/config.ts` (`VAPID_PUBLIC_KEY`).
+2. In Supabase, **Edge Functions → Secrets**, add `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (your site URL) and `CRON_SECRET` (any long random text). **Never put the private key in the code.**
+3. Deploy a function named exactly `send-alerts` from [`supabase/functions/send-alerts/index.ts`](supabase/functions/send-alerts/index.ts), with **Verify JWT turned off** (it checks `CRON_SECRET` instead).
+4. In the SQL Editor, turn on the schedule (replace `YOUR-PROJECT` and `YOUR-CRON-SECRET`):
+   ```sql
+   create extension if not exists pg_cron;
+   create extension if not exists pg_net;
+   select cron.schedule('send-alerts', '*/10 * * * *', $$
+     select net.http_post(
+       url := 'https://YOUR-PROJECT.supabase.co/functions/v1/send-alerts',
+       headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', 'YOUR-CRON-SECRET'),
+       body := '{}'::jsonb);
+   $$);
+   ```
+5. In the app, **Account → Alerts → Turn on alerts on this phone**. On iPhone, add the app to the Home Screen first and open it from there.
+
 ## Getting photos from Strike Force Wireless
 
 Browning doesn't offer a way for other apps to sign in to Strike Force Wireless, so photos come in through a download:

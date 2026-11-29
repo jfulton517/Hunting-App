@@ -41,6 +41,7 @@ const RESULT_SCHEMA = {
     buck_description: { type: 'string' },
     points_estimate: nullable('integer'),
     age_class: { type: 'string', enum: ['young', 'mid-age', 'mature', 'unknown'] },
+    age_estimate_years: nullable('number'),
     match_deer_id: nullable('string'),
     match_confidence: { type: 'string', enum: ['high', 'medium', 'low', 'none'] },
     match_reasoning: { type: 'string' },
@@ -50,7 +51,7 @@ const RESULT_SCHEMA = {
     summary: { type: 'string' },
   },
   required: [
-    'primary_kind', 'deer_count', 'buck_description', 'points_estimate', 'age_class', 'match_deer_id',
+    'primary_kind', 'deer_count', 'buck_description', 'points_estimate', 'age_class', 'age_estimate_years', 'match_deer_id',
     'match_confidence', 'match_reasoning', 'is_new_buck', 'stamp_datetime', 'stamp_temperature_f', 'summary',
   ],
   additionalProperties: false,
@@ -60,6 +61,7 @@ const SYSTEM = `You help a deer hunter catalog trail-camera photos from Browning
 For the photo to analyze:
 - Identify the main animal: buck (antlered deer), doe, fawn, turkey, other, or none (empty frame, false trigger).
 - For a buck, describe the antlers precisely enough to recognize him again: frame shape, estimated points, brow tines, G2/G3 length, kickers, split or broken tines, drop tines, spread relative to the ears; plus body features (age class from body shape, scars, ear notches).
+- For a buck, estimate age in years from body (not antlers): 1.5 (lanky, thin neck, legs look long), 2.5 (filling out, waist still tucked), 3.5 (muscled chest and neck, waist roughly level with chest), 4.5 (deep chest, belly level or sagging, thick neck blends into shoulders in the rut), 5.5+ (sagging belly and back, heavy jowls). Set age_estimate_years to 1.5, 2.5, 3.5, 4.5, 5.5 or 6.5, or null when the body isn't visible. age_class: young = 1.5–2.5, mid-age = 3.5, mature = 4.5+.
 - Compare against the hunter's known deer (reference photos and descriptions are provided). Only report a match when antler features genuinely agree; antlers look different from different angles, so say "low" or "none" when unsure rather than guessing. Never match a buck to a deer whose reference shows a clearly different frame.
 - Set is_new_buck to true only for an antlered buck that matches none of the known deer.
 - Browning photos usually have an info strip along the bottom with the date, time and temperature. Read it if present: stamp_datetime as "YYYY-MM-DDTHH:MM" (24-hour, local time as printed), stamp_temperature_f in °F. Use null if not legible.

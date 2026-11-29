@@ -1,0 +1,107 @@
+import { describe, expect, it } from 'vitest';
+import { bowTips, sitPlan } from './bowTips';
+import { DEFAULT_SETTINGS, type Camera, type Deer, type Sighting, type Stand } from './data/types';
+import { buildForecast } from './forecast';
+import { isMatureSighting } from './maturity';
+import { DAY, HOUR, localMidnight } from './time';
+import { topSits } from './topSits';
+import type { HourWeather } from './weather';
+
+const TZ = 'America/Chicago';
+const LAT = 35.93;
+const LON = -86.18;
+const NOW = Date.UTC(2026, 9, 12, 11); // Oct 12, 6 AM Central: TN archery season
+
+function forecast(windDirDeg = 315) {
+  const start = localMidnight(NOW, TZ) - 2 * DAY;
+  const hours: HourWeather[] = Array.from({ length: 24 * 10 }, (_, i) => ({ time: start + i * HOUR, tempF: 50, humidity: 70, pressureHpa: 1018, windMph: 7, gustMph: 11, windDirDeg, precipIn: 0, precipProb: 0, snowIn: 0, cloudCover: 40, weatherCode: 2 }));
+  const { days } = buildForecast({ lat: LAT, lon: LON, species: 'deer', weather: { timezone: TZ, hours, fetchedAt: NOW }, normals: null, days: 8, now: NOW });
+  return { days, wx: new Map(hours.map((h) => [h.time, h])) };
+}
+
+// Both stands suit a NW wind; only the field blind's camera sees a mature buck.
+const field: Stand = { id: 'field', name: 'Ground Blind - Field', place_id: null, lat: 35.93, lon: -86.18, facing: 'E', winds: ['NW', 'W', 'SW'], kind: 'blind', notes: '' };
+const ridge: Stand = { id: 'ridge', name: 'Tree Stand', place_id: null, lat: 35.94, lon: -86.18, facing: 'E', winds: ['NW', 'W', 'SW'], kind: 'stand', notes: '' };
+const cams: Camera[] = [
+  { id: 'water', name: 'Water Through', place_id: null, stand_id: 'field', lat: null, lon: null, notes: '' },
+  { id: 'down', name: 'Down Tree', place_id: null, stand_id: 'ridge', lat: null, lon: null, notes: '' },
+];
+const buck: Deer = { id: 'b4', name: '4x4', sex: 'buck', description: '', points: 8, age_class: 'mid-age', age_years: 3.5, is_target: false, status: 'active', reference_sighting_id: null };
+const young: Deer = { ...buck, id: 'y', name: 'Spike', age_years: 1.5, age_class: 'young' };
+
+function photo(id: string, cam: string, deer: string | null, t: number): Sighting {
+  return { id, camera_id: cam, deer_id: deer, taken_at: new Date(t).toISOString(), time_source: 'exif', photo_path: null, kind: 'buck', status: 'confirmed', ai: null, weather: null, notes: '' };
+}
+
+describe('top sits for a mature buck', () => {
+  const { days, wx } = forecast();
+  const settings = { ...DEFAULT_SETTINGS, stateCode: 'TN' as const };
+  const eveningOf = (d: number) => days[d].sun.sunset - HOUR;
+  const sightings = [
+    photo('a', 'water', 'b4', eveningOf(0) - 3 * DAY),
+    photo('a2', 'water', 'b4', eveningOf(0) - 3 * DAY + 60_000), // same visit (burst)
+    photo('b', 'water', 'b4', eveningOf(0) - 6 * DAY),
+    photo('c', 'down', 'y', eveningOf(0) - 2 * DAY), // young buck doesn't count
+  ];
+  const base = { species: 'deer' as const, days, wx, tz: TZ, stands: [field, ridge], cameras: cams, sightings, deer: [buck, young], hunts: [], settings, prefs: {}, now: NOW };
+
+  it('ranks the stand where a mature buck shows up in daylight first', () => {
+    const { sits } = topSits(base);
+    expect(sits).toHaveLength(3);
+    expect(sits[0].stand?.id).toBe('field');
+    expect(sits[0].evidence?.visits).toBe(2); // the burst counts once
+    expect(sits[0].reasons.join(' ')).toMatch(/4x4/);
+    expect(new Set(sits.map((s) => `${s.dayKey}:${s.window}`)).size).toBe(3);
+    expect(sits[0].plan.join(' ')).toMatch(/blind|lane/i);
+  });
+
+  it('only counts bucks at or above the mature age', () => {
+    const byId = new Map([buck, young].map((d) => [d.id, d]));
+    expect(isMatureSighting(sightings[0], byId, 3.5)).toBe(true);
+    expect(isMatureSighting(sightings[3], byId, 3.5)).toBe(false);
+    expect(isMatureSighting(sightings[0], byId, 4.5)).toBe(false);
+  });
+
+  it('marks stands with the wrong wind down', () => {
+    const se = forecast(135);
+    const { sits } = topSits({ ...base, days: se.days, wx: se.wx });
+    expect(sits.every((s) => !s.windOk)).toBe(true);
+    expect(sits[0].cautions.join(' ')).toMatch(/Wrong wind/);
+  });
+
+  it('skips days the season is closed for your weapon', () => {
+    const { sits, closedDays, note } = topSits({ ...base, settings: { ...settings, deerWeapon: 'rifle' } });
+    expect(sits).toHaveLength(0);
+    expect(closedDays).toBeGreaterThan(0);
+    expect(note).toMatch(/Closed for rifle/);
+  });
+
+  it('works with no stands', () => {
+    const { sits } = topSits({ ...base, stands: [] });
+    expect(sits.length).toBeGreaterThan(0);
+    expect(sits[0].stand).toBeNull();
+  });
+});
+
+describe('bow tips', () => {
+  it('filters by species, phase, methods and skill', () => {
+    const rut = bowTips({ species: 'deer', weapon: 'bow', phaseKey: 'seeking', methods: ['rattle', 'decoy'], skill: 'intermediate' });
+    expect(rut.some((t) => t.id === 'd-rattle-setup')).toBe(true);
+    expect(rut.some((t) => t.id === 'd-rattle-how')).toBe(false); // beginner how-to
+    expect(rut.some((t) => t.id === 'd-decoy-buck')).toBe(true);
+    const noRattle = bowTips({ species: 'deer', weapon: 'bow', phaseKey: 'seeking', methods: [], skill: 'beginner' });
+    expect(noRattle.some((t) => t.method === 'rattle')).toBe(false);
+    expect(bowTips({ species: 'deer', weapon: 'rifle', phaseKey: 'late', methods: [], skill: 'advanced' })).toHaveLength(0);
+    const turkey = bowTips({ species: 'turkey', weapon: 'bow', phaseKey: 'peakgobble', methods: ['decoy'], skill: 'intermediate' });
+    expect(turkey.some((t) => t.id === 't-decoy-close')).toBe(true);
+    expect(turkey.every((t) => t.species === 'turkey')).toBe(true);
+  });
+
+  it('builds a sit plan', () => {
+    const plan = sitPlan({ species: 'turkey', weapon: 'bow', methods: ['decoy'], phaseKey: 'peakgobble', window: 'am', standKind: 'blind', downwind: null, gunSeason: false, maxShotYards: 20 });
+    expect(plan.join(' ')).toMatch(/5–10 yards/);
+    const gun = sitPlan({ species: 'deer', weapon: 'bow', methods: ['rattle'], phaseKey: 'seeking', window: 'am', standKind: 'stand', downwind: 'SE', gunSeason: true, maxShotYards: 30 });
+    expect(gun.join(' ')).toMatch(/blaze orange/);
+    expect(gun[0]).toMatch(/SE/);
+  });
+});

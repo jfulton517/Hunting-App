@@ -3,6 +3,7 @@ import { useData } from '../lib/data/store';
 import { newId, type AgeClass, type Deer, type Sighting } from '../lib/data/types';
 import type { DayForecast } from '../lib/forecast';
 import { distanceM } from '../lib/geo';
+import { AGE_OPTIONS, ageLabel, classForAge, deerAge } from '../lib/maturity';
 import { recommendForDeer } from '../lib/patterns';
 import { huntability } from '../lib/scoring';
 import { DAY, formatDay, formatTime } from '../lib/time';
@@ -52,10 +53,19 @@ function DeerEditor({ deer, onDone }: { deer: Deer; onDone: () => void }) {
       <textarea className="input" rows={3} placeholder="Antlers and marks: e.g. split right G2, kicker off left brow, notched ear" value={d.description} onChange={(e) => setD({ ...d, description: e.target.value })} />
       <div className="row">
         <input className="input" type="number" min={0} max={40} placeholder="Points" value={d.points ?? ''} onChange={(e) => setD({ ...d, points: e.target.value ? Number(e.target.value) : null })} />
-        <select className="input" value={d.age_class} onChange={(e) => setD({ ...d, age_class: e.target.value as AgeClass })}>
-          {(Object.keys(AGE_LABEL) as AgeClass[]).map((a) => (
+        <select
+          className="input"
+          value={deerAge(d) ?? ''}
+          onChange={(e) => {
+            const age = e.target.value ? Number(e.target.value) : null;
+            setD({ ...d, age_years: age, age_class: classForAge(age) });
+          }}
+        >
+          <option value="">Age unknown</option>
+          {AGE_OPTIONS.map((a) => (
             <option key={a} value={a}>
-              {AGE_LABEL[a]}
+              {a >= 6.5 ? '6.5+ years' : `${a} years`}
+              {a === 3.5 ? ' (mature)' : ''}
             </option>
           ))}
         </select>
@@ -122,7 +132,7 @@ function DeerDetail({ deer, fc, onBack }: { deer: Deer; fc: ForecastCtx; onBack:
             {deer.name} {deer.is_target && <span className="target-star">★ Target</span>}
           </h2>
           <div className="small muted">
-            {[deer.points ? `${deer.points} pts` : null, AGE_LABEL[deer.age_class], deer.status !== 'active' ? deer.status : null].filter(Boolean).join(' · ')}
+            {[deer.points ? `${deer.points} pts` : null, deerAge(deer) != null ? ageLabel(deerAge(deer)) : AGE_LABEL[deer.age_class], deer.status !== 'active' ? deer.status : null].filter(Boolean).join(' · ')}
           </div>
           {deer.description && <p className="small">{deer.description}</p>}
           <div className="row">
@@ -287,7 +297,7 @@ export function Bucks({ fc, openId, onOpen }: { fc: ForecastCtx; openId: string 
             <strong>
               {d.name} {d.is_target && <span className="target-star">★</span>} {fresh(d) && <span className="pill new">New</span>}
             </strong>
-            <span className="small muted">{[d.points ? `${d.points} pts` : null, d.age_class !== 'unknown' ? d.age_class : null, d.status !== 'active' ? d.status : null].filter(Boolean).join(' · ')}</span>
+            <span className="small muted">{[d.points ? `${d.points} pts` : null, deerAge(d) != null ? ageLabel(deerAge(d)) : null, d.status !== 'active' ? d.status : null].filter(Boolean).join(' · ')}</span>
             <span className="small">
               {n} sighting{n === 1 ? '' : 's'}
               {photos > n ? ` (${photos} photos)` : ''}

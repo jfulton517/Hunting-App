@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useData } from '../lib/data/store';
-import { newId, type AiTier, type Camera, type SavedPlace, type Stand } from '../lib/data/types';
+import { newId, type AiTier, type Camera, type DeerMethod, type SavedPlace, type Stand, type TurkeyMethod, type UserSettings } from '../lib/data/types';
+import { AGE_OPTIONS } from '../lib/maturity';
+import { disablePush, enablePush, pushState, type PushState } from '../lib/push';
+import { STATES, stateSettings, suggestState } from '../lib/regs';
 import { getDevicePosition, searchPlaces, type SearchResult } from '../lib/location';
 import { defaultRutPeak } from '../lib/season';
 import { COMPASS_8 } from '../lib/weather';
@@ -434,12 +437,197 @@ function AiUpgradeSection() {
   );
 }
 
-function SeasonSection() {
+const DEER_METHODS: [DeerMethod, string][] = [
+  ['rattle', 'Rattling'],
+  ['grunt', 'Grunt / bleat calls'],
+  ['decoy', 'Deer decoy'],
+  ['scent', 'Scents & drags'],
+  ['mock_scrape', 'Mock scrapes'],
+];
+const TURKEY_METHODS: [TurkeyMethod, string][] = [
+  ['box', 'Box call'],
+  ['slate', 'Slate / pot call'],
+  ['mouth', 'Mouth call'],
+  ['locator', 'Locator calls (owl, crow)'],
+  ['decoy', 'Decoys'],
+  ['blind', 'Ground blind'],
+  ['run_gun', 'Run & gun'],
+];
+
+function toggleIn<T>(list: T[], v: T): T[] {
+  return list.includes(v) ? list.filter((x) => x !== v) : [...list, v];
+}
+
+function AlertsSection() {
+  const { settings, setSettings, auth } = useData();
+  const [state, setState] = useState<PushState | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => {
+    pushState().then(setState).catch(() => setState('unsupported'));
+  }, []);
+  const set = (patch: Partial<UserSettings>) => setSettings({ ...settings, ...patch });
+  const signedIn = auth === 'signed-in';
+  return (
+    <Section title="Alerts" hint="Push notifications on this phone, even when the app is closed.">
+      {!signedIn && <p className="small muted">Alerts need an account.</p>}
+      {signedIn && (
+        <>
+          {state === 'needs-install' && (
+            <p className="small warn-text">On iPhone, add this app to your Home Screen first (Share → Add to Home Screen), open it from there, then turn alerts on.</p>
+          )}
+          {state === 'unsupported' && <p className="small warn-text">This browser can't receive notifications. Try Chrome on Android, or the Home Screen app on iPhone (iOS 16.4+).</p>}
+          {state === 'denied' && <p className="small warn-text">Notifications are blocked for this app. Allow them in your phone's settings, then come back.</p>}
+          {(state === 'off' || state === 'on') && (
+            <div className="row">
+              <button
+                className={`btn small ${state === 'on' ? '' : 'primary'}`}
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true);
+                  setMsg(null);
+                  try {
+                    if (state === 'on') await disablePush();
+                    else {
+                      await enablePush();
+                      if (!settings.alertNightBefore && !settings.alertDaylightBuck) set({ alertNightBefore: true, alertDaylightBuck: true });
+                    }
+                    setState(await pushState());
+                  } catch (e) {
+                    setMsg((e as Error).message);
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                {busy ? 'Working…' : state === 'on' ? 'Turn off on this phone' : '🔔 Turn on alerts on this phone'}
+              </button>
+              {state === 'on' && <span className="small ok-text">✓ On for this phone</span>}
+            </div>
+          )}
+          {msg && <p className="small error">{msg}</p>}
+          <label className="toggle">
+            <input type="checkbox" checked={settings.alertNightBefore} onChange={(e) => set({ alertNightBefore: e.target.checked })} /> Night before: tomorrow's top-ranked sit
+          </label>
+          <label className="field">
+            <span>Send it at</span>
+            <input className="input" type="time" value={settings.alertTime} onChange={(e) => set({ alertTime: e.target.value || '19:30' })} />
+          </label>
+          <label className="toggle">
+            <input type="checkbox" checked={settings.alertDaylightBuck} onChange={(e) => set({ alertDaylightBuck: e.target.checked })} /> A mature or target buck shows up on camera in daylight
+          </label>
+          <p className="small muted">
+            Night-before alerts are planned from the latest forecast each time you open the app (it plans 3 nights ahead), so open it every day or two. Camera alerts go out when new photos reach the app. Trail-cam companies don't let other apps pull photos automatically, so they arrive when you (or a hunting partner on your account) import them.
+          </p>
+        </>
+      )}
+    </Section>
+  );
+}
+
+function HowIHuntSection() {
+  const { settings, setSettings } = useData();
+  const set = (patch: Partial<UserSettings>) => setSettings({ ...settings, ...patch });
+  return (
+    <Section title="How I hunt" hint="The Top sits ranking, calling plans and coaching tips are tailored to your weapon, methods and experience.">
+      <span className="small">Deer weapon</span>
+      <div className="seg">
+        {(['bow', 'crossbow', 'muzzleloader', 'rifle'] as const).map((w) => (
+          <button key={w} className={settings.deerWeapon === w ? 'active' : ''} onClick={() => set({ deerWeapon: w, maxShotYards: w === 'bow' ? 30 : w === 'crossbow' ? 40 : w === 'muzzleloader' ? 125 : 250 })}>
+            {w === 'bow' ? 'Bow' : w === 'crossbow' ? 'Crossbow' : w === 'muzzleloader' ? 'Muzzleloader' : 'Rifle'}
+          </button>
+        ))}
+      </div>
+      <span className="small">Turkey weapon</span>
+      <div className="seg">
+        {(['bow', 'shotgun'] as const).map((w) => (
+          <button key={w} className={settings.turkeyWeapon === w ? 'active' : ''} onClick={() => set({ turkeyWeapon: w })}>
+            {w === 'bow' ? 'Bow' : 'Shotgun'}
+          </button>
+        ))}
+      </div>
+      <label className="field">
+        <span>Longest shot I'll take (yards)</span>
+        <input className="input" type="number" min={5} max={400} value={settings.maxShotYards} onChange={(e) => set({ maxShotYards: Number(e.target.value) || 30 })} />
+      </label>
+      <span className="small">Deer tactics I use</span>
+      <div className="chips wrap">
+        {DEER_METHODS.map(([k, label]) => (
+          <button key={k} className={`chip ${settings.deerMethods.includes(k) ? 'active' : ''}`} onClick={() => set({ deerMethods: toggleIn(settings.deerMethods, k) })}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <span className="small">Turkey tactics I use</span>
+      <div className="chips wrap">
+        {TURKEY_METHODS.map(([k, label]) => (
+          <button key={k} className={`chip ${settings.turkeyMethods.includes(k) ? 'active' : ''}`} onClick={() => set({ turkeyMethods: toggleIn(settings.turkeyMethods, k) })}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <span className="small">Calling experience</span>
+      <div className="seg">
+        {(['beginner', 'intermediate', 'advanced'] as const).map((k) => (
+          <button key={k} className={settings.callingSkill === k ? 'active' : ''} onClick={() => set({ callingSkill: k })}>
+            {k[0].toUpperCase() + k.slice(1)}
+          </button>
+        ))}
+      </div>
+      <span className="small">Scent control</span>
+      <div className="seg">
+        {(['basic', 'thorough'] as const).map((k) => (
+          <button key={k} className={settings.scentControl === k ? 'active' : ''} onClick={() => set({ scentControl: k })}>
+            {k === 'basic' ? 'Basic (play the wind)' : 'Thorough (wash, spray, sealed clothes)'}
+          </button>
+        ))}
+      </div>
+      <label className="field">
+        <span>Mature buck = this age or older</span>
+        <select className="input" value={settings.matureAge} onChange={(e) => set({ matureAge: Number(e.target.value) })}>
+          {AGE_OPTIONS.slice(1, 4).map((a) => (
+            <option key={a} value={a}>
+              {a} years
+            </option>
+          ))}
+        </select>
+      </label>
+    </Section>
+  );
+}
+
+function SeasonSection({ lat, lon }: { lat: number | null; lon: number | null }) {
   const { settings, setSettings } = useData();
   const set = (patch: Partial<typeof settings>) => setSettings({ ...settings, ...patch });
   const num = (v: string) => (v === '' ? 0 : Number(v));
+  const suggested = lat != null && lon != null ? suggestState(lat, lon) : null;
   return (
     <Section title="Season & property" hint="These shape the forecast and the coach: hunting pressure, legal shooting time, how deer respond to calling, and turkey timing.">
+      <label className="field">
+        <span>State (fills in season dates and legal hours)</span>
+        <select className="input" value={settings.stateCode ?? ''} onChange={(e) => (e.target.value ? set(stateSettings(e.target.value as 'TN')) : set({ stateCode: null }))}>
+          <option value="">Other state: I'll set dates myself</option>
+          {Object.values(STATES).map((st) => (
+            <option key={st.code} value={st.code}>
+              {st.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {!settings.stateCode && suggested && (
+        <button className="btn small primary" onClick={() => set(stateSettings(suggested))}>
+          Use {STATES[suggested].name} 2026–27 seasons
+        </button>
+      )}
+      {settings.stateCode && (
+        <p className="small muted">
+          {STATES[settings.stateCode].name} 2026–27 dates from {STATES[settings.stateCode].agency}. Bow-only days, gun season and spring turkey are marked in Top sits.{' '}
+          <a href={STATES[settings.stateCode].url} target="_blank" rel="noreferrer">
+            Confirm in the official guide
+          </a>
+          .
+        </p>
+      )}
       <span className="small">Deer gun (firearm) season</span>
       <div className="row wrap">
         <label className="field grow">
@@ -522,7 +710,7 @@ function SeasonSection() {
   );
 }
 
-export function Account({ lat }: { lat: number | null }) {
+export function Account({ lat, lon }: { lat: number | null; lon?: number | null }) {
   const { auth, email, signOut, settings, setSettings, localCount, importLocal, pendingSync } = useData();
   const [importing, setImporting] = useState<string | null>(null);
   const auto = lat != null ? defaultRutPeak(lat, 2026) : null;
@@ -599,7 +787,9 @@ export function Account({ lat }: { lat: number | null }) {
         </div>
       </Section>
 
-      <SeasonSection />
+      <HowIHuntSection />
+      <AlertsSection />
+      <SeasonSection lat={lat} lon={lon ?? null} />
 
       <PlacesSection />
       <StandsSection />

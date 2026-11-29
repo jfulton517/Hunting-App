@@ -45,6 +45,7 @@ export function EditPhoto({ s, tz, fallback, onClose, onDelete }: { s: Sighting;
           description: s.ai?.buck_description ?? '',
           points: s.ai?.points_estimate ?? null,
           age_class: s.ai?.age_class ?? 'unknown',
+          age_years: s.ai?.age_estimate_years ?? null,
           is_target: false,
           status: 'active',
           reference_sighting_id: s.id,

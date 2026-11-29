@@ -127,6 +127,48 @@ begin
   end loop;
 end $$;
 
+-- Push alerts: each phone that turned on notifications, and alerts waiting to be sent.
+create table if not exists public.push_subscriptions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users on delete cascade default auth.uid(),
+  endpoint text not null unique,
+  p256dh text not null,
+  auth text not null,
+  device text not null default '',
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.scheduled_alerts (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users on delete cascade default auth.uid(),
+  kind text not null,
+  dedupe_key text not null,
+  send_at timestamptz not null,
+  title text not null,
+  body text not null,
+  url text not null default './',
+  sent_at timestamptz,
+  created_at timestamptz not null default now(),
+  unique (user_id, dedupe_key)
+);
+create index if not exists scheduled_alerts_due on public.scheduled_alerts (send_at) where sent_at is null;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['push_subscriptions', 'scheduled_alerts'] loop
+    execute format('alter table public.%I enable row level security', t);
+    -- The send-alerts function reads every user's due alerts with the service role.
+    execute format('grant select, insert, update, delete on public.%I to service_role', t);
+    execute format('grant select, insert, update, delete on public.%I to authenticated', t);
+    execute format('revoke all on public.%I from anon', t);
+    execute format('drop policy if exists "own rows" on public.%I', t);
+    execute format(
+      'create policy "own rows" on public.%I for all to authenticated
+         using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id)', t);
+  end loop;
+end $$;
+
 -- Private bucket for trail-cam photos, stored as <user id>/<photo id>.jpg
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('trailcam', 'trailcam', false, 10485760, array['image/jpeg', 'image/png', 'image/webp'])

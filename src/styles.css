@@ -1660,3 +1660,79 @@ ul.sources {
   padding-left: 18px;
   word-break: break-word;
 }
+.chips.wrap {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+
+/* Top sits */
+.sit-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sit-rank {
+  font-weight: 700;
+  color: var(--muted);
+  font-size: 1.1rem;
+}
+.sit-head .grow {
+  flex: 1;
+  min-width: 0;
+}
+.sit-score {
+  font-size: 1.6rem;
+  font-weight: 800;
+}
+.sit-wind {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+ul.reasons,
+ul.cautions,
+.sit-plan ul,
+ul.tips {
+  margin: 6px 0;
+  padding-left: 18px;
+}
+ul.cautions {
+  color: var(--warn, #e0b341);
+  list-style: none;
+  padding-left: 0;
+}
+.sit-plan {
+  border-left: 3px solid var(--accent);
+  padding-left: 10px;
+  margin-top: 8px;
+}
+button.link {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+}
+.collapse-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  background: none;
+  border: 0;
+  color: inherit;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+}
+.collapse-head h3 {
+  margin: 0;
+}
+.bow-tips h4 {
+  margin: 12px 0 2px;
+  font-size: 0.85rem;
+  color: var(--accent);
+}

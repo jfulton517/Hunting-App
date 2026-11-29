@@ -9,3 +9,6 @@ export const SUPABASE_URL: string = import.meta.env.VITE_SUPABASE_URL ?? 'https:
 export const SUPABASE_ANON_KEY: string = import.meta.env.VITE_SUPABASE_ANON_KEY ?? 'sb_publishable_EFPoBMaf7Nox4Fnc5lwDIQ_A840jrY0';
 
 export const accountsEnabled = () => Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
+
+// Public half of the push-notification key pair (the private half is a Supabase secret).
+export const VAPID_PUBLIC_KEY = 'BKhaLgsmKMfF88fCpJqC1aL2XcZGJ6akKbrCvgfPV3d1fPpCObm2UFNc6OZ1JEfYBmvVvRsx9HPtsmBmATKJZWk';

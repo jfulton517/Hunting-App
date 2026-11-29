@@ -1,6 +1,6 @@
 // Offline support for the app itself. Forecast, stands, bucks and hunt logs are saved on the
 // phone by the app; this keeps the app's own files available with no signal.
-const CACHE = 'huntcast-v3';
+const CACHE = 'huntcast-v4';
 // Script tags request files differently from install (CORS / Vary headers); match on URL only.
 const MATCH = { ignoreVary: true };
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
@@ -84,5 +84,35 @@ self.addEventListener('fetch', (e) => {
         return res;
       })
       .catch(() => caches.match(req, MATCH).then((r) => r || caches.match('./index.html', { ignoreVary: true, ignoreSearch: true }))),
+  );
+});
+
+// Push alerts (night-before top sit, mature buck on camera in daylight).
+self.addEventListener('push', (e) => {
+  let data = {};
+  try {
+    data = e.data ? e.data.json() : {};
+  } catch {
+    data = { title: 'Hunt Forecast', body: e.data ? e.data.text() : '' };
+  }
+  e.waitUntil(
+    self.registration.showNotification(data.title || 'Hunt Forecast', {
+      body: data.body || '',
+      icon: './icon.svg',
+      badge: './icon.svg',
+      tag: data.tag || 'huntcast',
+      data: { url: data.url || './' },
+    }),
+  );
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || './', self.registration.scope).href;
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      for (const c of list) if (c.url.startsWith(self.registration.scope) && 'focus' in c) return c.focus();
+      return self.clients.openWindow(url);
+    }),
   );
 });
