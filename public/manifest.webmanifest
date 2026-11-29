@@ -1,6 +1,6 @@
 {
-  "name": "Hunt Forecast — Whitetail & Turkey",
-  "short_name": "Hunt Forecast",
+  "name": "HuntCoach — Whitetail & Turkey",
+  "short_name": "HuntCoach",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#141b12",

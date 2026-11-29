@@ -157,12 +157,12 @@ function Main() {
       <div className="app">
         <header className="app-header">
           <h1>
-            <span className="logo">⌖</span> Hunt Forecast
+            <span className="logo">⌖</span> HuntCoach
           </h1>
         </header>
         {!place && (
           <div className="intro">
-            <h2>Whitetail & turkey hunting forecast</h2>
+            <h2>HuntCoach: whitetail & turkey</h2>
             <p>Hourly 1–10 Huntability scores from weather, wind, barometric pressure, moon phase, solunar periods, and rut or gobbling season. It also ranks the best days up to 8 weeks out and tracks your target bucks on trail cameras.</p>
           </div>
         )}

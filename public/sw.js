@@ -93,10 +93,10 @@ self.addEventListener('push', (e) => {
   try {
     data = e.data ? e.data.json() : {};
   } catch {
-    data = { title: 'Hunt Forecast', body: e.data ? e.data.text() : '' };
+    data = { title: 'HuntCoach', body: e.data ? e.data.text() : '' };
   }
   e.waitUntil(
-    self.registration.showNotification(data.title || 'Hunt Forecast', {
+    self.registration.showNotification(data.title || 'HuntCoach', {
       body: data.body || '',
       icon: './icon.svg',
       badge: './icon.svg',
