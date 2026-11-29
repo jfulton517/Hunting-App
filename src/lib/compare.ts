@@ -1,15 +1,21 @@
 // Compare the forecast across hunting places, day by day.
+import { withArea } from './area';
 import type { DayForecast, ScoreWindow } from './forecast';
 
 export interface PlaceForecast {
   id: string;
   name: string;
   days: DayForecast[];
+  /** Area rating multiplier from public harvest data (1 = none/typical) */
+  areaFactor?: number | null;
 }
 
 export interface CompareCell {
   placeId: string;
+  /** Day score with the area rating applied (used to rank places) */
   score: number;
+  /** The day's weather/conditions score alone */
+  dayScore: number;
   best: ScoreWindow | null;
   estimated: boolean;
 }
@@ -42,7 +48,7 @@ export function compareDays(places: PlaceForecast[], nDays: number): CompareDay[
     .map(([key, midnight]) => {
       const cells: CompareCell[] = places.flatMap((p) => {
         const d = p.days.find((x) => x.key === key);
-        return d ? [{ placeId: p.id, score: d.score, best: d.best, estimated: d.estimated }] : [];
+        return d ? [{ placeId: p.id, score: withArea(d.score, p.areaFactor), dayScore: d.score, best: d.best, estimated: d.estimated }] : [];
       });
       const ranked = [...cells].sort((a, b) => b.score - a.score);
       const margin = ranked.length > 1 ? ranked[0].score - ranked[1].score : 0;

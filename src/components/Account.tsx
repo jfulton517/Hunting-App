@@ -130,6 +130,7 @@ function PlacesSection() {
             <div className="small muted">
               {p.land ? `${p.land === 'public' ? 'Public' : 'Private'} land · ` : ''}
               {p.lat.toFixed(4)}, {p.lon.toFixed(4)}
+              {p.area?.county ? ` · ${p.area.county} County${p.area.season ? ` ${p.area.season}` : ''} harvest data` : ''}
             </div>
           </div>
           <div className="row">
