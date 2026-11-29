@@ -5,7 +5,8 @@ import { AGE_OPTIONS } from '../lib/maturity';
 import { disablePush, enablePush, pushState, type PushState } from '../lib/push';
 import { STATES, stateSettings, suggestState } from '../lib/regs';
 import { getDevicePosition, searchPlaces, type SearchResult } from '../lib/location';
-import { defaultRutPeak } from '../lib/season';
+import { useRut } from '../lib/useRut';
+import { RutCard } from './RutCard';
 import { COMPASS_8 } from '../lib/weather';
 import { FACING_NAME, windsForFacing } from '../lib/wind';
 
@@ -713,8 +714,9 @@ function SeasonSection({ lat, lon }: { lat: number | null; lon: number | null })
 export function Account({ lat, lon }: { lat: number | null; lon?: number | null }) {
   const { auth, email, signOut, settings, setSettings, localCount, importLocal, pendingSync } = useData();
   const [importing, setImporting] = useState<string | null>(null);
-  const auto = lat != null ? defaultRutPeak(lat, 2026) : null;
-  const autoLabel = auto ? auto.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : '—';
+  const rut = useRut(lat, lon ?? null);
+  const auto = rut.info?.peak ?? null;
+  const autoLabel = auto ? new Date(`2026-${auto}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : '—';
 
   return (
     <div className="account">
@@ -771,20 +773,22 @@ export function Account({ lat, lon }: { lat: number | null; lon?: number | null 
         </div>
       </Section>
 
-      <Section title="Peak rut date" hint={`Estimated for your latitude: ${autoLabel}. If your state wildlife agency publishes a local peak breeding date, enter it here.`}>
-        <div className="row">
+      <Section title="Rut timing" hint="Set automatically from public breeding data for your state and region. Enter a date only if you know your local peak breeding date better.">
+        <RutCard info={rut.info} peak={rut.peak} manual={rut.manual} />
+        <label className="field">
+          <span>My own peak breeding date (optional)</span>
           <input
             className="input"
             type="date"
             value={settings.rutPeak ? `2026-${settings.rutPeak}` : ''}
             onChange={(e) => setSettings({ ...settings, rutPeak: e.target.value ? e.target.value.slice(5) : null })}
           />
-          {settings.rutPeak && (
-            <button className="btn ghost" onClick={() => setSettings({ ...settings, rutPeak: null })}>
-              Use estimate
-            </button>
-          )}
-        </div>
+        </label>
+        {settings.rutPeak && (
+          <button className="btn ghost small" onClick={() => setSettings({ ...settings, rutPeak: null })}>
+            Use automatic dates{auto ? ` (${autoLabel})` : ''}
+          </button>
+        )}
       </Section>
 
       <HowIHuntSection />

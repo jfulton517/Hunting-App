@@ -11,6 +11,8 @@ import { topSits } from '../lib/topSits';
 import { useDeerAnalysis } from '../lib/useDeerAnalysis';
 import { compass, type HourWeather } from '../lib/weather';
 import { BowTipsCard } from './BowTipsCard';
+import { RutCard } from './RutCard';
+import { useRut } from '../lib/useRut';
 import { useHuntSummary } from './HuntLog';
 import { scoreColor, WindArrow } from './ui';
 
@@ -92,6 +94,7 @@ export function TopSits({
       {open && <p className={`small ${open.open ? 'ok-text' : 'warn-text'}`}>{settings.stateCode ? `${STATES[settings.stateCode].name}: ` : ''}{open.text}</p>}
       {!settings.stateCode && <p className="small muted">Pick your state in Account → Season & property to skip closed days automatically.</p>}
 
+      {species === 'deer' && <RutTiming place={place} />}
       {result.sits.length === 0 && (!open || open.open || result.note !== open.text) && <div className="card">{result.note ?? 'No sits to rank yet.'}</div>}
       {result.sits.map((s, i) => {
         const day = days.find((d) => d.key === s.dayKey)!;
@@ -150,4 +153,9 @@ export function TopSits({
       {today && <BowTipsCard species={species} phaseKey={today.phase.key} phaseName={today.phase.name} />}
     </section>
   );
+}
+
+function RutTiming({ place }: { place: Place }) {
+  const rut = useRut(place.lat, place.lon);
+  return <RutCard info={rut.info} peak={rut.peak} manual={rut.manual} compact />;
 }

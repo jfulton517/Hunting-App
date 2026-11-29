@@ -13,6 +13,7 @@ import { compass, hpaToInHg } from '../lib/weather';
 import type { ForecastCtx } from './CameraInsights';
 import { ForecastReport, HuntLog, OUTCOME_LABEL, TallyCounters, useHuntSummary } from './HuntLog';
 import { BowTipsCard } from './BowTipsCard';
+import { WindCoach } from './WindCoach';
 import { WindArrow } from './ui';
 
 const EVENT_LABEL: Record<HuntEventKind, string> = {
@@ -312,6 +313,8 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
           <h2>Hunting coach</h2>
           <p>Your guide from walk-in to walk-out: when to call and how, which stand fits the wind, when to move, and scent control.</p>
         </div>
+        {species === 'deer' && <WindCoach day={day} wx={fc.wx} tz={fc.tz} place={fc.place} />}
+
         <section className="card">
           <h3>Today: {advice.phase.label}</h3>
           <p>{advice.headline}</p>
@@ -410,6 +413,8 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
           {a.level === 'warn' ? '⚠️' : a.level === 'go' ? '🎯' : 'ℹ️'} {a.text}
         </div>
       ))}
+
+      {huntSpecies === 'deer' && <WindCoach day={day} wx={fc.wx} tz={fc.tz} place={fc.place} />}
 
       <section className="card headline-card">
         <p className="headline">{advice.headline}</p>

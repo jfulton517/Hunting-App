@@ -19,6 +19,7 @@ import { load, save } from './lib/storage';
 import { useOnline } from './lib/useOnline';
 import { prefsFromSettings } from './lib/prefs';
 import { formatTime } from './lib/time';
+import { useRut } from './lib/useRut';
 import type { HourWeather, Normals, WeatherForecast } from './lib/weather';
 import { cachedForecast, cachedNormals, forecastFor, normalsFor, placeKey } from './lib/placeWeather';
 
@@ -123,17 +124,18 @@ function Main() {
   const { weather, normals, loading, error } = useWeather(place, reloadTick);
   const savedPlace = place ? rows.places.find((p) => placeKey(p) === placeKey(place)) : undefined;
   const prefs = useMemo(() => prefsFromSettings(settings, savedPlace?.land), [settings, savedPlace?.land]);
+  const rut = useRut(place?.lat ?? null, place?.lon ?? null);
 
   const forecast = useMemo(() => {
     if (!place) return null;
-    return buildForecast({ lat: place.lat, lon: place.lon, species, weather, normals, days: settings.weeks * 7, now, rutPeak: settings.rutPeak, gobblePeak: settings.gobblePeak, prefs });
-  }, [place, species, weather, normals, settings.weeks, settings.rutPeak, settings.gobblePeak, prefs, now]);
+    return buildForecast({ lat: place.lat, lon: place.lon, species, weather, normals, days: settings.weeks * 7, now, rutPeak: rut.peak, gobblePeak: settings.gobblePeak, prefs });
+  }, [place, species, weather, normals, settings.weeks, rut.peak, settings.gobblePeak, prefs, now]);
   // Target-buck recommendations are always for deer, whichever species the forecast tab shows.
   const deerForecast = useMemo(() => {
     if (!place) return null;
     if (species === 'deer') return forecast;
-    return buildForecast({ lat: place.lat, lon: place.lon, species: 'deer', weather, normals, days: 16, now, rutPeak: settings.rutPeak, prefs });
-  }, [place, species, forecast, weather, normals, now, settings.rutPeak, prefs]);
+    return buildForecast({ lat: place.lat, lon: place.lon, species: 'deer', weather, normals, days: 16, now, rutPeak: rut.peak, prefs });
+  }, [place, species, forecast, weather, normals, now, rut.peak, prefs]);
 
   const wxMap = useMemo(() => new Map<number, HourWeather>((weather?.hours ?? []).map((h) => [h.time, h])), [weather]);
   const topKeys = useMemo(() => new Set(forecast ? bestDays(forecast.days.filter((d) => !d.estimated), 3).map((d) => d.key) : []), [forecast]);

@@ -7,6 +7,8 @@ import { buildForecast } from '../lib/forecast';
 import type { Place } from '../lib/location';
 import { cachedForecast, cachedNormals, forecastFor, normalsFor } from '../lib/placeWeather';
 import { prefsFromSettings } from '../lib/prefs';
+import { lookupRegion } from '../lib/geoState';
+import { rutPeakFor } from '../lib/useRut';
 import { huntability, type Species } from '../lib/scoring';
 import { formatDay, formatTime } from '../lib/time';
 import type { Normals, WeatherForecast } from '../lib/weather';
@@ -34,6 +36,7 @@ export function CompareSpots({ species, onOpen }: { species: Species; onOpen: (p
     setLoading(true);
     Promise.all(
       places.map(async (p) => {
+        await lookupRegion(p.lat, p.lon).catch(() => null);
         const [weather, normals] = await Promise.all([
           forecastFor(p, { force: tick > 0 }).catch((e: Error) => {
             const saved = cachedForecast(p);
@@ -66,7 +69,7 @@ export function CompareSpots({ species, onOpen }: { species: Species; onOpen: (p
           weather: d?.weather ?? null,
           normals: d?.normals ?? null,
           days: DAYS,
-          rutPeak: settings.rutPeak,
+          rutPeak: rutPeakFor(p.lat, p.lon, settings.rutPeak),
           gobblePeak: settings.gobblePeak,
           prefs: prefsFromSettings(settings, p.land),
         });
