@@ -71,6 +71,7 @@ function ReviewCard({ s, tz, onZoom }: { s: Sighting; tz: string; onZoom: (p: st
         description: newDesc,
         points: ai?.points_estimate ?? null,
         age_class: (ai?.age_class ?? 'unknown') as AgeClass,
+        age_years: ai?.age_estimate_years ?? null,
         is_target: false,
         status: 'active',
         reference_sighting_id: s.id,
@@ -109,6 +110,7 @@ function ReviewCard({ s, tz, onZoom }: { s: Sighting; tz: string; onZoom: (p: st
             </div>
           )}
           {ai.buck_description && <div className="small muted">{ai.buck_description}</div>}
+          {ai.primary_kind === 'buck' && ai.age_estimate_years != null && <div className="small">Estimated age: <strong>{ai.age_estimate_years} years</strong>{ai.age_estimate_years >= 3.5 ? ' (mature)' : ''}</div>}
         </div>
       ) : (
         aiOn &&

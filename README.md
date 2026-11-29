@@ -27,6 +27,39 @@ Each hour's score is **activity × weather × season** (0–100). Tap any hour t
 - **Days 17–56**: long-range outlook scored from sun, moon, solunar, and rut or season timing only. These are marked as estimates and ranked separately.
 - Temperature normals come from the last 5 years of observations (Open-Meteo archive).
 
+## Top sits (Forecast tab)
+
+The first thing you see: the **3 best sits this week** for a mature buck (3.5+ years by default) or a spring gobbler, ranked for how you hunt.
+
+- Each sit covers a day, a morning, midday or evening window, and a stand. Its score combines the forecast Huntability for those hours, whether the wind suits the stand, stand rest, food and thermals, what you've seen there in your hunt log, and **where mature bucks have actually shown up on that stand's cameras**. Daylight and recent visits count most, and a burst of photos counts as one visit.
+- Each sit lists why it ranked, any cautions (wrong wind, gun-season pressure), and a short **plan** for your weapon and tactics: shooting lanes, rattling or grunting, decoy placement and shot distance.
+- **Buck ages**: set each buck's age (1.5–6.5 years) on the Bucks tab. The AI upgrade estimates age from body shape.
+- **How I hunt** (Account): weapon (bow, crossbow, muzzleloader or rifle for deer; bow or shotgun for turkey), longest shot, tactics (rattling, grunts, decoys, scents, mock scrapes, box/slate/mouth/locator calls, blind, run and gun), calling experience and scent control. The coach's calling plan and tips follow these settings.
+- **Tennessee seasons**: pick Tennessee in Account → Season & property to fill in TWRA's 2026–27 deer dates, the 2027 spring turkey dates and legal hours. Days closed for your weapon are skipped. Always confirm dates in the official TWRA guide.
+- **Bow hunting tips** for whitetail and spring turkey: shot placement, stand and blind setup, calling with a bow, decoys, gear, practice and blood trailing. They're filtered by season phase, your tactics and your experience, and shown under Top sits, in the coach's planning screen, and as rotating tips during a hunt.
+- **Alerts** (Account → Alerts, needs an account): a push notification the night before with tomorrow's top sit, and one when a mature or target buck shows up on camera in daylight. On iPhone, add the app to the Home Screen first (iOS 16.4+).
+
+## Automatic rut timing
+
+Pre-rut, seeking & chasing, peak breeding, post-rut and second-rut dates are set automatically. The app looks up your state and region from your location (BigDataCloud's free reverse geocoder) and uses average peak-breeding dates from state wildlife agency breeding studies and published summaries (`src/lib/rut.ts`):
+- regional splits where the rut varies within a state (Tennessee west, middle and east; Alabama and Mississippi breeding maps; Texas, Arkansas, Louisiana, Florida and others)
+- a latitude estimate elsewhere
+
+The source and confidence are shown, and you can still enter your own local peak date in Account.
+
+## Wind & scent coach (Hunt tab)
+
+- **Live wind** at your spot or your GPS location (Open-Meteo current conditions, refreshed every 10 minutes; the hourly forecast is used offline).
+- **Phone compass dial:** hold the phone flat and point it where you're looking. The dial turns with you and shows:
+  - the wind
+  - your scent cone, wider when the wind is light, gusty or shifting
+  - the upwind zone deer can safely come from
+  - your nearby stands
+
+  It also tells you how far to turn to face into the wind.
+- Which way to hunt, how to walk in, thermals for the time of day (falling, switching or rising) and your stand's terrain, and which of your stands work on this wind.
+- **Scent control tips and tricks** (home, getting there, on stand, reading the wind, gear), plus **scent and bait laws** for your state. Tennessee's reported natural-urine ban and its new 2026 Deer Bait Privilege License rules are included, with links to confirm.
+
 ## Real-time hunting coach (Hunt tab)
 
 Start a hunt when you reach your stand, and the coach updates every 20 seconds until you walk out:

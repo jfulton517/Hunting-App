@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Account } from './components/Account';
+import { AlertScheduler } from './components/AlertScheduler';
 import { AuthScreen, NewPasswordForm } from './components/AuthScreen';
 import { BestDays } from './components/BestDays';
 import { Bucks } from './components/Bucks';
@@ -8,6 +9,7 @@ import { CompareSpots } from './components/CompareSpots';
 import { DayStrip } from './components/DayStrip';
 import { HuntCoach } from './components/HuntCoach';
 import { LocationPicker } from './components/LocationPicker';
+import { TopSits } from './components/TopSits';
 import { TrailCam } from './components/TrailCam';
 import { DataProvider, useData } from './lib/data/store';
 import { newId } from './lib/data/types';
@@ -17,11 +19,12 @@ import { load, save } from './lib/storage';
 import { useOnline } from './lib/useOnline';
 import { prefsFromSettings } from './lib/prefs';
 import { formatTime } from './lib/time';
+import { useRut } from './lib/useRut';
 import type { HourWeather, Normals, WeatherForecast } from './lib/weather';
 import { cachedForecast, cachedNormals, forecastFor, normalsFor, placeKey } from './lib/placeWeather';
 
 type Tab = 'forecast' | 'hunt' | 'bucks' | 'cam' | 'account';
-type ForecastView = 'day' | 'best' | 'compare';
+type ForecastView = 'sits' | 'day' | 'best' | 'compare';
 
 
 
@@ -98,7 +101,7 @@ function Main() {
   const online = useOnline();
   const [place, setPlace] = useState<Place | null>(() => load<Place | null>('place', null));
   const [tab, setTab] = useState<Tab>('forecast');
-  const [view, setView] = useState<ForecastView>('day');
+  const [view, setView] = useState<ForecastView>('sits');
   const [selected, setSelected] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const [openDeer, setOpenDeer] = useState<string | null>(null);
@@ -121,17 +124,18 @@ function Main() {
   const { weather, normals, loading, error } = useWeather(place, reloadTick);
   const savedPlace = place ? rows.places.find((p) => placeKey(p) === placeKey(place)) : undefined;
   const prefs = useMemo(() => prefsFromSettings(settings, savedPlace?.land), [settings, savedPlace?.land]);
+  const rut = useRut(place?.lat ?? null, place?.lon ?? null);
 
   const forecast = useMemo(() => {
     if (!place) return null;
-    return buildForecast({ lat: place.lat, lon: place.lon, species, weather, normals, days: settings.weeks * 7, now, rutPeak: settings.rutPeak, gobblePeak: settings.gobblePeak, prefs });
-  }, [place, species, weather, normals, settings.weeks, settings.rutPeak, settings.gobblePeak, prefs, now]);
+    return buildForecast({ lat: place.lat, lon: place.lon, species, weather, normals, days: settings.weeks * 7, now, rutPeak: rut.peak, gobblePeak: settings.gobblePeak, prefs });
+  }, [place, species, weather, normals, settings.weeks, rut.peak, settings.gobblePeak, prefs, now]);
   // Target-buck recommendations are always for deer, whichever species the forecast tab shows.
   const deerForecast = useMemo(() => {
     if (!place) return null;
     if (species === 'deer') return forecast;
-    return buildForecast({ lat: place.lat, lon: place.lon, species: 'deer', weather, normals, days: 16, now, rutPeak: settings.rutPeak, prefs });
-  }, [place, species, forecast, weather, normals, now, settings.rutPeak, prefs]);
+    return buildForecast({ lat: place.lat, lon: place.lon, species: 'deer', weather, normals, days: 16, now, rutPeak: rut.peak, prefs });
+  }, [place, species, forecast, weather, normals, now, rut.peak, prefs]);
 
   const wxMap = useMemo(() => new Map<number, HourWeather>((weather?.hours ?? []).map((h) => [h.time, h])), [weather]);
   const topKeys = useMemo(() => new Set(forecast ? bestDays(forecast.days.filter((d) => !d.estimated), 3).map((d) => d.key) : []), [forecast]);
@@ -211,6 +215,9 @@ function Main() {
       )}
       {online && !offline && pendingSync > 0 && <div className="banner">Syncing {pendingSync} change{pendingSync === 1 ? '' : 's'}…</div>}
 
+      {forecast && (settings.alertNightBefore || settings.alertDaylightBuck) && (
+        <AlertScheduler species={species} days={forecast.days} wx={wxMap} tz={tz} place={place} prefs={prefs} hasWeather={!!weather} />
+      )}
       {tab === 'forecast' && (
         <>
           <div className="seg species">
@@ -236,16 +243,34 @@ function Main() {
                 }}
               />
               <div className="seg tabs">
+                <button className={view === 'sits' ? 'active' : ''} onClick={() => setView('sits')}>
+                  Top sits
+                </button>
                 <button className={view === 'day' ? 'active' : ''} onClick={() => setView('day')}>
-                  Day detail
+                  Day
                 </button>
                 <button className={view === 'best' ? 'active' : ''} onClick={() => setView('best')}>
                   Best days
                 </button>
                 <button className={view === 'compare' ? 'active' : ''} onClick={() => setView('compare')}>
-                  Compare spots
+                  Spots
                 </button>
               </div>
+              {view === 'sits' && (
+                <TopSits
+                  species={species}
+                  days={forecast.days}
+                  wx={wxMap}
+                  tz={tz}
+                  place={place}
+                  prefs={prefs}
+                  onOpenDay={(k) => {
+                    setSelected(k);
+                    setView('day');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                />
+              )}
               {view === 'day' && selectedDay && <DayDetail day={selectedDay} tz={tz} species={species} wx={wxMap} now={now} stands={rows.stands} />}
               {view === 'compare' && (
                 <CompareSpots
@@ -282,7 +307,7 @@ function Main() {
       {tab === 'bucks' && deerForecast && <Bucks fc={{ days: deerForecast.days, wx: wxMap, tz, place }} openId={openDeer} onOpen={setOpenDeer} />}
       {tab === 'hunt' && <HuntCoach fc={forecast ? { days: forecast.days, wx: wxMap, tz, place, fetchedAt: weather?.fetchedAt ?? null } : null} />}
       {tab === 'cam' && <TrailCam tz={tz} fc={deerForecast ? { days: deerForecast.days, wx: wxMap, tz, place } : null} />}
-      {tab === 'account' && <Account lat={place.lat} />}
+      {tab === 'account' && <Account lat={place.lat} lon={place.lon} />}
 
       <nav className="bottom-nav" aria-label="Sections">
         {(

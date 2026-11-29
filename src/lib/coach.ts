@@ -4,6 +4,8 @@
 // Pure functions so the advice is testable and works offline.
 import type { Camera, Deer, Hunt, HuntEvent, Sighting, Stand } from './data/types';
 import type { Compass8 } from './weather';
+import { bowTips, isBow, type Skill } from './bowTips';
+import type { DeerMethod, DeerWeapon, TurkeyMethod, TurkeyWeapon } from './data/types';
 import { accessAdvice, beddingFactor, cameraTrendFactor, foodFactor, restFactor, thermalFactor, type StandFactor } from './standFactors';
 import { angleDiff } from './geo';
 import type { DayForecast } from './forecast';
@@ -14,7 +16,7 @@ import type { SeasonPhase } from './season';
 import { formatHour, formatTime, HOUR, MINUTE } from './time';
 import { compass, compass8, type HourWeather } from './weather';
 
-export type TipCategory = 'now' | 'calling' | 'stand' | 'wind' | 'scent' | 'attractant' | 'safety' | 'decoy';
+export type TipCategory = 'now' | 'calling' | 'stand' | 'wind' | 'scent' | 'attractant' | 'safety' | 'decoy' | 'bow';
 
 export interface Tip {
   category: TipCategory;
@@ -45,6 +47,8 @@ export interface StandOption {
   nearTargetM: number | null;
   score: number;
   why: string;
+  /** Stand factors behind the score (rest, food, thermals, bedding, camera trend) */
+  factors: StandFactor[];
 }
 
 export interface TimelineItem {
@@ -86,6 +90,16 @@ export interface CoachInput {
   roost?: { dir: Compass8; yards: number | null } | null;
   /** Hunting pressure note (gun season / public land), if any */
   pressureNote?: string | null;
+  /** How this hunter hunts (weapon, tactics, experience) */
+  profile?: HunterProfile;
+}
+
+export interface HunterProfile {
+  weapon: DeerWeapon | TurkeyWeapon;
+  methods: (DeerMethod | TurkeyMethod)[];
+  skill: Skill;
+  scent: 'basic' | 'thorough';
+  maxShotYards: number;
 }
 
 const hourOf = (t: number) => Math.floor(t / HOUR) * HOUR;
@@ -163,6 +177,22 @@ function deerCalling(input: CoachInput, phaseKey: string, season: SeasonPhase, w
       interval = 45;
   }
   if (windMph > 15) steps.push('In this wind, call a little louder and more often. Sound doesn\'t carry far.');
+  const prof = input.profile;
+  if (prof) {
+    const m = prof.methods;
+    if (!m.includes('rattle') && /rattl/i.test(technique)) {
+      technique = m.includes('grunt') ? 'Grunts and bleats (no rattling)' : 'Sit quiet and watch';
+      steps = m.includes('grunt')
+        ? ['2–3 contact grunts, or a tending-grunt series, every 20–30 minutes.', 'An estrus bleat now and then draws bucks looking for does.', 'You don\'t rattle (Account → How I hunt). Rattling now could pull in bucks that won\'t come to grunts.']
+        : ['You don\'t use calls (Account → How I hunt). Stay still, watch downwind, and let your setup do the work.'];
+    } else if (!m.includes('grunt') && !m.includes('rattle')) {
+      technique = 'Sit quiet and watch';
+      steps = ['You don\'t use calls (Account → How I hunt). Stay still and watch the trails and downwind side.'];
+    }
+    if (prof.skill === 'beginner' && m.includes('grunt')) steps.push('Grunt softly: short, deep "urp" sounds. Too loud at close range spooks deer. Start soft, then louder if nothing shows.');
+    if (prof.skill === 'advanced') steps.splice(2);
+    if (isBow(prof.weapon) && m.includes('rattle') && /rattl/i.test(technique)) steps.push('Bow: hang the antlers within reach and have your bow in hand the moment you stop. Bucks often come in fast and downwind.');
+  }
 
   const visible = lastEvent(events, ['saw_buck', 'saw_target', 'buck_hung_up']);
   if (visible && now - visible.t < 10 * MINUTE) {
@@ -180,7 +210,9 @@ function deerCalling(input: CoachInput, phaseKey: string, season: SeasonPhase, w
       };
     return {
       technique: 'Deer in sight',
-      steps: ['Don\'t call while he\'s coming your way.', 'If he\'s walking past out of range, a short grunt ("maa") can stop him for a shot.'],
+      steps: input.profile && isBow(input.profile.weapon)
+        ? ['Don\'t call while he\'s coming your way. Get ready to draw when his head goes behind a tree.', `Let him into your lane (under ${input.profile.maxShotYards} yards), draw, then stop him with a mouth "maa" grunt.`, 'Wait for broadside or quartering away, with the near leg forward.']
+        : ['Don\'t call while he\'s coming your way.', 'If he\'s walking past out of range, a short grunt ("maa") can stop him for a shot.'],
       intervalMin: interval,
       nextAt: null,
       quietReason: 'A deer is in sight, so let him come.',
@@ -235,8 +267,9 @@ function turkeyCalling(input: CoachInput, phaseKey: string, season: SeasonPhase,
     steps = ['Soft yelps and clucks, plus purrs and leaf-scratching for realism.', 'Every 15–20 minutes. Patience kills more afternoon birds than calling.'];
     interval = phaseKey === 'afternoon' ? 20 : 15;
   }
+  const tBow = input.profile && isBow(input.profile.weapon);
   if (recentGobble && !quiet) {
-    steps.unshift('He gobbled. Answer with a few yelps, then go quiet and make him come looking. Get your gun up on your knee now.');
+    steps.unshift(tBow ? 'He gobbled. Answer with a few yelps, then go quiet. Get your bow in hand and an arrow nocked, and switch to a mouth call so your hands are free.' : 'He gobbled. Answer with a few yelps, then go quiet and make him come looking. Get your gun up on your knee now.');
     interval = Math.min(interval, 8);
   }
   const hungUp = lastEvent(events, ['buck_hung_up']);
@@ -313,7 +346,7 @@ export function rankStands(input: CoachInput, t: number): StandOption[] {
         .filter(Boolean)
         .join(' ');
       const ok = windOk && targetSafe && !extra.some((x) => x.bad && x.delta <= -1);
-      return { stand: s, ok, windOk, targetSafe, nearTargetM: near, score, why };
+      return { stand: s, ok, windOk, targetSafe, nearTargetM: near, score, why, factors: extra };
     })
     .sort((a, b) => b.score - a.score);
 }
@@ -537,6 +570,13 @@ export function coach(input: CoachInput): CoachAdvice {
       category: 'now',
       text: `Birds roost to the ${input.roost.dir}${input.roost.yards ? ` about ${input.roost.yards} yards out` : ''}. Set up 100–150 yards from the roost, toward where they go after fly-down, and come in from the ${away} without a light.`,
     });
+  }
+  if (input.profile && isBow(input.profile.weapon)) {
+    const topics = phase.key === 'prep' || phase.key === 'walkin' ? (['setup', 'gear'] as const) : phase.key === 'walkout' ? (['recovery'] as const) : (['shot', 'calling', 'decoy', 'season'] as const);
+    const picked = bowTips({ species, weapon: input.profile.weapon, phaseKey: season.key, methods: input.profile.methods, skill: input.profile.skill }, [...topics]);
+    // Rotate through the list over the hunt so the hunter sees different tips.
+    const offset = picked.length ? Math.floor(now / (20 * MINUTE)) % picked.length : 0;
+    for (let i = 0; i < Math.min(3, picked.length); i++) tips.push({ category: 'bow', text: picked[(offset + i) % picked.length].text });
   }
   tips.push(...attractantTips(species, season));
   if (phase.key !== 'prep') tips.push(...scentTips(species, wind?.mph ?? null).slice(-1));

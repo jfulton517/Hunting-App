@@ -1660,3 +1660,224 @@ ul.sources {
   padding-left: 18px;
   word-break: break-word;
 }
+.chips.wrap {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+
+/* Top sits */
+.sit-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sit-rank {
+  font-weight: 700;
+  color: var(--muted);
+  font-size: 1.1rem;
+}
+.sit-head .grow {
+  flex: 1;
+  min-width: 0;
+}
+.sit-score {
+  font-size: 1.6rem;
+  font-weight: 800;
+}
+.sit-wind {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+ul.reasons,
+ul.cautions,
+.sit-plan ul,
+ul.tips {
+  margin: 6px 0;
+  padding-left: 18px;
+}
+ul.cautions {
+  color: var(--warn, #e0b341);
+  list-style: none;
+  padding-left: 0;
+}
+.sit-plan {
+  border-left: 3px solid var(--accent);
+  padding-left: 10px;
+  margin-top: 8px;
+}
+button.link {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+}
+.collapse-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  background: none;
+  border: 0;
+  color: inherit;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+}
+.collapse-head h3 {
+  margin: 0;
+}
+.bow-tips h4 {
+  margin: 12px 0 2px;
+  font-size: 0.85rem;
+  color: var(--accent);
+}
+
+/* Rut timing */
+.rut-bar {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  margin: 8px 0;
+}
+.rut-seg {
+  border-radius: 6px;
+  padding: 6px 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.68rem;
+  line-height: 1.2;
+}
+.rut-seg.now {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.rut-seg.peak .rut-name {
+  color: var(--accent);
+}
+.rut-name {
+  font-weight: 700;
+}
+.rut-dates {
+  color: var(--muted);
+}
+
+/* Wind & scent coach */
+.wind-headline {
+  font-weight: 600;
+  margin: 4px 0 8px;
+}
+.wind-dial-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.wind-dial {
+  width: min(78vw, 280px);
+  height: auto;
+}
+.dial-ring {
+  fill: var(--surface);
+  stroke: var(--border);
+  stroke-width: 2;
+}
+.dial-safe {
+  fill: rgba(96, 190, 110, 0.22);
+}
+.dial-scent {
+  fill: rgba(232, 92, 70, 0.35);
+}
+.dial-tick {
+  stroke: var(--muted);
+  stroke-width: 1;
+}
+.dial-label {
+  fill: var(--text, #e8ecdf);
+  font-size: 13px;
+  font-weight: 700;
+}
+.dial-label.north {
+  fill: #e85c46;
+}
+.dial-wind {
+  stroke: #6fb3ff;
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.dial-arrowhead {
+  fill: #6fb3ff;
+}
+.dial-you {
+  fill: var(--accent);
+  stroke: #111;
+  stroke-width: 2;
+}
+.dial-phone {
+  fill: var(--accent);
+}
+.dial-stand.ok {
+  fill: #60be6e;
+  stroke: #111;
+}
+.dial-stand.bad {
+  fill: #e85c46;
+  stroke: #111;
+}
+.dial-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  margin: 6px 0;
+}
+.dial-legend .sw {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  margin-right: 4px;
+  vertical-align: -1px;
+}
+.sw.safe {
+  background: rgba(96, 190, 110, 0.6);
+}
+.sw.scent {
+  background: rgba(232, 92, 70, 0.7);
+}
+.sw.standdot {
+  background: #60be6e;
+  border-radius: 50%;
+}
+p.turn {
+  font-size: 1.05rem;
+  text-align: center;
+  margin: 6px 0 10px;
+}
+.wind-advice p {
+  margin: 8px 0;
+}
+.wind-stands h4,
+.wind-coach .collapse-head h4,
+.scent-tips h5 {
+  margin: 12px 0 4px;
+}
+.scent-tips h5 {
+  color: var(--accent);
+  font-size: 0.85rem;
+}
+.wind-stand {
+  padding: 4px 0;
+}
+.wind-stand.ok strong {
+  color: #8fd89a;
+}
+.wind-stand.bad {
+  opacity: 0.8;
+}

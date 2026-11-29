@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { rutPeakFor } from '../lib/useRut';
 import { useData } from '../lib/data/store';
 import { newId, type Hunt, type HuntOutcome, type HuntTally } from '../lib/data/types';
 import { cachedHistory } from '../lib/history';
@@ -87,7 +88,7 @@ export function useHuntSummary(fc: ForecastCtx | null): { summary: HuntSummary |
         const end = Math.min(Date.now(), Math.max(...finished.map((h) => Date.parse(h.ended_at!))) + HOUR);
         const hours = await cachedHistory(fc.place.lat, fc.place.lon, start, end);
         const weather = { timezone: fc.tz, hours, fetchedAt: Date.now() };
-        for (const r of base) r.forecast = forecastForHunt(r.hunt, weather, fc.place.lat, fc.place.lon, settings.rutPeak);
+        for (const r of base) r.forecast = forecastForHunt(r.hunt, weather, fc.place.lat, fc.place.lon, rutPeakFor(fc.place.lat, fc.place.lon, settings.rutPeak));
       } catch {
         /* offline: show results without forecast scores */
       }

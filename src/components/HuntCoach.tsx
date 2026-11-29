@@ -12,6 +12,8 @@ import { useAppCached, useOnline } from '../lib/useOnline';
 import { compass, hpaToInHg } from '../lib/weather';
 import type { ForecastCtx } from './CameraInsights';
 import { ForecastReport, HuntLog, OUTCOME_LABEL, TallyCounters, useHuntSummary } from './HuntLog';
+import { BowTipsCard } from './BowTipsCard';
+import { WindCoach } from './WindCoach';
 import { WindArrow } from './ui';
 
 const EVENT_LABEL: Record<HuntEventKind, string> = {
@@ -35,6 +37,7 @@ const CATEGORY_LABEL: Partial<Record<TipCategory, string>> = {
   stand: 'Stand strategy',
   calling: 'Calling for this herd',
   safety: 'Safety',
+  bow: 'Bow hunting',
 };
 
 function useNow(ms: number) {
@@ -262,6 +265,13 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
             sightings: rows.sightings,
             herd: { density: settings.herdDensity, ratio: settings.buckDoeRatio },
             roost: settings.roostDir ? { dir: settings.roostDir, yards: settings.roostYards } : null,
+            profile: {
+              weapon: huntSpecies === 'deer' ? settings.deerWeapon : settings.turkeyWeapon,
+              methods: huntSpecies === 'deer' ? settings.deerMethods : settings.turkeyMethods,
+              skill: settings.callingSkill,
+              scent: settings.scentControl,
+              maxShotYards: settings.maxShotYards,
+            },
             pressureNote: huntSpecies === 'deer' ? huntingPressure(now, { ...prefsFromSettings(settings, rows.places.find((p) => placeKey(p) === placeKey(fc.place))?.land), tz: fc.tz }).label : null,
           }
         : null,
@@ -303,6 +313,8 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
           <h2>Hunting coach</h2>
           <p>Your guide from walk-in to walk-out: when to call and how, which stand fits the wind, when to move, and scent control.</p>
         </div>
+        {species === 'deer' && <WindCoach day={day} wx={fc.wx} tz={fc.tz} place={fc.place} />}
+
         <section className="card">
           <h3>Today: {advice.phase.label}</h3>
           <p>{advice.headline}</p>
@@ -355,6 +367,8 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
           ))}
         </section>
 
+        <BowTipsCard species={species} phaseKey={day.phase.key} phaseName={day.phase.name} />
+
         <OfflineReady fc={fc} />
 
         <button className="btn primary block big-btn" onClick={startHunt}>
@@ -399,6 +413,8 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
           {a.level === 'warn' ? '⚠️' : a.level === 'go' ? '🎯' : 'ℹ️'} {a.text}
         </div>
       ))}
+
+      {huntSpecies === 'deer' && <WindCoach day={day} wx={fc.wx} tz={fc.tz} place={fc.place} />}
 
       <section className="card headline-card">
         <p className="headline">{advice.headline}</p>
