@@ -12,6 +12,10 @@ export interface HourWeather {
   precipIn: number;
   precipProb: number;
   snowIn: number;
+  /** Snow on the ground, inches */
+  snowDepthIn?: number;
+  /** Visibility, meters (fog when low) */
+  visibilityM?: number;
   cloudCover: number; // %
   weatherCode: number;
 }
@@ -32,6 +36,8 @@ const HOURLY_VARS = [
   'precipitation',
   'precipitation_probability',
   'snowfall',
+  'snow_depth',
+  'visibility',
   'cloud_cover',
   'weather_code',
 ];
@@ -78,6 +84,8 @@ export function parseForecast(json: OpenMeteoForecastResponse): WeatherForecast 
       precipIn: num('precipitation', i),
       precipProb: num('precipitation_probability', i),
       snowIn: num('snowfall', i) / 2.54, // Open-Meteo snowfall is cm even with inch units
+      snowDepthIn: h.snow_depth?.[i] != null ? (h.snow_depth[i] as number) * 39.37 : undefined, // meters → inches
+      visibilityM: h.visibility?.[i] != null ? (h.visibility[i] as number) : undefined,
       cloudCover: num('cloud_cover', i, 50),
       weatherCode: num('weather_code', i),
     });

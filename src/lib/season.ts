@@ -66,10 +66,14 @@ export function peakGobbleDayOfYear(lat: number): number {
   return Math.round(doy);
 }
 
-export function turkeyPhase(date: number, lat: number): SeasonPhase & { season: 'spring' | 'fall' | 'off' } {
+export function turkeyPhase(date: number, lat: number, gobblePeak?: string | null): SeasonPhase & { season: 'spring' | 'fall' | 'off' } {
   const d = new Date(date);
   const doy = Math.round((date - Date.UTC(d.getUTCFullYear(), 0, 1)) / DAY) + 1;
-  const peak = peakGobbleDayOfYear(lat);
+  const override = gobblePeak ? (() => {
+    const [m, dd] = gobblePeak.split('-').map(Number);
+    return Math.round((Date.UTC(d.getUTCFullYear(), m - 1, dd) - Date.UTC(d.getUTCFullYear(), 0, 1)) / DAY) + 1;
+  })() : null;
+  const peak = override ?? peakGobbleDayOfYear(lat);
   const rel = doy - peak;
   if (rel >= -28 && rel < -10)
     return { season: 'spring', key: 'breakup', name: 'Spring: flocks breaking up', multiplier: 1.0, middayBoost: 0, note: 'Toms are still with hens. Be patient. Gobbling builds every day.' };

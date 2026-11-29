@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { enqueue, flush, isNetworkError, type OutboxOp } from './outbox';
 import type { Repo } from './repo';
+import { DEFAULT_SETTINGS } from './types';
 
 const hunt = (n: number) => ({ id: 'h1', events: Array.from({ length: n }, (_, i) => ({ t: i, kind: 'called' })) });
 
@@ -37,7 +38,7 @@ describe('offline outbox', () => {
     const { repo, calls } = fakeRepo(() => 'ok');
     const q: OutboxOp[] = [
       { kind: 'upsert', table: 'hunts', row: hunt(2) },
-      { kind: 'settings', settings: { species: 'deer', weeks: 6, rutPeak: null, aiTier: 'off' } },
+      { kind: 'settings', settings: DEFAULT_SETTINGS },
     ];
     const r = await flush(q, repo);
     expect(r.sent).toBe(2);

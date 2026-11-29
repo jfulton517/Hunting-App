@@ -1544,3 +1544,89 @@ table.report th {
   color: var(--muted);
   font-weight: 600;
 }
+.legal-grid .field {
+  flex: 1 1 140px;
+}
+
+/* ---------- compare spots ---------- */
+.compare-summary p {
+  margin: 4px 0;
+}
+.spot-chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  margin-bottom: 10px;
+}
+.spot-chip {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  max-width: 220px;
+}
+.seg.mini {
+  margin: 0;
+  padding: 2px;
+}
+.seg.mini button {
+  padding: 4px 8px;
+  font-size: 0.75rem;
+}
+.compare-scroll {
+  overflow-x: auto;
+  margin: 0 -16px;
+  padding: 0 16px;
+}
+.compare-table {
+  border-collapse: collapse;
+  min-width: 100%;
+  font-size: 0.85rem;
+}
+.compare-table th,
+.compare-table td {
+  border-bottom: 1px solid var(--border);
+  padding: 4px;
+  text-align: center;
+  white-space: nowrap;
+}
+.compare-table th {
+  color: var(--muted);
+  font-weight: 600;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.compare-table .day-col {
+  text-align: left;
+  font-weight: 600;
+}
+.compare-table td.best {
+  background: color-mix(in srgb, var(--score-excellent) 12%, transparent);
+}
+.cell-btn {
+  background: none;
+  border: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  padding: 6px 4px;
+  cursor: pointer;
+  min-height: 44px;
+}
+.cell-score {
+  font-weight: 800;
+  font-size: 1rem;
+}
+.cell-time {
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+.place-search .results {
+  margin-top: 4px;
+}

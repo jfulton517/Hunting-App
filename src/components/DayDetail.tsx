@@ -1,5 +1,5 @@
 import type { DayForecast, ScoreWindow } from '../lib/forecast';
-import { huntability, legalWindow, type Species } from '../lib/scoring';
+import { huntability, type Species } from '../lib/scoring';
 import { formatDay, formatTime } from '../lib/time';
 import { compass, describeWeatherCode, hpaToInHg, type HourWeather } from '../lib/weather';
 import { standsFor, windAdvice, type Stand } from '../lib/wind';
@@ -31,7 +31,7 @@ function WindowCard({ title, w, tz, dir, stands, species }: { title: string; w: 
 }
 
 export function DayDetail({ day, tz, species, wx, now, stands }: { day: DayForecast; tz: string; species: Species; wx: Map<number, HourWeather>; now: number; stands: Stand[] }) {
-  const [legalStart, legalEnd] = legalWindow(species, day.sun);
+  const [legalStart, legalEnd] = day.legal;
   const s = day.summary;
   const code = s ? describeWeatherCode(s.weatherCode) : null;
   const primeDir = day.best && day.best === day.morning ? day.windDir.morning : day.windDir.evening;

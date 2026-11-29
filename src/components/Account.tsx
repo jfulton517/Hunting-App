@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useData } from '../lib/data/store';
 import { newId, type AiTier, type Camera, type SavedPlace, type Stand } from '../lib/data/types';
-import { getDevicePosition } from '../lib/location';
+import { getDevicePosition, searchPlaces, type SearchResult } from '../lib/location';
 import { defaultRutPeak } from '../lib/season';
 import { COMPASS_8 } from '../lib/weather';
 import { FACING_NAME, windsForFacing } from '../lib/wind';
@@ -35,6 +35,58 @@ function CoordsField({ lat, lon, onChange }: { lat: number | null; lon: number |
         {busy ? 'Locating…' : '📍 Use my current location'}
       </button>
       {err && <p className="error small">{err}</p>}
+    </div>
+  );
+}
+
+/** Find a place by town name or US ZIP code. */
+function PlaceSearch({ onPick }: { onPick: (r: { lat: number; lon: number; label: string }) => void }) {
+  const [q, setQ] = useState('');
+  const [results, setResults] = useState<SearchResult[]>([]);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    if (q.trim().length < 2) {
+      setResults([]);
+      return;
+    }
+    const ctrl = new AbortController();
+    const id = setTimeout(() => {
+      setErr(null);
+      searchPlaces(q.trim(), ctrl.signal)
+        .then((r) => {
+          setResults(r);
+          if (!r.length) setErr('No matches.');
+        })
+        .catch((e) => e.name !== 'AbortError' && setErr('Search is unavailable right now.'));
+    }, 350);
+    return () => {
+      clearTimeout(id);
+      ctrl.abort();
+    };
+  }, [q]);
+  return (
+    <div className="place-search">
+      <input className="input" type="search" placeholder="Find by town or ZIP code" value={q} onChange={(e) => setQ(e.target.value)} />
+      {results.length > 0 && (
+        <ul className="results">
+          {results.slice(0, 5).map((r) => (
+            <li key={`${r.lat},${r.lon}`}>
+              <button
+                type="button"
+                onClick={() => {
+                  onPick({ lat: Number(r.lat.toFixed(5)), lon: Number(r.lon.toFixed(5)), label: r.detail ? `${r.name}, ${r.detail}` : r.name });
+                  setQ('');
+                  setResults([]);
+                }}
+              >
+                <strong>{r.name}</strong>
+                <span className="muted">{r.detail}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {err && <p className="small muted">{err}</p>}
     </div>
   );
 }
@@ -76,6 +128,7 @@ function PlacesSection() {
           <div>
             <strong>{p.name}</strong> {p.is_primary && <span className="pill phase">Primary</span>}
             <div className="small muted">
+              {p.land ? `${p.land === 'public' ? 'Public' : 'Private'} land · ` : ''}
               {p.lat.toFixed(4)}, {p.lon.toFixed(4)}
             </div>
           </div>
@@ -102,7 +155,15 @@ function PlacesSection() {
           }}
         >
           <input className="input" placeholder="Name, e.g. Back 40" required value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+          <PlaceSearch onPick={(r) => setDraft({ ...draft, lat: r.lat, lon: r.lon, name: draft.name || r.label })} />
           <CoordsField lat={draft.lat} lon={draft.lon} onChange={(lat, lon) => setDraft({ ...draft, lat: lat as number, lon: lon as number })} />
+          <div className="seg">
+            {(['private', 'public'] as const).map((l) => (
+              <button type="button" key={l} className={draft.land === l ? 'active' : ''} onClick={() => setDraft({ ...draft, land: l })}>
+                {l === 'private' ? 'Private land' : 'Public land'}
+              </button>
+            ))}
+          </div>
           <div className="row">
             <button className="btn primary">Save</button>
             <button type="button" className="btn ghost" onClick={() => setDraft(null)}>
@@ -174,6 +235,53 @@ function StandsSection() {
               ? `Faces ${FACING_NAME[draft.facing]}. Best on ${draft.winds.join(', ')} winds, which blow your scent behind you.`
               : 'Pick a direction and the app works out which winds suit this stand.'}
           </span>
+          <label className="field">
+            <span>Main food nearby</span>
+            <select className="input" value={draft.food ?? ''} onChange={(e) => setDraft({ ...draft, food: (e.target.value || null) as Stand['food'] })}>
+              <option value="">Not set</option>
+              <option value="acorns">Acorns / oaks</option>
+              <option value="ag_standing">Standing crops (corn, beans)</option>
+              <option value="ag_cut">Cut crop field</option>
+              <option value="food_plot">Food plot</option>
+              <option value="browse">Browse / thick cover</option>
+              <option value="water">Water</option>
+              <option value="none">Travel route / funnel</option>
+            </select>
+          </label>
+          <label className="field">
+            <span>Terrain (for thermals)</span>
+            <select className="input" value={draft.terrain ?? ''} onChange={(e) => setDraft({ ...draft, terrain: (e.target.value || null) as Stand['terrain'] })}>
+              <option value="">Not set</option>
+              <option value="ridge">Ridge top</option>
+              <option value="hillside">Hillside / bench</option>
+              <option value="bottom">Creek bottom / low ground</option>
+              <option value="flat">Flat ground</option>
+            </select>
+          </label>
+          <div className="row wrap">
+            <label className="field grow">
+              <span>Bedding area is to the</span>
+              <select className="input" value={draft.bedding ?? ''} onChange={(e) => setDraft({ ...draft, bedding: (e.target.value || null) as Stand['bedding'] })}>
+                <option value="">Not sure</option>
+                {COMPASS_8.map((d) => (
+                  <option key={d} value={d}>
+                    {FACING_NAME[d]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field grow">
+              <span>You walk in from the</span>
+              <select className="input" value={draft.access ?? ''} onChange={(e) => setDraft({ ...draft, access: (e.target.value || null) as Stand['access'] })}>
+                <option value="">Not set</option>
+                {COMPASS_8.map((d) => (
+                  <option key={d} value={d}>
+                    {FACING_NAME[d]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
           <span className="small">Location</span>
           <CoordsField lat={draft.lat} lon={draft.lon} onChange={(lat, lon) => setDraft({ ...draft, lat, lon })} />
           <input className="input" placeholder="Notes (optional)" value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} />
@@ -325,6 +433,94 @@ function AiUpgradeSection() {
   );
 }
 
+function SeasonSection() {
+  const { settings, setSettings } = useData();
+  const set = (patch: Partial<typeof settings>) => setSettings({ ...settings, ...patch });
+  const num = (v: string) => (v === '' ? 0 : Number(v));
+  return (
+    <Section title="Season & property" hint="These shape the forecast and the coach: hunting pressure, legal shooting time, how deer respond to calling, and turkey timing.">
+      <span className="small">Deer gun (firearm) season</span>
+      <div className="row wrap">
+        <label className="field grow">
+          <span>Opens</span>
+          <input className="input" type="date" value={settings.firearmStart ?? ''} onChange={(e) => set({ firearmStart: e.target.value || null })} />
+        </label>
+        <label className="field grow">
+          <span>Closes</span>
+          <input className="input" type="date" value={settings.firearmEnd ?? ''} onChange={(e) => set({ firearmEnd: e.target.value || null })} />
+        </label>
+      </div>
+      <label className="toggle">
+        <input type="checkbox" checked={settings.publicLand} onChange={(e) => set({ publicLand: e.target.checked })} /> I mostly hunt public land (more pressure, especially weekends)
+      </label>
+
+      <span className="small">Legal shooting time (minutes before sunrise / after sunset). Check your state's rules.</span>
+      <div className="row wrap legal-grid">
+        <label className="field">
+          <span>Deer: before sunrise</span>
+          <input className="input" type="number" min={0} max={60} value={settings.legalDeerBefore} onChange={(e) => set({ legalDeerBefore: num(e.target.value) })} />
+        </label>
+        <label className="field">
+          <span>Deer: after sunset</span>
+          <input className="input" type="number" min={-60} max={60} value={settings.legalDeerAfter} onChange={(e) => set({ legalDeerAfter: num(e.target.value) })} />
+        </label>
+        <label className="field">
+          <span>Turkey: before sunrise</span>
+          <input className="input" type="number" min={0} max={60} value={settings.legalTurkeyBefore} onChange={(e) => set({ legalTurkeyBefore: num(e.target.value) })} />
+        </label>
+        <label className="field">
+          <span>Turkey: after sunset</span>
+          <input className="input" type="number" min={-600} max={60} value={settings.legalTurkeyAfter} onChange={(e) => set({ legalTurkeyAfter: num(e.target.value) })} />
+        </label>
+      </div>
+
+      <div className="row wrap">
+        <label className="field grow">
+          <span>Deer numbers</span>
+          <select className="input" value={settings.herdDensity ?? ''} onChange={(e) => set({ herdDensity: (e.target.value || null) as typeof settings.herdDensity })}>
+            <option value="">Not sure</option>
+            <option value="low">Low</option>
+            <option value="medium">Average</option>
+            <option value="high">High</option>
+          </select>
+        </label>
+        <label className="field grow">
+          <span>Bucks vs. does</span>
+          <select className="input" value={settings.buckDoeRatio ?? ''} onChange={(e) => set({ buckDoeRatio: (e.target.value || null) as typeof settings.buckDoeRatio })}>
+            <option value="">Not sure</option>
+            <option value="balanced">Fairly balanced</option>
+            <option value="doe_heavy">Lots more does</option>
+            <option value="buck_heavy">Lots of bucks</option>
+          </select>
+        </label>
+      </div>
+
+      <span className="small">Turkey</span>
+      <div className="row wrap">
+        <label className="field grow">
+          <span>Local peak gobbling date</span>
+          <input className="input" type="date" value={settings.gobblePeak ? `2026-${settings.gobblePeak}` : ''} onChange={(e) => set({ gobblePeak: e.target.value ? e.target.value.slice(5) : null })} />
+        </label>
+        <label className="field grow">
+          <span>Birds usually roost to the</span>
+          <select className="input" value={settings.roostDir ?? ''} onChange={(e) => set({ roostDir: (e.target.value || null) as typeof settings.roostDir })}>
+            <option value="">Not sure</option>
+            {COMPASS_8.map((d) => (
+              <option key={d} value={d}>
+                {FACING_NAME[d]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field grow">
+          <span>About how far (yards)</span>
+          <input className="input" type="number" min={0} max={2000} value={settings.roostYards ?? ''} onChange={(e) => set({ roostYards: e.target.value ? Number(e.target.value) : null })} />
+        </label>
+      </div>
+    </Section>
+  );
+}
+
 export function Account({ lat }: { lat: number | null }) {
   const { auth, email, signOut, settings, setSettings, localCount, importLocal, pendingSync } = useData();
   const [importing, setImporting] = useState<string | null>(null);
@@ -401,6 +597,8 @@ export function Account({ lat }: { lat: number | null }) {
           )}
         </div>
       </Section>
+
+      <SeasonSection />
 
       <PlacesSection />
       <StandsSection />

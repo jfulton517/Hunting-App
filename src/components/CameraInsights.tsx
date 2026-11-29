@@ -7,6 +7,7 @@ import { huntability } from '../lib/scoring';
 import { formatDay, formatTime } from '../lib/time';
 import { useSightingPattern } from '../lib/useDeerAnalysis';
 import { groupVisits } from '../lib/visits';
+import { cameraTrend } from '../lib/trends';
 import { compass, type HourWeather } from '../lib/weather';
 import { scoreColor, WindArrow } from './ui';
 
@@ -46,6 +47,10 @@ export function CameraInsights({ camera, fc }: { camera: Camera; fc: ForecastCtx
         {useBucks ? 'Buck' : 'Deer'} activity on {camera.name}
       </h3>
       {status && <p className="small muted">{status}</p>}
+      {(() => {
+        const tr = cameraTrend(rows.sightings, camera.id);
+        return tr.trend !== 'quiet' ? <p className={`small ${tr.trend === 'rising' ? 'ok-text' : tr.trend === 'falling' ? 'warn-text' : ''}`}>{tr.trend === 'rising' ? '📈 ' : tr.trend === 'falling' ? '📉 ' : ''}{tr.text}</p> : null;
+      })()}
       {set.length === 0 ? (
         <p className="small muted">Confirm some photos from this camera (Buck, Doe, or Fawn) to see when deer move here.</p>
       ) : (

@@ -45,7 +45,23 @@ export interface SearchResult {
   lon: number;
 }
 
+/** US ZIP code → place (free Zippopotam.us lookup, no key). */
+async function searchZip(zip: string, signal?: AbortSignal): Promise<SearchResult[]> {
+  const res = await fetch(`https://api.zippopotam.us/us/${zip}`, { signal });
+  if (res.status === 404) return [];
+  if (!res.ok) throw new Error('ZIP lookup failed');
+  const j = await res.json();
+  return (j.places ?? []).map((p: { 'place name': string; 'state abbreviation': string; latitude: string; longitude: string }) => ({
+    name: p['place name'],
+    detail: `${p['state abbreviation']} ${zip}`,
+    lat: Number(p.latitude),
+    lon: Number(p.longitude),
+  }));
+}
+
 export async function searchPlaces(query: string, signal?: AbortSignal): Promise<SearchResult[]> {
+  const zip = query.trim().match(/^(\d{5})(?:-\d{4})?$/);
+  if (zip) return searchZip(zip[1], signal);
   const q = new URLSearchParams({ name: query, count: '8', language: 'en', format: 'json' });
   const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?${q}`, { signal });
   if (!res.ok) throw new Error('Place search failed');
