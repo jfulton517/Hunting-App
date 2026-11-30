@@ -1,6 +1,6 @@
 // Offline support for the app itself. Forecast, stands, bucks and hunt logs are saved on the
 // phone by the app; this keeps the app's own files available with no signal.
-const CACHE = 'huntcast-v4';
+const CACHE = 'huntcast-v5';
 // Script tags request files differently from install (CORS / Vary headers); match on URL only.
 const MATCH = { ignoreVary: true };
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
@@ -13,11 +13,17 @@ self.addEventListener('install', (e) => {
       // Also save the app's scripts and styles now, so it opens offline even if the
       // hunter never opened every screen while they had signal.
       try {
-        const html = await (await fetch('./index.html', { cache: 'no-cache' })).text();
-        const assets = [...html.matchAll(/(?:src|href)="\.?\/?(assets\/[^"]+)"/g)].map((m) => './' + m[1]);
-        await cache.addAll(assets);
+        // Every screen's files (some load only when opened), from the build's list.
+        const list = await (await fetch('./precache.json', { cache: 'no-cache' })).json();
+        await cache.addAll(list.map((f) => './' + f));
       } catch {
-        /* cached as they're used instead */
+        try {
+          const html = await (await fetch('./index.html', { cache: 'no-cache' })).text();
+          const assets = [...html.matchAll(/(?:src|href)="\.?\/?(assets\/[^"]+)"/g)].map((m) => './' + m[1]);
+          await cache.addAll(assets);
+        } catch {
+          /* cached as they're used instead */
+        }
       }
       await self.skipWaiting();
     })(),
@@ -28,7 +34,7 @@ self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && !k.startsWith('huntcoach-tiles')).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
