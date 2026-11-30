@@ -453,17 +453,6 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
 
   return (
     <div className={`coach live ${red ? 'red-mode' : ''}`}>
-      <CoachTabs
-        value={ltab}
-        onChange={setLtab}
-        tabs={[
-          ['now', 'Now'],
-          ['wind', huntSpecies === 'deer' ? 'Wind' : 'Stands'],
-          ['tips', 'Tips'],
-          ['log', 'Log / End'],
-        ]}
-      />
-
       <div className="live-head">
         <div>
           <div className="phase-label">{advice.phase.label}</div>
@@ -486,6 +475,16 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
         </div>
       ))}
 
+      <CoachTabs
+        value={ltab}
+        onChange={setLtab}
+        tabs={[
+          ['now', 'Now'],
+          ['wind', huntSpecies === 'deer' ? 'Wind' : 'Stands'],
+          ['tips', 'Tips'],
+          ['log', 'Log / End'],
+        ]}
+      />
 
       {ltab === 'now' && (
       <>
