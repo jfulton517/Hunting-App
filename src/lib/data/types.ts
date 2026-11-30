@@ -9,6 +9,8 @@ export type Table = 'places' | 'stands' | 'cameras' | 'deer' | 'sightings' | 'hu
 interface Base {
   id: string;
   created_at?: string;
+  /** Owner (set by the server). Rows on a place shared with you can belong to a partner. */
+  user_id?: string;
 }
 
 /** A saved hunting location (farm, lease, public land unit). */

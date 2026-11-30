@@ -14,6 +14,7 @@ import type { ForecastCtx } from './CameraInsights';
 import { ForecastReport, HuntLog, OUTCOME_LABEL, TallyCounters, useHuntSummary } from './HuntLog';
 import { WeaponTipsCard } from './WeaponTipsCard';
 import { gearList } from '../lib/gear';
+import { occupiedStands } from '../lib/sharing';
 import { nearestRoost } from '../lib/turkeyScout';
 import { WindCoach } from './WindCoach';
 import { WindArrow } from './ui';
@@ -244,7 +245,7 @@ function OfflineReady({ fc }: { fc: ForecastCtx }) {
 }
 
 export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
-  const { rows, settings, save } = useData();
+  const { rows, settings, save, partnerHunts } = useData();
   const species = settings.species;
   const active = rows.hunts.filter((h) => !h.ended_at).sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at))[0] ?? null;
   const now = useNow(active ? 20_000 : 60_000);
@@ -260,6 +261,8 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
   useWakeLock(!!active && keepOn);
 
   const online = useOnline();
+  // Stands a hunting partner is sitting in right now (shared places).
+  const occupied = useMemo(() => occupiedStands(partnerHunts, now), [partnerHunts, now]);
   const huntSpecies = active?.species ?? species;
   const stand = rows.stands.find((s) => s.id === (active?.stand_id ?? standId)) ?? null;
   const targetDeer = rows.deer.find((d) => d.id === (active?.target_deer_id ?? targetId)) ?? null;
@@ -377,7 +380,8 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
                     <input type="radio" name="stand" checked={standId === o.stand.id} onChange={() => setStandId(o.stand.id)} />
                     <span>
                       <strong>
-                        {o.ok ? '✓' : '✗'} {o.stand.name} {i === 0 && o.ok && <span className="pill phase">Best now</span>}
+                        {o.ok ? '✓' : '✗'} {o.stand.name} {i === 0 && o.ok && !occupied.has(o.stand.id) && <span className="pill phase">Best now</span>}
+                        {occupied.has(o.stand.id) && <span className="pill partner">🔴 Partner here</span>}
                       </strong>
                       {(standId === o.stand.id || !o.ok) && <span className={`small ${o.ok ? 'muted' : 'warn-text'}`}>{o.why}</span>}
                     </span>
@@ -513,6 +517,7 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
                 <option key={o.stand.id} value={o.stand.id}>
                   {o.stand.kind === 'blind' ? '⛺' : '🪜'} {o.stand.name}
                   {huntSpecies === 'deer' ? (o.windOk ? ' ✓' : ' ✗ wind') : ''}
+                  {occupied.has(o.stand.id) ? ' · partner here' : ''}
                 </option>
               ))}
               {rows.stands

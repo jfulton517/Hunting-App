@@ -7,6 +7,7 @@ import type { DayForecast } from '../lib/forecast';
 import { bearingDeg, destination, distanceM, wedge } from '../lib/geo';
 import { ringYards, WEAPONS } from '../lib/weapons';
 import { saveTopoArea, savedArea } from '../lib/offlineTiles';
+import { occupiedStands } from '../lib/sharing';
 import { getDevicePosition, getPrecisePosition, type Place } from '../lib/location';
 import { placeKey } from '../lib/placeWeather';
 import { scentCone } from '../lib/scentCoach';
@@ -78,7 +79,8 @@ function standIcon(s: { kind: 'stand' | 'blind'; name: string }, ok: boolean | n
 
 /** Satellite / topo map of the hunting spot: wind and scent cones by hour, and stands you can drop, drag and edit. */
 export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<number, HourWeather>; tz: string; place: Place }) {
-  const { rows, save, remove, settings } = useData();
+  const { rows, save, remove, settings, partnerHunts } = useData();
+  const occupied = occupiedStands(partnerHunts);
   const el = useRef<HTMLDivElement | null>(null);
   const map = useRef<L.Map | null>(null);
   const tiles = useRef<L.TileLayer | null>(null);
@@ -160,7 +162,7 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
       if (cone && windDeg != null)
         L.polygon(wedge(s.lat!, s.lon!, cone.bearing, cone.half, cone.meters), { color: ok === false ? '#e85c46' : '#e8893a', weight: 1, fillOpacity: ok === false ? 0.35 : 0.2, interactive: false }).addTo(g);
       if (s.facing) L.polyline([[s.lat!, s.lon!], destination(s.lat!, s.lon!, DEG[s.facing], 70)], { color: '#ffffff', weight: 2, dashArray: '4 4', interactive: false }).addTo(g);
-      const mk = L.marker([s.lat!, s.lon!], { icon: standIcon(s, ok, sel), draggable: true, title: s.name }).addTo(g);
+      const mk = L.marker([s.lat!, s.lon!], { icon: standIcon(occupied.has(s.id) ? { ...s, name: `${s.name} · partner here` } : s, ok, sel), draggable: true, title: s.name }).addTo(g);
       mk.on('click', () => setDraft({ id: s.id, lat: s.lat!, lon: s.lon!, name: s.name, kind: s.kind, facing: s.facing ?? null, isNew: false }));
       mk.on('dragend', () => {
         const p = mk.getLatLng();
@@ -228,7 +230,7 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
       if (cone && windDeg != null) L.polygon(wedge(draft.lat, draft.lon, cone.bearing, cone.half, cone.meters), { color: '#6fb3ff', weight: 1, fillOpacity: 0.2, interactive: false }).addTo(g);
       L.marker([draft.lat, draft.lon], { icon: standIcon({ kind: draft.kind, name: draft.name || 'New' }, draft.facing && windDeg != null ? windsForFacing(draft.facing).includes(compass8(windDeg)) : null, true) }).addTo(g);
     }
-  }, [stands, cameras, w, windDeg, draft, save, rows.marks, track, trackId, selMark, rings, measure, ringList.join()]);
+  }, [stands, cameras, w, windDeg, draft, save, rows.marks, track, trackId, selMark, rings, measure, ringList.join(), [...occupied.keys()].join()]);
 
   const placeId = saved?.id ?? null;
 
@@ -626,6 +628,7 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
                   <span>
                     {st.kind === 'blind' ? '⛺' : '🪜'} <strong>{st.name}</strong>{' '}
                     {!placed ? <span className="small warn-text">not on map</span> : ok == null ? null : ok ? <span className="small ok-text">✓ wind works</span> : <span className="small warn-text">✗ wrong wind</span>}
+                    {occupied.has(st.id) && <span className="pill partner">🔴 Partner here</span>}
                   </span>
                   <span className="row">
                     {placed ? (

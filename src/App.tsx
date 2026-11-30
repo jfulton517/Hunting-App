@@ -17,6 +17,7 @@ import { formatTime } from './lib/time';
 import { useRut } from './lib/useRut';
 import { useRegion } from './lib/geoState';
 import { ALL_STATES, stateSettings } from './lib/regs';
+import { acceptInvite, parseInvite } from './lib/sharing';
 import type { HourWeather, Normals, WeatherForecast } from './lib/weather';
 import { cachedForecast, cachedNormals, forecastFor, normalsFor, placeKey } from './lib/placeWeather';
 
@@ -131,6 +132,26 @@ function Main() {
   const savedPlace = place ? rows.places.find((p) => placeKey(p) === placeKey(place)) : undefined;
   const prefs = useMemo(() => prefsFromSettings(settings, savedPlace?.land), [settings, savedPlace?.land]);
   const rut = useRut(place?.lat ?? null, place?.lon ?? null);
+  // Invite links (?join=CODE): join the partner's place once signed in, then reload with it.
+  const { auth } = useData();
+  const [joinMsg, setJoinMsg] = useState<string | null>(() => {
+    const name = sessionStorage.getItem('huntcoach:joined');
+    if (name) sessionStorage.removeItem('huntcoach:joined');
+    return name ? `You joined ${name}. Its stands, map marks and partners' hunts now show here.` : null;
+  });
+  useEffect(() => {
+    const code = parseInvite(new URLSearchParams(location.search).get('join') ?? '');
+    if (!code || auth !== 'signed-in') return;
+    acceptInvite(code)
+      .then((name) => {
+        sessionStorage.setItem('huntcoach:joined', name);
+        location.replace(location.pathname);
+      })
+      .catch((e: Error) => {
+        setJoinMsg(e.message);
+        history.replaceState(null, '', location.pathname);
+      });
+  }, [auth]);
   // First time: set the hunter's state from where they hunt (they can change it in Account).
   const region = useRegion(place?.lat ?? null, place?.lon ?? null);
   useEffect(() => {
@@ -244,6 +265,11 @@ function Main() {
         ))}
       </nav>
 
+      {joinMsg && (
+        <div className="banner" onClick={() => setJoinMsg(null)}>
+          🤝 {joinMsg}
+        </div>
+      )}
       {dataError && <div className="banner warn">{dataError}</div>}
       {(offline || !online) && (
         <div className="banner offline">

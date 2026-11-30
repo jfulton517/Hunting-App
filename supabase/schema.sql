@@ -232,3 +232,121 @@ create policy "own trailcam photos update" on storage.objects for update to auth
   using (bucket_id = 'trailcam' and (storage.foldername(name))[1] = (select auth.uid())::text);
 create policy "own trailcam photos delete" on storage.objects for delete to authenticated
   using (bucket_id = 'trailcam' and (storage.foldername(name))[1] = (select auth.uid())::text);
+-- ---------------------------------------------------------------- partner sharing
+-- An owner shares a hunting place with partners (by invite code). Partners can see the place,
+-- its stands, map marks and shot tracks, and the hunts on its stands (who is sitting where);
+-- they can add and edit stands and marks there. Trail-cam photos, bucks and settings stay private.
+create table if not exists public.place_members (
+  place_id uuid not null references public.places on delete cascade,
+  user_id uuid not null references auth.users on delete cascade,
+  email text,
+  created_at timestamptz not null default now(),
+  primary key (place_id, user_id)
+);
+
+create table if not exists public.place_invites (
+  code text primary key,
+  place_id uuid not null references public.places on delete cascade,
+  created_by uuid not null default auth.uid() references auth.users on delete cascade,
+  expires_at timestamptz not null default now() + interval '14 days',
+  created_at timestamptz not null default now()
+);
+
+-- True when the signed-in user owns the place or has been invited to it.
+-- SECURITY DEFINER so the check itself isn't blocked by the policies that use it.
+create or replace function public.can_access_place(pid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select pid is not null and (
+    exists (select 1 from public.places p where p.id = pid and p.user_id = auth.uid())
+    or exists (select 1 from public.place_members m where m.place_id = pid and m.user_id = auth.uid())
+  );
+$$;
+
+create or replace function public.owns_place(pid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.places p where p.id = pid and p.user_id = auth.uid());
+$$;
+
+-- Hunts don't carry a place; they're shared through the stand they were on.
+create or replace function public.can_access_stand(sid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select sid is not null and exists (select 1 from public.stands s where s.id = sid and public.can_access_place(s.place_id));
+$$;
+
+-- Join a place with an invite code. Returns the place name.
+create or replace function public.accept_place_invite(p_code text) returns text
+language plpgsql security definer set search_path = public as $$
+declare inv public.place_invites; pname text;
+begin
+  if auth.uid() is null then raise exception 'Sign in first'; end if;
+  select * into inv from public.place_invites where code = upper(trim(p_code));
+  if inv is null or inv.expires_at < now() then raise exception 'That invite code is not valid or has expired'; end if;
+  select name into pname from public.places where id = inv.place_id;
+  if exists (select 1 from public.places where id = inv.place_id and user_id = auth.uid()) then return pname; end if;
+  insert into public.place_members (place_id, user_id, email)
+  values (inv.place_id, auth.uid(), auth.jwt() ->> 'email')
+  on conflict (place_id, user_id) do nothing;
+  return pname;
+end $$;
+
+revoke all on function public.accept_place_invite(text) from anon;
+grant execute on function public.accept_place_invite(text) to authenticated;
+grant execute on function public.can_access_place(uuid), public.owns_place(uuid), public.can_access_stand(uuid) to authenticated;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['place_members', 'place_invites'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('grant select, insert, update, delete on public.%I to authenticated', t);
+    execute format('revoke all on public.%I from anon', t);
+  end loop;
+end $$;
+
+drop policy if exists "members read" on public.place_members;
+drop policy if exists "owner or self remove" on public.place_members;
+create policy "members read" on public.place_members for select to authenticated
+  using (user_id = (select auth.uid()) or public.can_access_place(place_id));
+create policy "owner or self remove" on public.place_members for delete to authenticated
+  using (user_id = (select auth.uid()) or public.owns_place(place_id));
+
+drop policy if exists "owner invites" on public.place_invites;
+create policy "owner invites" on public.place_invites for all to authenticated
+  using (public.owns_place(place_id)) with check (public.owns_place(place_id) and created_by = (select auth.uid()));
+
+-- Places: partners can see a shared place; only the owner changes or deletes it.
+drop policy if exists "own rows" on public.places;
+drop policy if exists "shared read" on public.places;
+drop policy if exists "own write" on public.places;
+create policy "shared read" on public.places for select to authenticated
+  using ((select auth.uid()) = user_id or public.can_access_place(id));
+create policy "own write" on public.places for all to authenticated
+  using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+
+-- Stands, marks and shot tracks on a shared place: partners can see, add, edit and remove them.
+do $$
+declare t text;
+begin
+  foreach t in array array['stands', 'marks', 'tracks'] loop
+    execute format('drop policy if exists "own rows" on public.%I', t);
+    execute format('drop policy if exists "own or shared place" on public.%I', t);
+    execute format(
+      'create policy "own or shared place" on public.%I for all to authenticated
+         using ((select auth.uid()) = user_id or public.can_access_place(place_id))
+         with check (
+           (place_id is null and (select auth.uid()) = user_id)
+           or public.can_access_place(place_id)
+         )', t);
+  end loop;
+end $$;
+
+-- Hunts: partners can see hunts on a shared place's stands (who's sitting where); only you write yours.
+drop policy if exists "own rows" on public.hunts;
+drop policy if exists "shared read" on public.hunts;
+drop policy if exists "own write" on public.hunts;
+create policy "shared read" on public.hunts for select to authenticated
+  using ((select auth.uid()) = user_id or public.can_access_stand(stand_id));
+-- A hunt can only be logged on a stand you can see (your own, or one on a place shared with you).
+create policy "own write" on public.hunts for all to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id and (stand_id is null or exists (select 1 from public.stands s where s.id = stand_id)));

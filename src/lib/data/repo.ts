@@ -171,11 +171,12 @@ export function cloudRepo(sb: SupabaseClient, userId: string): Repo {
       return check(await sb.from(table).select('*').order('created_at', { ascending: true })) ?? [];
     },
     async upsert(table, row) {
-      check(await sb.from(table).upsert({ ...row, user_id: userId }));
+      // Keep the owner of rows on a shared place (a partner's stand stays theirs when you edit it).
+      check(await sb.from(table).upsert({ ...row, user_id: (row as { user_id?: string }).user_id ?? userId }));
     },
     async upsertMany(table, rows) {
       for (let i = 0; i < rows.length; i += 200) {
-        check(await sb.from(table).upsert(rows.slice(i, i + 200).map((r) => ({ ...r, user_id: userId }))));
+        check(await sb.from(table).upsert(rows.slice(i, i + 200).map((r) => ({ ...r, user_id: (r as { user_id?: string }).user_id ?? userId }))));
       }
     },
     async remove(table, id) {

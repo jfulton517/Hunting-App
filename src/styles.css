@@ -2456,3 +2456,29 @@ details.tip-topic[open] > summary::after {
   gap: 8px;
   margin: 0 0 8px;
 }
+
+/* Partner sharing */
+.share-panel h4 {
+  margin: 12px 0 4px;
+}
+.invite-code {
+  font-size: 1.8rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-align: center;
+  padding: 10px;
+  border: 2px dashed var(--accent);
+  border-radius: 12px;
+  margin: 8px 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.join-place {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pill.partner {
+  border-color: #e85c46;
+  color: #ff8a75;
+}
