@@ -153,3 +153,33 @@ describe('learning from the hunt log', () => {
     expect(learned[0].why).toMatch(/Your hunts here: 3\.0 seen an hour over 6 hunts/);
   });
 });
+
+describe('hunting coach: turkey wording', () => {
+  it('never talks about deer when turkey hunting', () => {
+    const date = Date.UTC(2027, 3, 12, 23, 30); // after sunset in April
+    const { day, wx } = setup({ date, species: 'turkey' });
+    const a = coach(base({ species: 'turkey', now: day.sun.sunset + 60 * MINUTE, day, wx, roost: { dir: 'NE', yards: 250 } }));
+    const text = [a.headline, a.approach ?? '', ...a.tips.map((t) => t.text)].join(' ');
+    expect(a.phase.key).toBe('walkout');
+    expect(a.headline).toMatch(/roost a bird for tomorrow/);
+    expect(a.approach).toMatch(/Come in from the SW/);
+    expect(text).not.toMatch(/\bdeer\b/i);
+  });
+});
+
+describe('hunting coach: turkey wording in every phase', () => {
+  it('has no deer, buck or scent advice from prep to walk-out', () => {
+    const date = Date.UTC(2027, 3, 12, 15);
+    const { day, wx } = setup({ date, species: 'turkey' });
+    const sr = day.sun.sunrise;
+    const times = [-3 * HOUR, -60 * MINUTE, -20 * MINUTE, 10 * MINUTE, 2 * HOUR, 4 * HOUR, 7 * HOUR, day.sun.sunset - sr - 30 * MINUTE, day.sun.sunset - sr + 30 * MINUTE];
+    for (const dt of times) {
+      for (const started of [null, sr - 70 * MINUTE]) {
+        const now = sr + dt;
+        const a = coach(base({ species: 'turkey', now, startedAt: started != null && started < now ? started : null, day, wx, stand: north, profile: { weapon: 'shotgun', methods: ['box', 'decoy'], skill: 'beginner', scent: 'basic', maxShotYards: 40 } }));
+        const text = [a.headline, a.approach ?? '', a.calling.technique, ...a.calling.steps, ...a.tips.map((t) => t.text), ...a.alerts.map((x) => x.text)].join(' ');
+        expect(text, `${a.phase.key} at ${dt / MINUTE} min`).not.toMatch(/\b(deer|bucks?|does|rattl\w*|scent wick|bedding)\b/i);
+      }
+    }
+  });
+});

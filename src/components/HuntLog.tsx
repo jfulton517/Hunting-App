@@ -71,7 +71,8 @@ export function useHuntSummary(fc: ForecastCtx | null): { summary: HuntSummary |
   const { rows, settings } = useData();
   const [results, setResults] = useState<HuntResult[] | null>(null);
   const [scoring, setScoring] = useState(false);
-  const finished = useMemo(() => rows.hunts.filter((h) => h.ended_at), [rows.hunts]);
+  // Only hunts for the animal you're hunting now (deer mode vs. turkey mode).
+  const finished = useMemo(() => rows.hunts.filter((h) => h.ended_at && h.species === settings.species), [rows.hunts, settings.species]);
   const sig = finished.map((h) => `${h.id}:${h.started_at}:${h.ended_at}:${h.species}:${JSON.stringify(h.tally ?? {})}:${h.events.length}:${h.stand_id}`).join('|');
 
   useEffect(() => {
@@ -101,7 +102,7 @@ export function useHuntSummary(fc: ForecastCtx | null): { summary: HuntSummary |
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sig, fc?.place.lat, fc?.place.lon, settings.rutPeak]);
+  }, [sig, settings.species, fc?.place.lat, fc?.place.lon, settings.rutPeak]);
 
   return { summary: results ? summarizeHunts(results) : null, scoring };
 }
@@ -205,7 +206,9 @@ export function HuntLog({ fc, summary, scoring }: { fc: ForecastCtx; summary: Hu
   const { rows, remove, settings } = useData();
   const [editing, setEditing] = useState<Hunt | null>(null);
   const [showAll, setShowAll] = useState(false);
-  const finished = rows.hunts.filter((h) => h.ended_at).sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at));
+  const finished = rows.hunts.filter((h) => h.ended_at && h.species === settings.species).sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at));
+  const otherCount = rows.hunts.filter((h) => h.ended_at && h.species !== settings.species).length;
+  const turkey = settings.species === 'turkey';
   const forecastFor = (id: string) => summary?.results.find((r) => r.hunt.id === id)?.forecast ?? null;
   const standName = (id: string | null) => rows.stands.find((s) => s.id === id)?.name;
 
@@ -219,13 +222,14 @@ export function HuntLog({ fc, summary, scoring }: { fc: ForecastCtx; summary: Hu
   return (
     <section className="card hunt-log">
       <div className="section-head tight">
-        <h3>Hunt log</h3>
+        <h3>{turkey ? 'Turkey hunts' : 'Deer hunts'}</h3>
         <button className="btn small primary" onClick={() => setEditing(blank())}>
           + Log a hunt
         </button>
       </div>
       <p className="small muted">Add your past hunts and other hunters' hunts on the property. The app compares what was seen with the forecast to learn which conditions and stands produce.</p>
-      {finished.length === 0 && <p className="small muted">No hunts yet.</p>}
+      {finished.length === 0 && <p className="small muted">No {turkey ? 'turkey' : 'deer'} hunts yet.</p>}
+      {otherCount > 0 && <p className="small muted">{otherCount} {turkey ? 'deer' : 'turkey'} hunt{otherCount === 1 ? ' is' : 's are'} logged under {turkey ? '🦌 deer' : '🦃 turkey'} mode.</p>}
       {(showAll ? finished : finished.slice(0, 8)).map((h) => {
         const f = forecastFor(h.id);
         return (
@@ -325,7 +329,7 @@ export function ForecastReport({ summary }: { summary: HuntSummary | null }) {
           </tbody>
         </table>
       )}
-      <p className="small muted">The coach now favors stands where hunters actually see more deer. This counts only after a few hunts, so one lucky sit doesn't swing it.</p>
+      <p className="small muted">The coach now favors stands and setups where hunters actually see more game. This counts only after a few hunts, so one lucky sit doesn't swing it.</p>
     </section>
   );
 }
