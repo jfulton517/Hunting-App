@@ -558,7 +558,7 @@ export function coach(input: CoachInput): CoachAdvice {
   if (recent(['saw_target'], 60))
     tips.unshift({ category: 'now', text: 'Your target is in the area. Stay put through the next prime window, and stay off the call unless he\'s leaving.' });
   if (events.some((e) => e.kind === 'harvest'))
-    tips.unshift({ category: 'now', text: 'Mark where he was standing and the last spot you saw him. Wait at least 30 minutes (longer for a questionable hit) before tracking quietly.' });
+    tips.unshift({ category: 'now', text: 'Mark where he was standing and the last spot you saw him. Wait at least 30 minutes (longer for a questionable hit) before tracking quietly. Open Forecast → Map → 🩸 Track a shot to mark where you shot from, where he stood, which way he ran, and each blood spot with GPS.' });
 
   // Long sit without action
   if (input.startedAt && now - input.startedAt > 3 * HOUR && !events.some((e) => ['saw_buck', 'saw_doe', 'saw_target', 'heard_gobble', 'saw_turkey'].includes(e.kind)) && phase.key === 'midday')

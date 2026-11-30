@@ -14,8 +14,8 @@ export function supabase(): SupabaseClient | null {
 }
 
 type Rows = { [T in Table]: TableRows[T][] };
-const EMPTY: Rows = { places: [], stands: [], cameras: [], deer: [], sightings: [], hunts: [] };
-const TABLES: Table[] = ['places', 'stands', 'cameras', 'deer', 'sightings', 'hunts'];
+const EMPTY: Rows = { places: [], stands: [], cameras: [], deer: [], sightings: [], hunts: [], tracks: [], marks: [] };
+const TABLES: Table[] = ['places', 'stands', 'cameras', 'deer', 'sightings', 'hunts', 'tracks', 'marks'];
 
 /** Weak signal can make requests hang instead of failing; give up and work offline. */
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {

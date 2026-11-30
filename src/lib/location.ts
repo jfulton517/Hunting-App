@@ -73,3 +73,15 @@ export async function searchPlaces(query: string, signal?: AbortSignal): Promise
     lon: r.longitude,
   }));
 }
+
+/** A fresh, high-accuracy GPS fix (for marking blood and hit sites while tracking). */
+export function getPrecisePosition(): Promise<{ lat: number; lon: number; accuracy: number }> {
+  return new Promise((resolve, reject) => {
+    if (!('geolocation' in navigator)) return reject(new Error('Location is not available on this device.'));
+    navigator.geolocation.getCurrentPosition(
+      (p) => resolve({ lat: p.coords.latitude, lon: p.coords.longitude, accuracy: p.coords.accuracy }),
+      (err) => reject(new Error(err.code === err.PERMISSION_DENIED ? 'Location permission was denied. Allow it in your phone settings, or tap the map instead.' : 'No GPS fix yet. Try again, or tap the map instead.')),
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
+    );
+  });
+}

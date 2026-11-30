@@ -4,7 +4,7 @@ import type { AreaStats } from '../area';
 import type { CustomSeason } from '../regs';
 import { normalizeWeapon, type Weapon } from '../weapons';
 
-export type Table = 'places' | 'stands' | 'cameras' | 'deer' | 'sightings' | 'hunts';
+export type Table = 'places' | 'stands' | 'cameras' | 'deer' | 'sightings' | 'hunts' | 'tracks' | 'marks';
 
 interface Base {
   id: string;
@@ -244,6 +244,56 @@ export interface Hunt extends Base {
   outcome?: HuntOutcome;
 }
 
+/** Shot-recovery: one shot and the search that follows it. */
+export interface Track extends Base {
+  place_id: string | null;
+  name: string;
+  species: 'deer' | 'turkey';
+  weapon: string | null;
+  /** ISO time of the shot (drives how long to wait before tracking) */
+  shot_at: string;
+  /** What the arrow or hit site showed */
+  evidence: HitEvidence | null;
+  status: 'open' | 'recovered' | 'lost';
+  note: string;
+}
+
+export type HitEvidence = 'lung' | 'heart' | 'liver' | 'gut' | 'muscle' | 'unknown';
+
+/** Shot-recovery marks, and key locations on the property. */
+export type MarkKind =
+  | 'shooter'
+  | 'hit'
+  | 'arrow'
+  | 'blood'
+  | 'last_blood'
+  | 'recovered'
+  | 'scrape'
+  | 'rub'
+  | 'bed'
+  | 'food'
+  | 'trail'
+  | 'crossing'
+  | 'water'
+  | 'parking'
+  | 'other';
+
+export interface Mark extends Base {
+  place_id: string | null;
+  /** Set for shot-recovery marks */
+  track_id: string | null;
+  kind: MarkKind;
+  lat: number;
+  lon: number;
+  /** Direction the animal ran (on the hit mark), degrees */
+  bearing: number | null;
+  /** Blood amount (heavy / steady / drops) or other detail */
+  detail: string | null;
+  note: string;
+  /** When it was marked */
+  t: string;
+}
+
 export interface TableRows {
   places: SavedPlace;
   stands: Stand;
@@ -251,6 +301,8 @@ export interface TableRows {
   deer: Deer;
   sightings: Sighting;
   hunts: Hunt;
+  tracks: Track;
+  marks: Mark;
 }
 
 export function newId(): string {
