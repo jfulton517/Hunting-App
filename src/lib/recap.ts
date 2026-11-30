@@ -33,7 +33,7 @@ export function seasonsWithData(hunts: Hunt[], species: 'deer' | 'turkey', now =
   const map = new Map<string, SeasonKey>();
   const cur = seasonOf(species, now);
   map.set(cur.id, cur);
-  for (const h of hunts) {
+  for (const h of hunts.filter((x) => x.species === species)) {
     const k = seasonOf(h.species, Date.parse(h.started_at));
     map.set(k.id, k);
   }
