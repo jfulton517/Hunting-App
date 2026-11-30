@@ -30,7 +30,7 @@ export function WeaponTipsCard({ species, phaseKey, phaseName, initialOpen = fal
           <details key={t} className="tip-topic" open={i === 0}>
             <summary>
               <h4>{TOPIC_NAME[t]}</h4>
-              <span className="small muted">{tips.filter((x) => x.topic === t).length}</span>
+              <span className="small muted tip-count">{tips.filter((x) => x.topic === t).length}</span>
             </summary>
             <ul className="tips">
               {tips

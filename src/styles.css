@@ -2313,10 +2313,24 @@ details.tip-topic > summary::-webkit-details-marker {
 }
 details.tip-topic > summary h4 {
   margin: 0 !important;
+  flex: 1;
+  min-width: 0;
+}
+/* Tip counts line up in one column, right next to the arrow. */
+details.tip-topic > summary > .tip-count {
+  min-width: 28px;
+  margin-right: 10px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--surface-2, rgba(255, 255, 255, 0.06));
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 details.tip-topic > summary::after {
   content: '▾';
   color: var(--muted);
+  width: 12px;
+  text-align: center;
 }
 details.tip-topic[open] > summary::after {
   content: '▴';
