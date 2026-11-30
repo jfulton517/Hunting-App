@@ -78,6 +78,24 @@ The source and confidence are shown, and you can still enter your own local peak
 - Which way to hunt, how to walk in, thermals for the time of day (falling, switching or rising) and your stand's terrain, and which of your stands work on this wind.
 - **Scent control tips and tricks** (home, getting there, on stand, reading the wind, gear), plus **scent and bait laws** for your state. Tennessee's reported natural-urine ban and its new 2026 Deer Bait Privilege License rules are included, with links to confirm.
 
+## Season recap (Hunt → Log)
+
+- **Totals:** sits, hours, animals seen and seen per hour, the bucks/does/fawns (or toms/hens) tally, harvests and misses.
+- **Patterns:** a stand table (🏆 best stand by deer seen per hour), morning vs. evening, and your best week.
+- **Forecast check:** how Huntability 7+ days compared with lower days on your property.
+- **Cameras and shots:** trail-cam totals with mature-buck daylight visits and your most-seen buck, and shots tracked or recovered.
+- **📤 Share recap** copies or shares a text summary.
+- Deer seasons run July–June; spring turkey seasons are their own recap. Pick past seasons from the menu.
+
+## Partner sharing
+
+- **Invite:** Account → Hunting places → **Share** creates an invite code and link for one of your places (valid 14 days). A partner signs in and enters the code under **Join a partner's place**, or just opens the link.
+- **What partners can do:** see that place, its stands and blinds, map marks (scrapes, roosts, blood trails) and shot tracks, and add or edit stands and marks there.
+- **Who's sitting where:** stands a partner is sitting in right now show **🔴 Partner here** in the Hunt stand picker, the live switcher, the map and Top sits.
+- **Kept private:** trail-cam photos, bucks, your hunt log and settings.
+- **Control:** only the owner can rename or move the place or remove partners. A partner can **Leave** at any time.
+- **Security:** enforced in the database with row-level security. Nobody can add stands, marks or hunts to a place they don't own or belong to.
+
 ## Real-time hunting coach (Hunt tab)
 
 Start a hunt when you reach your stand, and the coach updates every 20 seconds until you walk out:

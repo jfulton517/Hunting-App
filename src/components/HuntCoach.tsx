@@ -14,6 +14,7 @@ import type { ForecastCtx } from './CameraInsights';
 import { ForecastReport, HuntLog, OUTCOME_LABEL, TallyCounters, useHuntSummary } from './HuntLog';
 import { WeaponTipsCard } from './WeaponTipsCard';
 import { gearList } from '../lib/gear';
+import { SeasonRecap } from './SeasonRecap';
 import { occupiedStands } from '../lib/sharing';
 import { nearestRoost } from '../lib/turkeyScout';
 import { WindCoach } from './WindCoach';
@@ -456,6 +457,7 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
 
         {ptab === 'log' && (
           <>
+            <SeasonRecap summary={summary} tz={fc.tz} />
             <ForecastReport summary={summary} />
             <HuntLog fc={fc} summary={summary} scoring={scoring} />
           </>

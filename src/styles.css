@@ -2482,3 +2482,72 @@ details.tip-topic[open] > summary::after {
   border-color: #e85c46;
   color: #ff8a75;
 }
+
+/* Season recap */
+.recap h4 {
+  margin: 12px 0 4px;
+}
+.recap-season {
+  width: auto;
+  padding: 4px 8px;
+  font-size: 0.85rem;
+}
+.recap-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin: 8px 0;
+}
+.recap-tiles div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 4px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.recap-tiles strong {
+  font-size: 1.3rem;
+  color: var(--accent);
+}
+.recap-tiles span {
+  font-size: 0.7rem;
+  color: var(--muted);
+  text-align: center;
+}
+.recap-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.recap-table th,
+.recap-table td {
+  text-align: left;
+  padding: 4px 2px;
+  border-bottom: 1px solid var(--border);
+}
+.recap-table th:not(:first-child),
+.recap-table td:not(:first-child) {
+  text-align: right;
+}
+.recap-bar {
+  display: grid;
+  grid-template-columns: 64px 1fr auto;
+  gap: 8px;
+  align-items: center;
+  margin: 4px 0;
+}
+.recap-bar .bar {
+  height: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  overflow: hidden;
+}
+.recap-bar .bar i {
+  display: block;
+  height: 100%;
+  background: var(--muted);
+}
+.recap-bar .bar i.best {
+  background: var(--accent);
+}
