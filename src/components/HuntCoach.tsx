@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { coach, scentTips, type CoachAdvice, type CoachInput, type Tip, type TipCategory } from '../lib/coach';
 import { useData } from '../lib/data/store';
 import { newId, type Hunt, type HuntEvent, type HuntEventKind, type HuntOutcome, type HuntTally } from '../lib/data/types';
@@ -9,10 +9,14 @@ import { prefsFromSettings } from '../lib/prefs';
 import { placeKey } from '../lib/placeWeather';
 import { huntingPressure } from '../lib/scoring';
 import { useAppCached, useOnline } from '../lib/useOnline';
-import { compass, hpaToInHg } from '../lib/weather';
+import { compass, compass8, hpaToInHg } from '../lib/weather';
 import type { ForecastCtx } from './CameraInsights';
 import { ForecastReport, HuntLog, OUTCOME_LABEL, TallyCounters, useHuntSummary } from './HuntLog';
 import { WeaponTipsCard } from './WeaponTipsCard';
+import { gearList } from '../lib/gear';
+import { SeasonRecap } from './SeasonRecap';
+import { occupiedStands } from '../lib/sharing';
+import { nearestRoost } from '../lib/turkeyScout';
 import { WindCoach } from './WindCoach';
 import { WindArrow } from './ui';
 
@@ -242,7 +246,7 @@ function OfflineReady({ fc }: { fc: ForecastCtx }) {
 }
 
 export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
-  const { rows, settings, save } = useData();
+  const { rows, settings, save, partnerHunts } = useData();
   const species = settings.species;
   const active = rows.hunts.filter((h) => !h.ended_at).sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at))[0] ?? null;
   const now = useNow(active ? 20_000 : 60_000);
@@ -258,6 +262,8 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
   useWakeLock(!!active && keepOn);
 
   const online = useOnline();
+  // Stands a hunting partner is sitting in right now (shared places).
+  const occupied = useMemo(() => occupiedStands(partnerHunts, now), [partnerHunts, now]);
   const huntSpecies = active?.species ?? species;
   const stand = rows.stands.find((s) => s.id === (active?.stand_id ?? standId)) ?? null;
   const targetDeer = rows.deer.find((d) => d.id === (active?.target_deer_id ?? targetId)) ?? null;
@@ -286,7 +292,13 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
             hunts: rows.hunts.filter((h) => h.ended_at),
             sightings: rows.sightings,
             herd: { density: settings.herdDensity, ratio: settings.buckDoeRatio },
-            roost: settings.roostDir ? { dir: settings.roostDir, yards: settings.roostYards } : null,
+            roost: (() => {
+              // A roost marked (or triangulated from gobbles) on the map beats the general setting.
+              const from = stand && stand.lat != null && stand.lon != null ? { lat: stand.lat, lon: stand.lon } : fc.place;
+              const r = nearestRoost(rows.marks, from.lat, from.lon, now);
+              if (r) return { dir: compass8(r.dirDeg), yards: r.yards };
+              return settings.roostDir ? { dir: settings.roostDir, yards: settings.roostYards } : null;
+            })(),
             profile: {
               weapon: huntSpecies === 'deer' ? settings.deerWeapon : settings.turkeyWeapon,
               methods: huntSpecies === 'deer' ? settings.deerMethods : settings.turkeyMethods,
@@ -297,7 +309,7 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
             pressureNote: huntSpecies === 'deer' ? huntingPressure(now, { ...prefsFromSettings(settings, rows.places.find((p) => placeKey(p) === placeKey(fc.place))?.land), tz: fc.tz }).label : null,
           }
         : null,
-    [fc, day, huntSpecies, now, active, stand, rows.stands, rows.cameras, rows.hunts, rows.sightings, rows.places, settings, targetDeer, pattern, standStats],
+    [fc, day, huntSpecies, now, active, stand, rows.stands, rows.cameras, rows.hunts, rows.sightings, rows.places, rows.marks, settings, targetDeer, pattern, standStats],
   );
   const advice = useMemo(() => (input ? coach(input) : null), [input]);
 
@@ -369,7 +381,8 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
                     <input type="radio" name="stand" checked={standId === o.stand.id} onChange={() => setStandId(o.stand.id)} />
                     <span>
                       <strong>
-                        {o.ok ? '✓' : '✗'} {o.stand.name} {i === 0 && o.ok && <span className="pill phase">Best now</span>}
+                        {o.ok ? '✓' : '✗'} {o.stand.name} {i === 0 && o.ok && !occupied.has(o.stand.id) && <span className="pill phase">Best now</span>}
+                        {occupied.has(o.stand.id) && <span className="pill partner">🔴 Partner here</span>}
                       </strong>
                       {(standId === o.stand.id || !o.ok) && <span className={`small ${o.ok ? 'muted' : 'warn-text'}`}>{o.why}</span>}
                     </span>
@@ -393,7 +406,16 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
             )}
 
             {(() => {
-              const list = [...prep, { category: 'safety' as const, text: 'Harness, lifeline, headlamp, knife, and a charged phone. Tell someone where you will be.' }];
+              const weapon = species === 'deer' ? settings.deerWeapon : settings.turkeyWeapon;
+              const gear = gearList({
+                weapon,
+                species,
+                methods: species === 'deer' ? settings.deerMethods : settings.turkeyMethods,
+                gunSeason: species === 'deer' && !!huntingPressure(now, { ...prefsFromSettings(settings), tz: fc.tz }).label,
+                standKind: stand?.kind ?? null,
+                cold: (fc.wx.get(Math.floor(now / HOUR) * HOUR)?.tempF ?? 60) < 40,
+              });
+              const list = [...gear.map((g) => ({ category: g.group, text: g.text })), ...(species === 'deer' ? prep.map((t) => ({ category: 'Scent' as const, text: t.text })) : [])];
               const n = list.filter((t) => checked[t.text]).length;
               return (
                 <details className="card compact-card checklist">
@@ -403,10 +425,13 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
                       {n}/{list.length} done
                     </span>
                   </summary>
-                  {list.map((t) => (
-                    <label key={t.text} className="check small">
+                  {list.map((t, i) => (
+                    <Fragment key={t.text}>
+                      {(i === 0 || list[i - 1].category !== t.category) && <div className="check-group">{t.category}</div>}
+                      <label className="check small">
                       <input type="checkbox" checked={!!checked[t.text]} onChange={(e) => setChecked({ ...checked, [t.text]: e.target.checked })} /> {t.text}
                     </label>
+                    </Fragment>
                   ))}
                 </details>
               );
@@ -432,6 +457,7 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
 
         {ptab === 'log' && (
           <>
+            <SeasonRecap summary={summary} tz={fc.tz} />
             <ForecastReport summary={summary} />
             <HuntLog fc={fc} summary={summary} scoring={scoring} />
           </>
@@ -493,6 +519,7 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
                 <option key={o.stand.id} value={o.stand.id}>
                   {o.stand.kind === 'blind' ? '⛺' : '🪜'} {o.stand.name}
                   {huntSpecies === 'deer' ? (o.windOk ? ' ✓' : ' ✗ wind') : ''}
+                  {occupied.has(o.stand.id) ? ' · partner here' : ''}
                 </option>
               ))}
               {rows.stands

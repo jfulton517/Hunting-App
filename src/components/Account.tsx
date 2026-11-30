@@ -5,6 +5,8 @@ import { WEAPON_ORDER, WEAPONS } from '../lib/weapons';
 import { AGE_OPTIONS } from '../lib/maturity';
 import { disablePush, enablePush, pushState, type PushState } from '../lib/push';
 import { SeasonEditor } from './SeasonEditor';
+import { JoinPlace, SharePanel } from './Sharing';
+import { removeMember } from '../lib/sharing';
 import { getDevicePosition, searchPlaces, type SearchResult } from '../lib/location';
 import { useRut } from '../lib/useRut';
 import { RutCard } from './RutCard';
@@ -121,8 +123,9 @@ function Section({ title, children, hint }: { title: string; hint?: string; chil
 }
 
 function PlacesSection() {
-  const { rows, save, remove } = useData();
+  const { rows, save, remove, isMine, auth, userId } = useData();
   const [draft, setDraft] = useState<SavedPlace | null>(null);
+  const [sharing, setSharing] = useState<SavedPlace | null>(null);
   const setPrimary = async (id: string) => {
     for (const p of rows.places) if (p.is_primary !== (p.id === id)) await save('places', { ...p, is_primary: p.id === id });
   };
@@ -132,6 +135,7 @@ function PlacesSection() {
         <div key={p.id} className="list-row">
           <div>
             <strong>{p.name}</strong> {p.is_primary && <span className="pill phase">Primary</span>}
+            {!isMine(p) && <span className="pill">Shared with you</span>}
             <div className="small muted">
               {p.land ? `${p.land === 'public' ? 'Public' : 'Private'} land · ` : ''}
               {p.lat.toFixed(4)}, {p.lon.toFixed(4)}
@@ -139,17 +143,42 @@ function PlacesSection() {
             </div>
           </div>
           <div className="row">
-            {!p.is_primary && (
-              <button className="btn small" onClick={() => setPrimary(p.id)}>
-                Make primary
+            {isMine(p) ? (
+              <>
+                {!p.is_primary && (
+                  <button className="btn small" onClick={() => setPrimary(p.id)}>
+                    Make primary
+                  </button>
+                )}
+                <button className="btn small" onClick={() => setDraft(p)}>
+                  Edit
+                </button>
+                {auth === 'signed-in' && (
+                  <button className="btn small" onClick={() => setSharing(p)}>
+                    Share
+                  </button>
+                )}
+              </>
+            ) : (
+              <button
+                className="btn small ghost danger"
+                onClick={async () => {
+                  if (!userId || !confirm(`Leave ${p.name}? You'll stop seeing its stands, marks and partners' hunts.`)) return;
+                  try {
+                    await removeMember(p.id, userId);
+                    location.reload();
+                  } catch (e) {
+                    alert((e as Error).message);
+                  }
+                }}
+              >
+                Leave
               </button>
             )}
-            <button className="btn small" onClick={() => setDraft(p)}>
-              Edit
-            </button>
           </div>
         </div>
       ))}
+      {sharing && <SharePanel place={sharing} onClose={() => setSharing(null)} />}
       {draft ? (
         <form
           className="editor"
@@ -187,6 +216,7 @@ function PlacesSection() {
           + Add hunting place
         </button>
       )}
+      <JoinPlace />
     </Section>
   );
 }

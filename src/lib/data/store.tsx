@@ -4,7 +4,7 @@ import { accountsEnabled, SUPABASE_ANON_KEY, SUPABASE_URL } from '../../config';
 import { load, save as saveLocal } from '../storage';
 import { enqueue, flush, isAuthError, isNetworkError, type OutboxOp } from './outbox';
 import { cloudRepo, localRepo, type Repo } from './repo';
-import { DEFAULT_SETTINGS, withSettingDefaults, type Table, type TableRows, type UserSettings } from './types';
+import { DEFAULT_SETTINGS, withSettingDefaults, type Hunt, type Table, type TableRows, type UserSettings } from './types';
 
 let client: SupabaseClient | null = null;
 export function supabase(): SupabaseClient | null {
@@ -71,6 +71,12 @@ interface DataState {
   passwordRecovery: boolean;
   endPasswordRecovery(): void;
   localCount: number;
+  /** Signed-in user's id (null on this-device-only mode) */
+  userId: string | null;
+  /** Hunts by partners on places shared with you (who's sitting where) */
+  partnerHunts: Hunt[];
+  /** Rows you own (vs. a partner's on a shared place) */
+  isMine(row: { user_id?: string }): boolean;
 }
 
 const Ctx = createContext<DataState | null>(null);
@@ -293,6 +299,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const save = useCallback(
     async <T extends Table>(table: T, row: TableRows[T]) => {
+      // Only the owner can change a shared place (or a partner's hunt); don't queue a change the server will refuse.
+      const owner = (row as { user_id?: string }).user_id;
+      if ((table === 'places' || table === 'hunts') && owner && userId && owner !== userId) throw new Error('Only the owner can change that.');
       setRows((r) => {
         const list = r[table] as TableRows[T][];
         const i = list.findIndex((x) => x.id === row.id);
@@ -301,7 +310,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       });
       await write([{ kind: 'upsert', table, row: row as never }], () => repo.upsert(table, row), "Couldn't save");
     },
-    [repo, write],
+    [repo, write, userId],
   );
 
   const saveMany = useCallback(
@@ -372,11 +381,24 @@ export function DataProvider({ children }: { children: ReactNode }) {
     return n;
   }, [repo]);
 
+  // Your own hunts drive the coach and hunt log; partners' hunts only show who's where.
+  const isMine = useCallback((row: { user_id?: string }) => !row.user_id || !userId || row.user_id === userId, [userId]);
+  const view = useMemo(() => {
+    const own = rows.hunts.filter(isMine);
+    const partner = rows.hunts.filter((h) => !isMine(h));
+    // A partner's "primary" place isn't yours.
+    const places = rows.places.map((p) => (isMine(p) ? p : { ...p, is_primary: false }));
+    return { rows: { ...rows, hunts: own, places }, partnerHunts: partner };
+  }, [rows, isMine]);
+
   const value: DataState = {
     auth: !sb ? 'none' : session === undefined ? 'loading' : session || offlineUser ? 'signed-in' : 'signed-out',
     email: session?.user.email ?? offlineUser?.email ?? null,
     repo,
-    rows,
+    rows: view.rows,
+    partnerHunts: view.partnerHunts,
+    userId,
+    isMine,
     settings,
     loaded,
     error,

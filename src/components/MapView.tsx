@@ -4,7 +4,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useData } from '../lib/data/store';
 import { newId, type Mark, type MarkKind, type Stand, type Track } from '../lib/data/types';
 import type { DayForecast } from '../lib/forecast';
-import { bearingDeg, destination, wedge } from '../lib/geo';
+import { bearingDeg, destination, distanceM, wedge } from '../lib/geo';
+import { ringYards, WEAPONS } from '../lib/weapons';
+import { saveTopoArea, savedArea } from '../lib/offlineTiles';
+import { occupiedStands } from '../lib/sharing';
 import { getDevicePosition, getPrecisePosition, type Place } from '../lib/location';
 import { placeKey } from '../lib/placeWeather';
 import { scentCone } from '../lib/scentCoach';
@@ -12,7 +15,8 @@ import { huntability } from '../lib/scoring';
 import { formatDay, formatTime, HOUR } from '../lib/time';
 import { compass, compass8, COMPASS_8, type Compass8, type HourWeather } from '../lib/weather';
 import { FACING_NAME, windsForFacing } from '../lib/wind';
-import { KEY_SPOTS, MARK_INFO, newTrackName, summarizeTrack } from '../lib/tracking';
+import { KEY_SPOTS, MARK_INFO, newTrackName, summarizeTrack, TURKEY_SPOTS } from '../lib/tracking';
+import { gobbleLine, triangulate } from '../lib/turkeyScout';
 import { ShotTracker } from './ShotTracker';
 import { scoreColor } from './ui';
 
@@ -32,7 +36,7 @@ const TILES: Record<Basemap, { url: string; attribution: string; maxNativeZoom: 
   },
 };
 
-type TapMode = { type: 'stand' } | { type: 'place'; standId: string } | { type: 'aim'; standId: string } | { type: 'mark'; kind: MarkKind; trackId: string | null } | { type: 'direction'; trackId: string };
+type TapMode = { type: 'stand' } | { type: 'measure' } | { type: 'place'; standId: string } | { type: 'aim'; standId: string } | { type: 'mark'; kind: MarkKind; trackId: string | null } | { type: 'direction'; trackId: string };
 
 const esc = (x: string) => x.replace(/[<>&"]/g, '');
 function markIcon(m: Mark, selected: boolean) {
@@ -75,14 +79,18 @@ function standIcon(s: { kind: 'stand' | 'blind'; name: string }, ok: boolean | n
 
 /** Satellite / topo map of the hunting spot: wind and scent cones by hour, and stands you can drop, drag and edit. */
 export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<number, HourWeather>; tz: string; place: Place }) {
-  const { rows, save, remove } = useData();
+  const { rows, save, remove, settings, partnerHunts } = useData();
+  const occupied = occupiedStands(partnerHunts);
   const el = useRef<HTMLDivElement | null>(null);
   const map = useRef<L.Map | null>(null);
   const tiles = useRef<L.TileLayer | null>(null);
   const layer = useRef<L.LayerGroup | null>(null);
   const meLayer = useRef<L.LayerGroup | null>(null);
   const onTapRef = useRef<((lat: number, lon: number) => void) | null>(null);
-  const [basemap, setBasemap] = useState<Basemap>('satellite');
+  // With no signal, start on the topo map (it can be saved for offline use).
+  const [basemap, setBasemap] = useState<Basemap>(() => (typeof navigator !== 'undefined' && !navigator.onLine ? 'topo' : 'satellite'));
+  const [topoSaved, setTopoSaved] = useState(() => savedArea(place.lat, place.lon));
+  const [topoProgress, setTopoProgress] = useState<string | null>(null);
   const [pick, setPick] = useState<TapMode | null>(null);
   const adding = pick != null;
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -91,6 +99,10 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
   const [trackId, setTrackId] = useState<string | null>(() => rows.tracks.filter((x) => x.status === 'open').sort((a, b) => b.shot_at.localeCompare(a.shot_at))[0]?.id ?? null);
   const [selMark, setSelMark] = useState<Mark | null>(null);
   const [busy, setBusy] = useState(false);
+  const [rings, setRings] = useState(false);
+  const [measure, setMeasure] = useState<[number, number][]>([]);
+  const ringWeapon = settings.species === 'turkey' ? settings.turkeyWeapon : settings.deerWeapon;
+  const ringList = ringYards(ringWeapon, settings.species, settings.maxShotYards);
   const track = rows.tracks.find((x) => x.id === trackId) ?? null;
 
   // Hours to scrub through: now through the next 48 hours that have weather.
@@ -150,7 +162,7 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
       if (cone && windDeg != null)
         L.polygon(wedge(s.lat!, s.lon!, cone.bearing, cone.half, cone.meters), { color: ok === false ? '#e85c46' : '#e8893a', weight: 1, fillOpacity: ok === false ? 0.35 : 0.2, interactive: false }).addTo(g);
       if (s.facing) L.polyline([[s.lat!, s.lon!], destination(s.lat!, s.lon!, DEG[s.facing], 70)], { color: '#ffffff', weight: 2, dashArray: '4 4', interactive: false }).addTo(g);
-      const mk = L.marker([s.lat!, s.lon!], { icon: standIcon(s, ok, sel), draggable: true, title: s.name }).addTo(g);
+      const mk = L.marker([s.lat!, s.lon!], { icon: standIcon(occupied.has(s.id) ? { ...s, name: `${s.name} · partner here` } : s, ok, sel), draggable: true, title: s.name }).addTo(g);
       mk.on('click', () => setDraft({ id: s.id, lat: s.lat!, lon: s.lon!, name: s.name, kind: s.kind, facing: s.facing ?? null, isNew: false }));
       mk.on('dragend', () => {
         const p = mk.getLatLng();
@@ -162,6 +174,25 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
         icon: L.divIcon({ className: '', html: `<div class="map-cam" title="${c.name.replace(/[<>&"]/g, '')}">📷</div>`, iconSize: [24, 24], iconAnchor: [12, 12] }),
         interactive: false,
       }).addTo(g);
+    // Range rings around each stand for your weapon (yards → meters).
+    if (rings)
+      for (const st of stands)
+        ringList.forEach((yd, i) => {
+          const last = i === ringList.length - 1;
+          L.circle([st.lat!, st.lon!], { radius: yd / 1.09361, color: last ? '#ffd60a' : '#ffffff', weight: last ? 2 : 1, opacity: 0.9, fill: false, dashArray: last ? undefined : '3 5', interactive: false }).addTo(g);
+          L.marker(destination(st.lat!, st.lon!, 0, yd / 1.09361), { icon: L.divIcon({ className: '', html: `<div class="ring-label">${yd}</div>`, iconSize: [28, 14], iconAnchor: [14, 7] }), interactive: false }).addTo(g);
+        });
+    // Measuring line: tap two points.
+    if (measure.length) {
+      measure.forEach((pt) => L.circleMarker(pt, { radius: 5, color: '#fff', weight: 2, fillColor: '#2f80ed', fillOpacity: 1, interactive: false }).addTo(g));
+      if (measure.length === 2) {
+        const [a, b] = measure;
+        const yd = Math.round(distanceM(a[0], a[1], b[0], b[1]) * 1.09361);
+        L.polyline([a, b], { color: '#2f80ed', weight: 3, interactive: false })
+          .bindTooltip(`${yd} yd · ${compass(bearingDeg(a[0], a[1], b[0], b[1]))}`, { permanent: true, direction: 'center', className: 'map-yd' })
+          .addTo(g);
+      }
+    }
     // Key spots (scrapes, rubs, beds...) and the open track's recovery marks.
     const shown = rows.marks.filter((m) => !m.track_id || m.track_id === trackId);
     for (const m of shown) {
@@ -171,6 +202,16 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
         const p = mk.getLatLng();
         save('marks', { ...m, lat: Number(p.lat.toFixed(6)), lon: Number(p.lng.toFixed(6)) });
       });
+    }
+    // Gobble bearings and where they cross (likely roost).
+    for (const m of shown) {
+      const line = m.kind === 'gobble' ? gobbleLine(m) : null;
+      if (line) L.polyline(line, { color: '#c77dff', weight: 2, dashArray: '6 6', interactive: false }).addTo(g);
+    }
+    const tri = triangulate(rows.marks.filter((m) => Date.now() - Date.parse(m.t) < 7 * 86400e3));
+    if (tri) {
+      L.circle([tri.lat, tri.lon], { radius: 60, color: '#c77dff', weight: 2, fillOpacity: 0.12, interactive: false }).addTo(g);
+      L.marker([tri.lat, tri.lon], { icon: L.divIcon({ className: '', html: '<div class="map-tri">🌲 Likely roost</div>', iconSize: [96, 20], iconAnchor: [48, 10] }), interactive: false }).addTo(g);
     }
     if (track) {
       const sum = summarizeTrack(track, rows.marks);
@@ -189,7 +230,7 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
       if (cone && windDeg != null) L.polygon(wedge(draft.lat, draft.lon, cone.bearing, cone.half, cone.meters), { color: '#6fb3ff', weight: 1, fillOpacity: 0.2, interactive: false }).addTo(g);
       L.marker([draft.lat, draft.lon], { icon: standIcon({ kind: draft.kind, name: draft.name || 'New' }, draft.facing && windDeg != null ? windsForFacing(draft.facing).includes(compass8(windDeg)) : null, true) }).addTo(g);
     }
-  }, [stands, cameras, w, windDeg, draft, save, rows.marks, track, trackId, selMark]);
+  }, [stands, cameras, w, windDeg, draft, save, rows.marks, track, trackId, selMark, rings, measure, ringList.join(), [...occupied.keys()].join()]);
 
   const placeId = saved?.id ?? null;
 
@@ -213,6 +254,11 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
   onTapRef.current = (lat: number, lon: number) => {
     const p = pick;
     if (!p) return;
+    if (p.type === 'measure') {
+      // First tap starts a new measurement; second tap finishes it (stays in measure mode).
+      setMeasure((m) => (m.length === 1 ? [m[0], [lat, lon]] : [[lat, lon]]));
+      return;
+    }
     if (p.type === 'stand') {
       setDraft({ id: newId(), lat, lon, name: '', kind: 'stand', facing: null, isNew: true });
       setPick(null);
@@ -233,7 +279,8 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
       if (hit) setRunDir(bearingDeg(hit.lat, hit.lon, lat, lon));
       setPick(null);
     } else {
-      addMark(p.kind, lat, lon, p.trackId);
+      // A gobble is marked where you were listening; then pick the direction you heard it.
+      addMark(p.kind, lat, lon, p.trackId).then((m) => p.kind === 'gobble' && setSelMark(m));
       // Keep tapping to drop a series of blood marks.
       if (p.kind !== 'blood') setPick(null);
     }
@@ -330,6 +377,32 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
         <button className="btn small ghost" onClick={locate} title="Show my location">
           📍
         </button>
+        <button className={`btn small ${rings ? 'primary' : 'ghost'}`} onClick={() => {
+            const on = !rings;
+            setRings(on);
+            // Zoom in so bow-range rings are readable (gun ranges need less zoom).
+            const m = map.current;
+            const target = draft && !draft.isNew ? [draft.lat, draft.lon] : stands[0] ? [stands[0].lat!, stands[0].lon!] : null;
+            const z = ringList[ringList.length - 1] > 100 ? 17 : 19;
+            if (on && m && target && m.getZoom() < z) m.setView(target as [number, number], z);
+          }} title={`Range rings for your ${WEAPONS[ringWeapon].label.toLowerCase()}`}>
+          ◎
+        </button>
+        <button
+          className={`btn small ${pick?.type === 'measure' ? 'primary' : 'ghost'}`}
+          title="Measure distance"
+          onClick={() => {
+            if (pick?.type === 'measure') {
+              setPick(null);
+              setMeasure([]);
+            } else {
+              setPick({ type: 'measure' });
+              setMeasure([]);
+            }
+          }}
+        >
+          📏
+        </button>
       </div>
       <div className="map-toolbar">
         <button className={`btn small ${pick?.type === 'stand' ? 'primary' : ''}`} onClick={() => { setPick(pick?.type === 'stand' ? null : { type: 'stand' }); setDraft(null); setSpotMenu(false); }}>
@@ -344,7 +417,7 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
       </div>
       {spotMenu && (
         <div className="chips wrap spot-menu">
-          {KEY_SPOTS.map((k) => (
+          {(settings.species === 'turkey' ? [...TURKEY_SPOTS, ...KEY_SPOTS] : [...KEY_SPOTS.slice(0, -1), ...TURKEY_SPOTS, 'other' as const]).map((k) => (
             <button key={k} className={pick?.type === 'mark' && pick.kind === k ? 'active' : ''} onClick={() => setPick({ type: 'mark', kind: k, trackId: null })}>
               {MARK_INFO[k].icon} {MARK_INFO[k].label}
             </button>
@@ -353,6 +426,35 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
         </div>
       )}
       {gpsErr && <p className="small error">{gpsErr}</p>}
+      <div className="row wrap offline-topo">
+        <button
+          className="btn small ghost"
+          disabled={!!topoProgress || !navigator.onLine}
+          onClick={async () => {
+            try {
+              setTopoProgress('Starting…');
+              const n = await saveTopoArea(place.lat, place.lon, (d, t) => setTopoProgress(`Saving topo map… ${d}/${t}`));
+              if (n === 0) throw new Error("Couldn't download the topo map. Check your signal and try again.");
+              setTopoSaved({ tiles: n, at: Date.now() });
+              setTopoProgress(null);
+            } catch (e) {
+              setTopoProgress((e as Error).message);
+              setTimeout(() => setTopoProgress(null), 4000);
+            }
+          }}
+        >
+          ⬇ {topoSaved ? 'Update offline topo map' : 'Save topo map for offline'}
+        </button>
+        <span className="small muted">
+          {topoProgress ?? (topoSaved ? `Saved ${new Date(topoSaved.at).toLocaleDateString([], { month: 'short', day: 'numeric' })}: topo works about a mile around here with no signal.` : 'Works with no signal in the woods (about a mile around this spot).')}
+        </span>
+      </div>
+      {rings && <p className="small muted map-hint">◎ Range rings for your {WEAPONS[ringWeapon].label.toLowerCase()}: {ringList.join(', ')} yards (yellow = your longest shot). Change it in Account → How I hunt.</p>}
+      {pick?.type === 'measure' && (
+        <p className="small map-hint">
+          📏 {measure.length === 2 ? `${Math.round(distanceM(measure[0][0], measure[0][1], measure[1][0], measure[1][1]) * 1.09361)} yards. Tap again to start a new measurement.` : measure.length === 1 ? 'Tap the second point.' : 'Tap two points to measure the distance in yards (stand to a trail, a scrape, a shooting lane).'}
+        </p>
+      )}
 
       <div className="map-wrap">
         <div ref={el} className={`map ${adding ? 'adding' : ''}`} />
@@ -452,6 +554,19 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
             {selMark.detail ? ` (${selMark.detail})` : ''}
           </h3>
           <p className="small muted">Marked {formatDay(Date.parse(selMark.t), tz)} {formatTime(Date.parse(selMark.t), tz)}. Drag it on the map to move it.</p>
+          {selMark.kind === 'gobble' && (
+            <>
+              <span className="small">Heard the gobble toward:</span>
+              <div className="dir-grid">
+                {COMPASS_8.map((d) => (
+                  <button key={d} className={`btn small ${selMark.bearing === DEG[d] ? 'primary' : 'ghost'}`} onClick={() => setSelMark({ ...selMark, bearing: DEG[d] })}>
+                    {d}
+                  </button>
+                ))}
+              </div>
+              <p className="small muted">Mark gobbles from two different spots and the app shows where the lines cross: the likely roost.</p>
+            </>
+          )}
           <input className="input" placeholder="Note (e.g. fresh, big rub, hair found)" value={selMark.note} onChange={(e) => setSelMark({ ...selMark, note: e.target.value })} />
           <div className="row">
             <button className="btn primary" onClick={async () => { await save('marks', selMark); setSelMark(null); }}>
@@ -513,6 +628,7 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
                   <span>
                     {st.kind === 'blind' ? '⛺' : '🪜'} <strong>{st.name}</strong>{' '}
                     {!placed ? <span className="small warn-text">not on map</span> : ok == null ? null : ok ? <span className="small ok-text">✓ wind works</span> : <span className="small warn-text">✗ wrong wind</span>}
+                    {occupied.has(st.id) && <span className="pill partner">🔴 Partner here</span>}
                   </span>
                   <span className="row">
                     {placed ? (

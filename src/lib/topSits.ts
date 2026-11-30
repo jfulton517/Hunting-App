@@ -3,7 +3,8 @@
 // suits the wind and rest, and where mature bucks have actually shown up on camera, in daylight
 // and recently. Pure functions so it's testable and works offline.
 import { rankStands, type CoachInput, type StandOption } from './coach';
-import type { Camera, Deer, Hunt, Sighting, Stand, UserSettings } from './data/types';
+import type { Camera, Deer, Hunt, Mark, Sighting, Stand, UserSettings } from './data/types';
+import { turkeySetupFactor } from './turkeyScout';
 import type { DayForecast } from './forecast';
 import { distanceM } from './geo';
 import { isMatureSighting } from './maturity';
@@ -64,6 +65,8 @@ export interface TopSitsInput {
   now?: number;
   /** How many days ahead to consider */
   horizon?: number;
+  /** Map marks (turkey roosts, gobbles, strut zones) */
+  marks?: Mark[];
 }
 
 const BIN: Record<SitWindow, TimeBin> = { am: 'dawn', midday: 'midday', pm: 'dusk' };
@@ -239,6 +242,11 @@ export function topSits(input: TopSitsInput, limit = 3): { sits: TopSit[]; close
           mult *= 1 + 0.3 * (1 - Math.exp(-e / 2.5));
         }
         if (species === 'deer' && w.window === 'midday' && stand?.kind === 'stand') mult *= 1.03;
+        if (species === 'turkey' && stand && input.marks?.length) {
+          const tf = turkeySetupFactor(stand, input.marks, w.window, now);
+          mult *= tf.mult;
+          reasons.push(...tf.reasons);
+        }
         // Soft cap above 60 so strong sits still rank against each other instead of all hitting 10.
         const raw = hours.score * mult;
         const rating = Math.round(clamp(raw <= 60 ? raw : 60 + 40 * (1 - Math.exp(-(raw - 60) / 40)), 0, 100));

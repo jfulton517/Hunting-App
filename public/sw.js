@@ -1,6 +1,6 @@
 // Offline support for the app itself. Forecast, stands, bucks and hunt logs are saved on the
 // phone by the app; this keeps the app's own files available with no signal.
-const CACHE = 'huntcast-v4';
+const CACHE = 'huntcast-v6';
 // Script tags request files differently from install (CORS / Vary headers); match on URL only.
 const MATCH = { ignoreVary: true };
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
@@ -13,11 +13,17 @@ self.addEventListener('install', (e) => {
       // Also save the app's scripts and styles now, so it opens offline even if the
       // hunter never opened every screen while they had signal.
       try {
-        const html = await (await fetch('./index.html', { cache: 'no-cache' })).text();
-        const assets = [...html.matchAll(/(?:src|href)="\.?\/?(assets\/[^"]+)"/g)].map((m) => './' + m[1]);
-        await cache.addAll(assets);
+        // Every screen's files (some load only when opened), from the build's list.
+        const list = await (await fetch('./precache.json', { cache: 'no-cache' })).json();
+        await cache.addAll(list.map((f) => './' + f));
       } catch {
-        /* cached as they're used instead */
+        try {
+          const html = await (await fetch('./index.html', { cache: 'no-cache' })).text();
+          const assets = [...html.matchAll(/(?:src|href)="\.?\/?(assets\/[^"]+)"/g)].map((m) => './' + m[1]);
+          await cache.addAll(assets);
+        } catch {
+          /* cached as they're used instead */
+        }
       }
       await self.skipWaiting();
     })(),
@@ -28,7 +34,7 @@ self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && !k.startsWith('huntcoach-tiles')).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -53,6 +59,15 @@ function fetchWithTimeout(request, ms) {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
+  // Saved USGS topo tiles (Map → Save topo for offline): network first, saved copy with no signal.
+  if (req.method === 'GET' && url.hostname === 'basemap.nationalmap.gov') {
+    e.respondWith(
+      fetchWithTimeout(req, 5000).catch(() =>
+        caches.open('huntcoach-tiles-v1').then((c) => c.match(req.url, MATCH)).then((hit) => hit || Response.error()),
+      ),
+    );
+    return;
+  }
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
 
   // Built files have content hashes in their names and never change: cache first.

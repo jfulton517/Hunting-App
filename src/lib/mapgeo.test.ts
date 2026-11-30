@@ -17,3 +17,26 @@ describe('map geometry', () => {
     expect(scentCone(315, 2, 3).half).toBe(70);
   });
 });
+
+describe('range rings', () => {
+  it('fits the weapon and max range', async () => {
+    const { ringYards } = await import('./weapons');
+    expect(ringYards('compound', 'deer', 30)).toEqual([20, 30]);
+    expect(ringYards('compound', 'deer', 40)).toEqual([20, 30, 40]);
+    expect(ringYards('longbow', 'deer', 18)).toEqual([10, 15, 18]);
+    expect(ringYards('rifle', 'deer', 250)).toEqual([100, 200, 250]);
+    expect(ringYards('shotgun', 'turkey', 999)).toEqual([20, 30, 40]);
+  });
+});
+
+describe('offline topo tiles', () => {
+  it('covers about a mile around the spot at zooms 12-16', async () => {
+    const { tileXY, topoTilesAround } = await import('./offlineTiles');
+    expect(tileXY(35.93, -86.18, 16)).toEqual([17079, 25750]);
+    const urls = topoTilesAround(35.93, -86.18);
+    expect(urls.length).toBeGreaterThan(20);
+    expect(urls.length).toBeLessThan(120);
+    expect(urls.every((u) => u.startsWith('https://basemap.nationalmap.gov/'))).toBe(true);
+    expect(urls.some((u) => u.includes('/tile/16/25750/17079'))).toBe(true);
+  });
+});

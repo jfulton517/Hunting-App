@@ -1,17 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Account } from './components/Account';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { AlertScheduler } from './components/AlertScheduler';
 import { AuthScreen, NewPasswordForm } from './components/AuthScreen';
 import { BestDays } from './components/BestDays';
-import { Bucks } from './components/Bucks';
 import { DayDetail } from './components/DayDetail';
-import { CompareSpots } from './components/CompareSpots';
 import { DayStrip } from './components/DayStrip';
-import { HuntCoach } from './components/HuntCoach';
 import { LocationPicker } from './components/LocationPicker';
-import { MapView } from './components/MapView';
 import { TopSits } from './components/TopSits';
-import { TrailCam } from './components/TrailCam';
 import { DataProvider, useData } from './lib/data/store';
 import { newId } from './lib/data/types';
 import { bestDays, buildForecast } from './lib/forecast';
@@ -23,8 +17,18 @@ import { formatTime } from './lib/time';
 import { useRut } from './lib/useRut';
 import { useRegion } from './lib/geoState';
 import { ALL_STATES, stateSettings } from './lib/regs';
+import { acceptInvite, parseInvite } from './lib/sharing';
 import type { HourWeather, Normals, WeatherForecast } from './lib/weather';
 import { cachedForecast, cachedNormals, forecastFor, normalsFor, placeKey } from './lib/placeWeather';
+
+// Bigger screens load when first opened (and are saved for offline use in the background).
+const Account = lazy(() => import('./components/Account').then((m) => ({ default: m.Account })));
+const Bucks = lazy(() => import('./components/Bucks').then((m) => ({ default: m.Bucks })));
+const CompareSpots = lazy(() => import('./components/CompareSpots').then((m) => ({ default: m.CompareSpots })));
+const HuntCoach = lazy(() => import('./components/HuntCoach').then((m) => ({ default: m.HuntCoach })));
+const MapView = lazy(() => import('./components/MapView').then((m) => ({ default: m.MapView })));
+const TrailCam = lazy(() => import('./components/TrailCam').then((m) => ({ default: m.TrailCam })));
+const Loading = () => <div className="banner">Loading…</div>;
 
 type Tab = 'forecast' | 'hunt' | 'bucks' | 'cam' | 'account';
 type ForecastView = 'sits' | 'day' | 'best' | 'compare' | 'map';
@@ -128,6 +132,26 @@ function Main() {
   const savedPlace = place ? rows.places.find((p) => placeKey(p) === placeKey(place)) : undefined;
   const prefs = useMemo(() => prefsFromSettings(settings, savedPlace?.land), [settings, savedPlace?.land]);
   const rut = useRut(place?.lat ?? null, place?.lon ?? null);
+  // Invite links (?join=CODE): join the partner's place once signed in, then reload with it.
+  const { auth } = useData();
+  const [joinMsg, setJoinMsg] = useState<string | null>(() => {
+    const name = sessionStorage.getItem('huntcoach:joined');
+    if (name) sessionStorage.removeItem('huntcoach:joined');
+    return name ? `You joined ${name}. Its stands, map marks and partners' hunts now show here.` : null;
+  });
+  useEffect(() => {
+    const code = parseInvite(new URLSearchParams(location.search).get('join') ?? '');
+    if (!code || auth !== 'signed-in') return;
+    acceptInvite(code)
+      .then((name) => {
+        sessionStorage.setItem('huntcoach:joined', name);
+        location.replace(location.pathname);
+      })
+      .catch((e: Error) => {
+        setJoinMsg(e.message);
+        history.replaceState(null, '', location.pathname);
+      });
+  }, [auth]);
   // First time: set the hunter's state from where they hunt (they can change it in Account).
   const region = useRegion(place?.lat ?? null, place?.lon ?? null);
   useEffect(() => {
@@ -241,6 +265,11 @@ function Main() {
         ))}
       </nav>
 
+      {joinMsg && (
+        <div className="banner" onClick={() => setJoinMsg(null)}>
+          🤝 {joinMsg}
+        </div>
+      )}
       {dataError && <div className="banner warn">{dataError}</div>}
       {(offline || !online) && (
         <div className="banner offline">
@@ -309,8 +338,13 @@ function Main() {
                   }}
                 />
               )}
-              {view === 'map' && <MapView days={forecast.days} wx={wxMap} tz={tz} place={place} />}
+              {view === 'map' && (
+                <Suspense fallback={<Loading />}>
+                  <MapView days={forecast.days} wx={wxMap} tz={tz} place={place} />
+                </Suspense>
+              )}
               {view === 'day' && selectedDay && <DayDetail day={selectedDay} tz={tz} species={species} wx={wxMap} now={now} stands={rows.stands} />}
+              <Suspense fallback={<Loading />}>
               {view === 'compare' && (
                 <CompareSpots
                   species={species}
@@ -323,6 +357,7 @@ function Main() {
                   }}
                 />
               )}
+              </Suspense>
               {view === 'best' && (
                 <BestDays
                   days={forecast.days}
@@ -343,10 +378,12 @@ function Main() {
         </>
       )}
 
+<Suspense fallback={<Loading />}>
       {tab === 'bucks' && deerForecast && <Bucks fc={{ days: deerForecast.days, wx: wxMap, tz, place }} openId={openDeer} onOpen={setOpenDeer} />}
       {tab === 'hunt' && <HuntCoach fc={forecast ? { days: forecast.days, wx: wxMap, tz, place, fetchedAt: weather?.fetchedAt ?? null } : null} />}
       {tab === 'cam' && <TrailCam tz={tz} fc={deerForecast ? { days: deerForecast.days, wx: wxMap, tz, place } : null} />}
       {tab === 'account' && <Account lat={place.lat} lon={place.lon} />}
+      </Suspense>
 
     </div>
   );

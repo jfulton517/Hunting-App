@@ -12,6 +12,7 @@ import { useDeerAnalysis } from '../lib/useDeerAnalysis';
 import { compass, type HourWeather } from '../lib/weather';
 import { WeaponTipsCard } from './WeaponTipsCard';
 import { RutCard } from './RutCard';
+import { occupiedStands } from '../lib/sharing';
 import { weaponLabel } from '../lib/weapons';
 import { useRut } from '../lib/useRut';
 import { useHuntSummary } from './HuntLog';
@@ -53,8 +54,9 @@ export function useTopSits(species: Species, days: DayForecast[], wx: Map<number
         standStats,
         target: target && pattern && pattern.confidence !== 'none' ? { deer: target, pattern } : null,
         horizon,
+        marks: rows.marks,
       }, limit),
-    [species, days, wx, tz, stands, rows.cameras, rows.sightings, rows.deer, rows.hunts, settings, prefs, standStats, target, pattern, limit, horizon],
+    [species, days, wx, tz, stands, rows.cameras, rows.sightings, rows.deer, rows.hunts, rows.marks, settings, prefs, standStats, target, pattern, limit, horizon],
   );
   return { result, stands };
 }
@@ -77,7 +79,8 @@ export function TopSits({
   prefs: ForecastPrefs;
   onOpenDay: (key: string) => void;
 }) {
-  const { rows, settings } = useData();
+  const { rows, settings, partnerHunts } = useData();
+  const occupied = occupiedStands(partnerHunts);
   const { result, stands } = useTopSits(species, days, wx, tz, place, prefs);
   const today = days[0];
   const weapon = species === 'deer' ? settings.deerWeapon : settings.turkeyWeapon;
@@ -109,6 +112,7 @@ export function TopSits({
               <span className="sit-rank">#{i + 1}</span>
               <div className="grow">
                 <strong>{s.stand ? s.stand.name : 'Your best setup for the wind'}</strong>
+                {s.stand && occupied.has(s.stand.id) && s.dayKey === days[0]?.key && <span className="pill partner">🔴 Partner here now</span>}
                 <div className="small muted">
                   <button className="link" onClick={() => onOpenDay(s.dayKey)}>
                     {formatDay(day.midnight + 12 * 3600e3, tz)}

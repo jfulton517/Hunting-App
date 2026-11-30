@@ -13,5 +13,18 @@ createRoot(document.getElementById('root')!).render(
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
+    // After each update, save every screen's files (some load only when opened) so the whole
+    // app works later with no signal, even screens not opened yet.
+    setTimeout(() => warmOfflineCache().catch(() => {}), 4000);
   });
+}
+
+async function warmOfflineCache() {
+  if (!('caches' in window) || !navigator.onLine) return;
+  const list: string[] = await (await fetch('./precache.json', { cache: 'no-cache' })).json();
+  const cache = await caches.open('huntcast-v6');
+  for (const f of list) {
+    const url = new URL('./' + f, location.href).href;
+    if (!(await cache.match(url, { ignoreVary: true }))) await cache.add(url);
+  }
 }

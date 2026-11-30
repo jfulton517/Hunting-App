@@ -45,6 +45,9 @@ The first thing you see: the **3 best sits this week** for a mature buck (3.5+ y
 - **Wind by hour:** slide through the next 48 hours. A wind badge shows direction and speed, and each stand shows its **scent cone**: wider when the wind is light or gusty, longer when it's strong. Cones are orange when the wind works for that stand and red when it doesn't, and pins are outlined green or red. The hour's Huntability score is shown too.
 - **Drop stands and blinds:** tap **+ Stand / blind**, then tap the map. Name it, choose tree stand or ground blind, and set the direction it faces; the best winds are worked out for you. **Drag** a pin to move it, or **tap** it to edit or delete. Stands saved without a location can be placed at the crosshair.
 - Trail cameras with locations appear too, and 📍 shows where you are.
+- **◎ Range rings** around your stands for your weapon (e.g. 20/30 yd compound, 10/15/18 yd longbow, 100/200/250 yd rifle, 20/30/40 yd turkey shotgun); your longest shot is the yellow ring. **📏 Measure:** tap two points for yards and direction.
+- **Offline topo:** **⬇ Save topo map for offline** stores the USGS topo map about a mile around your spot; with no signal the map opens on topo from the phone.
+- **Turkey scouting:** mark roost trees 🌲, gobbles heard 📣 (where you were listening plus the direction), strut zones 🦃 and dusting/feeding areas 🪶. Two gobbles from different spots are triangulated into a **likely roost**. Turkey Top sits favor setups 80–300 yards from a roost for fly-down, strut zones late morning, and dusting areas in the afternoon, and the live coach uses the nearest roost.
 - **Mark key spots:** scrapes, rubs, beds, food, trails, crossings, water, parking and more. Tap one to add a note, or drag it to move it.
 - **🩸 Track a shot** (shot recovery), step by step, using GPS (📍 Here) or by tapping the map:
   - where you shot from, and where the animal stood (the shot distance is shown in yards)
@@ -74,6 +77,24 @@ The source and confidence are shown, and you can still enter your own local peak
   It also tells you how far to turn to face into the wind.
 - Which way to hunt, how to walk in, thermals for the time of day (falling, switching or rising) and your stand's terrain, and which of your stands work on this wind.
 - **Scent control tips and tricks** (home, getting there, on stand, reading the wind, gear), plus **scent and bait laws** for your state. Tennessee's reported natural-urine ban and its new 2026 Deer Bait Privilege License rules are included, with links to confirm.
+
+## Season recap (Hunt → Log)
+
+- **Totals:** sits, hours, animals seen and seen per hour, the bucks/does/fawns (or toms/hens) tally, harvests and misses.
+- **Patterns:** a stand table (🏆 best stand by deer seen per hour), morning vs. evening, and your best week.
+- **Forecast check:** how Huntability 7+ days compared with lower days on your property.
+- **Cameras and shots:** trail-cam totals with mature-buck daylight visits and your most-seen buck, and shots tracked or recovered.
+- **📤 Share recap** copies or shares a text summary.
+- Deer seasons run July–June; spring turkey seasons are their own recap. Pick past seasons from the menu.
+
+## Partner sharing
+
+- **Invite:** Account → Hunting places → **Share** creates an invite code and link for one of your places (valid 14 days). A partner signs in and enters the code under **Join a partner's place**, or just opens the link.
+- **What partners can do:** see that place, its stands and blinds, map marks (scrapes, roosts, blood trails) and shot tracks, and add or edit stands and marks there.
+- **Who's sitting where:** stands a partner is sitting in right now show **🔴 Partner here** in the Hunt stand picker, the live switcher, the map and Top sits.
+- **Kept private:** trail-cam photos, bucks, your hunt log and settings.
+- **Control:** only the owner can rename or move the place or remove partners. A partner can **Leave** at any time.
+- **Security:** enforced in the database with row-level security. Nobody can add stands, marks or hunts to a place they don't own or belong to.
 
 ## Real-time hunting coach (Hunt tab)
 
