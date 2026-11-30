@@ -26,9 +26,12 @@ export function WeaponTipsCard({ species, phaseKey, phaseName, initialOpen = fal
       </button>
       {!open && <p className="small muted">{tips.length} tips for {phaseName.toLowerCase()}, matched to your weapon and tactics in Account → How I hunt.</p>}
       {open &&
-        topics.map((t) => (
-          <div key={t}>
-            <h4>{TOPIC_NAME[t]}</h4>
+        topics.map((t, i) => (
+          <details key={t} className="tip-topic" open={i === 0}>
+            <summary>
+              <h4>{TOPIC_NAME[t]}</h4>
+              <span className="small muted">{tips.filter((x) => x.topic === t).length}</span>
+            </summary>
             <ul className="tips">
               {tips
                 .filter((x) => x.topic === t)
@@ -36,7 +39,7 @@ export function WeaponTipsCard({ species, phaseKey, phaseName, initialOpen = fal
                   <li key={x.id}>{x.text}</li>
                 ))}
             </ul>
-          </div>
+          </details>
         ))}
     </section>
   );
