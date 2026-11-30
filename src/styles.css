@@ -2320,3 +2320,30 @@ details.tip-topic > summary::after {
 details.tip-topic[open] > summary::after {
   content: '▴';
 }
+
+/* My stands list on the map */
+.my-stand {
+  border-top: 1px solid var(--border);
+  padding: 8px 0;
+}
+.my-stand-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.my-stand-dir {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+.my-stand-dir .dir-grid {
+  flex: 1 1 100%;
+}
+.btn.primary-outline {
+  border-color: var(--accent);
+  color: var(--accent);
+}
