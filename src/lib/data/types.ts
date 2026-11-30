@@ -63,7 +63,11 @@ export type AgeClass = 'young' | 'mid-age' | 'mature' | 'unknown';
 
 export interface Deer extends Base {
   name: string;
-  sex: 'buck' | 'doe';
+  /** Named deer are bucks or does; named turkeys are gobblers ('tom') */
+  sex: 'buck' | 'doe' | 'tom';
+  /** Turkey: beard length and longest spur, inches */
+  beard_in?: number | null;
+  spur_in?: number | null;
   description: string;
   points: number | null;
   age_class: AgeClass;
@@ -74,7 +78,7 @@ export interface Deer extends Base {
   reference_sighting_id: string | null;
 }
 
-export type AnimalKind = 'buck' | 'doe' | 'fawn' | 'turkey' | 'other' | 'none' | 'unknown';
+export type AnimalKind = 'buck' | 'doe' | 'fawn' | 'turkey' | 'tom' | 'jake' | 'hen' | 'poult' | 'other' | 'none' | 'unknown';
 
 /** What Claude saw in a trail-cam photo (suggestions only; the user confirms). */
 export interface AiResult {

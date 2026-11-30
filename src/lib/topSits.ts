@@ -5,6 +5,7 @@
 import { rankStands, type CoachInput, type StandOption } from './coach';
 import type { Camera, Deer, Hunt, Mark, Sighting, Stand, UserSettings } from './data/types';
 import { turkeySetupFactor } from './turkeyScout';
+import { isTurkeyKind } from './species';
 import type { DayForecast } from './forecast';
 import { distanceM } from './geo';
 import { isMatureSighting } from './maturity';
@@ -107,7 +108,7 @@ export function standEvidence(
     if (!s.camera_id || !camIds.has(s.camera_id)) return false;
     const t = Date.parse(s.taken_at);
     if (now - t > 45 * DAY || t > now) return false;
-    if (input.species === 'turkey') return s.kind === 'turkey';
+    if (input.species === 'turkey') return isTurkeyKind(s.kind);
     const d = s.deer_id ? deerById.get(s.deer_id) : null;
     return isMatureSighting(s, deerById, input.settings.matureAge) || (!!d && d.is_target && d.status === 'active');
   });

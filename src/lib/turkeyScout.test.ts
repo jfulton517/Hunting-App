@@ -39,3 +39,24 @@ describe('turkey scouting', () => {
     expect(turkeySetupFactor({ lat: spot[0], lon: spot[1] }, [mk('s', 'strut', destination(spot[0], spot[1], 0, 60), null, 45)], 'midday', NOW).mult).toBe(1);
   });
 });
+
+describe('turkey camera activity', () => {
+  it('counts visits by kind and part of day', async () => {
+    const { turkeyCamStats } = await import('./turkeyScout');
+    const s = (id: string, kind: 'tom' | 'jake' | 'hen', hUtc: number, cam = 'c1', min = 0) => ({ id, camera_id: cam, deer_id: null, taken_at: new Date(Date.UTC(2027, 3, 8, hUtc, min)).toISOString(), time_source: 'exif' as const, photo_path: null, kind, status: 'confirmed' as const, ai: null, weather: null, notes: '' });
+    const stats = turkeyCamStats([s('a', 'tom', 12), s('a2', 'tom', 12, 'c1', 2), s('b', 'hen', 17), s('c', 'jake', 22), s('d', 'hen', 12, 'c2')], Date.UTC(2027, 3, 10), 30, -300);
+    expect(stats[0].cameraId).toBe('c1');
+    expect(stats[0]).toMatchObject({ toms: 1, jakes: 1, hens: 1, total: 3 });
+    expect(stats[0].bins).toEqual({ morning: 1, midday: 1, evening: 1 });
+  });
+});
+
+describe('turkey age', () => {
+  it('estimates from spurs, then beard', async () => {
+    const { estimateTurkeyAge, turkeyAgeLabel } = await import('./species');
+    expect(estimateTurkeyAge(10, 1.25)).toBe(3);
+    expect(estimateTurkeyAge(9, 0.75)).toBe(2);
+    expect(estimateTurkeyAge(3, null)).toBe(1);
+    expect(turkeyAgeLabel(3)).toBe('Longbeard');
+  });
+});

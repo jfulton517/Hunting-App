@@ -4,23 +4,15 @@ import { useData } from '../lib/data/store';
 import { newId, type AnimalKind, type Deer, type Sighting } from '../lib/data/types';
 import { epochToLocalInput, zonedToEpoch } from '../lib/time';
 import { Photo } from './Photo';
+import { kindOptions, profileSexFor } from '../lib/species';
 
-const KINDS: { value: AnimalKind; label: string }[] = [
-  { value: 'buck', label: 'Buck' },
-  { value: 'doe', label: 'Doe' },
-  { value: 'fawn', label: 'Fawn' },
-  { value: 'turkey', label: 'Turkey' },
-  { value: 'other', label: 'Other animal' },
-  { value: 'none', label: 'Empty / false trigger' },
-  { value: 'unknown', label: 'Not sure' },
-];
 
 /**
  * Correct a photo that was already labeled: what's in it, which deer, the time, the camera.
  * Changing the time or camera looks the weather up again for the new moment and place.
  */
 export function EditPhoto({ s, tz, fallback, onClose, onDelete }: { s: Sighting; tz: string; fallback: { lat: number; lon: number } | null; onClose: () => void; onDelete?: () => Promise<void> }) {
-  const { rows, save } = useData();
+  const { rows, save, settings } = useData();
   const [kind, setKind] = useState<AnimalKind>(s.kind);
   const [deerId, setDeerId] = useState<string>(s.deer_id ?? '');
   const [cameraId, setCameraId] = useState<string>(s.camera_id ?? '');
@@ -29,8 +21,9 @@ export function EditPhoto({ s, tz, fallback, onClose, onDelete }: { s: Sighting;
   const [newName, setNewName] = useState('');
   const [makeProfile, setMakeProfile] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
-  const isDeer = kind === 'buck' || kind === 'doe';
-  const candidates = rows.deer.filter((d) => (kind === 'buck' ? d.sex === 'buck' : kind === 'doe' ? d.sex === 'doe' : true));
+  const isDeer = profileSexFor(kind) != null;
+  const KINDS = kindOptions(settings.species);
+  const candidates = rows.deer.filter((d) => (d.sex === profileSexFor(kind)));
   const current = rows.deer.find((d) => d.id === deerId);
 
   const saveChanges = async (status: Sighting['status'] = 'confirmed') => {
@@ -40,8 +33,8 @@ export function EditPhoto({ s, tz, fallback, onClose, onDelete }: { s: Sighting;
       if (isDeer && deerId === 'new') {
         const d: Deer = {
           id: newId(),
-          name: newName.trim() || `${kind === 'buck' ? 'Buck' : 'Doe'} #${rows.deer.length + 1}`,
-          sex: kind === 'doe' ? 'doe' : 'buck',
+          name: newName.trim() || `${profileSexFor(kind) === 'tom' ? 'Gobbler' : kind === 'buck' ? 'Buck' : 'Doe'} #${rows.deer.length + 1}`,
+          sex: profileSexFor(kind) ?? 'buck',
           description: s.ai?.buck_description ?? '',
           points: s.ai?.points_estimate ?? null,
           age_class: s.ai?.age_class ?? 'unknown',

@@ -552,9 +552,11 @@ function AlertsSection() {
             <span>Send it at</span>
             <input className="input" type="time" value={settings.alertTime} onChange={(e) => set({ alertTime: e.target.value || '19:30' })} />
           </label>
+{settings.species === 'deer' && (
           <label className="toggle">
             <input type="checkbox" checked={settings.alertDaylightBuck} onChange={(e) => set({ alertDaylightBuck: e.target.checked })} /> A mature or target buck shows up on camera in daylight
           </label>
+          )}
           <p className="small muted">
             Night-before alerts are planned from the latest forecast each time you open the app (it plans 3 nights ahead), so open it every day or two. Camera alerts go out when new photos reach the app. Trail-cam companies don't let other apps pull photos automatically, so they arrive when you (or a hunting partner on your account) import them.
           </p>
@@ -567,45 +569,52 @@ function AlertsSection() {
 function HowIHuntSection() {
   const { settings, setSettings } = useData();
   const set = (patch: Partial<UserSettings>) => setSettings({ ...settings, ...patch });
+  const turkey = settings.species === 'turkey';
   return (
-    <Section title="How I hunt" summary={`${WEAPONS[settings.deerWeapon].label} · ${settings.callingSkill}`} hint="The Top sits ranking, calling plans and coaching tips are tailored to your weapon, methods and experience.">
-      <span className="small">Deer weapon</span>
-      <div className="weapon-grid">
-        {WEAPON_ORDER.map((w) => (
-          <button key={w} className={settings.deerWeapon === w ? 'active' : ''} onClick={() => set({ deerWeapon: w, maxShotYards: WEAPONS[w].yards.deer })}>
-            <span>{WEAPONS[w].icon}</span> {w === 'shotgun' ? 'Shotgun (slugs)' : WEAPONS[w].label}
-          </button>
-        ))}
-      </div>
-      <span className="small">Turkey weapon</span>
-      <div className="weapon-grid">
-        {WEAPON_ORDER.filter((w) => WEAPONS[w].species.includes('turkey')).map((w) => (
-          <button key={w} className={settings.turkeyWeapon === w ? 'active' : ''} onClick={() => set({ turkeyWeapon: w as TurkeyWeapon })}>
-            <span>{WEAPONS[w].icon}</span> {WEAPONS[w].label}
-          </button>
-        ))}
-      </div>
-      <p className="small muted">Turkey: bow, crossbow or shotgun. Rifles and muzzleloaders are for deer.</p>
-      <label className="field">
-        <span>Longest shot I'll take at a deer (yards)</span>
-        <input className="input" type="number" min={5} max={400} value={settings.maxShotYards} onChange={(e) => set({ maxShotYards: Number(e.target.value) || 30 })} />
-      </label>
-      <span className="small">Deer tactics I use</span>
-      <div className="chips wrap">
-        {DEER_METHODS.map(([k, label]) => (
-          <button key={k} className={`chip ${settings.deerMethods.includes(k) ? 'active' : ''}`} onClick={() => set({ deerMethods: toggleIn(settings.deerMethods, k) })}>
-            {label}
-          </button>
-        ))}
-      </div>
-      <span className="small">Turkey tactics I use</span>
-      <div className="chips wrap">
-        {TURKEY_METHODS.map(([k, label]) => (
-          <button key={k} className={`chip ${settings.turkeyMethods.includes(k) ? 'active' : ''}`} onClick={() => set({ turkeyMethods: toggleIn(settings.turkeyMethods, k) })}>
-            {label}
-          </button>
-        ))}
-      </div>
+    <Section title="How I hunt" summary={`${WEAPONS[turkey ? settings.turkeyWeapon : settings.deerWeapon].label} · ${settings.callingSkill}`} hint={turkey ? 'Your turkey weapon, calls and experience tailor Top sits, the calling plan and tips. Switch to 🦌 at the top for deer settings.' : 'Your deer weapon, tactics and experience tailor Top sits, the calling plan and tips. Switch to 🦃 at the top for turkey settings.'}>
+      {turkey ? (
+        <>
+          <span className="small">Turkey weapon</span>
+          <div className="weapon-grid">
+            {WEAPON_ORDER.filter((w) => WEAPONS[w].species.includes('turkey')).map((w) => (
+              <button key={w} className={settings.turkeyWeapon === w ? 'active' : ''} onClick={() => set({ turkeyWeapon: w as TurkeyWeapon })}>
+                <span>{WEAPONS[w].icon}</span> {WEAPONS[w].label}
+              </button>
+            ))}
+          </div>
+          <span className="small">Calls & tactics I use</span>
+          <div className="chips wrap">
+            {TURKEY_METHODS.map(([k, label]) => (
+              <button key={k} className={`chip ${settings.turkeyMethods.includes(k) ? 'active' : ''}`} onClick={() => set({ turkeyMethods: toggleIn(settings.turkeyMethods, k) })}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </>
+      ) : (
+        <>
+          <span className="small">Deer weapon</span>
+          <div className="weapon-grid">
+            {WEAPON_ORDER.map((w) => (
+              <button key={w} className={settings.deerWeapon === w ? 'active' : ''} onClick={() => set({ deerWeapon: w, maxShotYards: WEAPONS[w].yards.deer })}>
+                <span>{WEAPONS[w].icon}</span> {w === 'shotgun' ? 'Shotgun (slugs)' : WEAPONS[w].label}
+              </button>
+            ))}
+          </div>
+          <label className="field">
+            <span>Longest shot I'll take at a deer (yards)</span>
+            <input className="input" type="number" min={5} max={400} value={settings.maxShotYards} onChange={(e) => set({ maxShotYards: Number(e.target.value) || 30 })} />
+          </label>
+          <span className="small">Deer tactics I use</span>
+          <div className="chips wrap">
+            {DEER_METHODS.map(([k, label]) => (
+              <button key={k} className={`chip ${settings.deerMethods.includes(k) ? 'active' : ''}`} onClick={() => set({ deerMethods: toggleIn(settings.deerMethods, k) })}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
       <span className="small">Calling experience</span>
       <div className="seg">
         {(['beginner', 'intermediate', 'advanced'] as const).map((k) => (
@@ -614,24 +623,28 @@ function HowIHuntSection() {
           </button>
         ))}
       </div>
-      <span className="small">Scent control</span>
-      <div className="seg">
-        {(['basic', 'thorough'] as const).map((k) => (
-          <button key={k} className={settings.scentControl === k ? 'active' : ''} onClick={() => set({ scentControl: k })}>
-            {k === 'basic' ? 'Basic (play the wind)' : 'Thorough (wash, spray, sealed clothes)'}
-          </button>
-        ))}
-      </div>
-      <label className="field">
-        <span>Mature buck = this age or older</span>
-        <select className="input" value={settings.matureAge} onChange={(e) => set({ matureAge: Number(e.target.value) })}>
-          {AGE_OPTIONS.slice(1, 4).map((a) => (
-            <option key={a} value={a}>
-              {a} years
-            </option>
-          ))}
-        </select>
-      </label>
+      {!turkey && (
+        <>
+          <span className="small">Scent control</span>
+          <div className="seg">
+            {(['basic', 'thorough'] as const).map((k) => (
+              <button key={k} className={settings.scentControl === k ? 'active' : ''} onClick={() => set({ scentControl: k })}>
+                {k === 'basic' ? 'Basic (play the wind)' : 'Thorough (wash, spray, sealed clothes)'}
+              </button>
+            ))}
+          </div>
+          <label className="field">
+            <span>Mature buck = this age or older</span>
+            <select className="input" value={settings.matureAge} onChange={(e) => set({ matureAge: Number(e.target.value) })}>
+              {AGE_OPTIONS.slice(1, 4).map((a) => (
+                <option key={a} value={a}>
+                  {a} years
+                </option>
+              ))}
+            </select>
+          </label>
+        </>
+      )}
     </Section>
   );
 }
@@ -649,6 +662,8 @@ function SeasonSection({ lat, lon }: { lat: number | null; lon: number | null })
 
       <span className="small">Legal shooting time (minutes before sunrise / after sunset). Check your state's rules.</span>
       <div className="row wrap legal-grid">
+        {settings.species === 'deer' ? (
+          <>
         <label className="field">
           <span>Deer: before sunrise</span>
           <input className="input" type="number" min={0} max={60} value={settings.legalDeerBefore} onChange={(e) => set({ legalDeerBefore: num(e.target.value) })} />
@@ -657,6 +672,9 @@ function SeasonSection({ lat, lon }: { lat: number | null; lon: number | null })
           <span>Deer: after sunset</span>
           <input className="input" type="number" min={-60} max={60} value={settings.legalDeerAfter} onChange={(e) => set({ legalDeerAfter: num(e.target.value) })} />
         </label>
+          </>
+        ) : (
+          <>
         <label className="field">
           <span>Turkey: before sunrise</span>
           <input className="input" type="number" min={0} max={60} value={settings.legalTurkeyBefore} onChange={(e) => set({ legalTurkeyBefore: num(e.target.value) })} />
@@ -665,8 +683,11 @@ function SeasonSection({ lat, lon }: { lat: number | null; lon: number | null })
           <span>Turkey: after sunset</span>
           <input className="input" type="number" min={-600} max={60} value={settings.legalTurkeyAfter} onChange={(e) => set({ legalTurkeyAfter: num(e.target.value) })} />
         </label>
+          </>
+        )}
       </div>
 
+      {settings.species === 'deer' && (
       <div className="row wrap">
         <label className="field grow">
           <span>Deer numbers</span>
@@ -687,8 +708,11 @@ function SeasonSection({ lat, lon }: { lat: number | null; lon: number | null })
           </select>
         </label>
       </div>
+      )}
 
-      <span className="small">Turkey</span>
+      {settings.species === 'turkey' && (
+        <>
+      <span className="small">Gobbling & roost</span>
       <div className="row wrap">
         <label className="field grow">
           <span>Local peak gobbling date</span>
@@ -710,6 +734,8 @@ function SeasonSection({ lat, lon }: { lat: number | null; lon: number | null })
           <input className="input" type="number" min={0} max={2000} value={settings.roostYards ?? ''} onChange={(e) => set({ roostYards: e.target.value ? Number(e.target.value) : null })} />
         </label>
       </div>
+        </>
+      )}
     </Section>
   );
 }
@@ -782,6 +808,7 @@ export function Account({ lat, lon }: { lat: number | null; lon?: number | null 
         </div>
       </Section>
 
+      {settings.species === 'deer' && (
       <Section title="Rut timing" summary={rut.info ? `${rut.manual ? 'Your date' : rut.info.region}` : null} hint="Set automatically from public breeding data for your state and region. Enter a date only if you know your local peak breeding date better.">
         <RutCard info={rut.info} peak={rut.peak} manual={rut.manual} />
         <label className="field">
@@ -799,6 +826,7 @@ export function Account({ lat, lon }: { lat: number | null; lon?: number | null 
           </button>
         )}
       </Section>
+      )}
 
 
       <Section title="How Huntability works">

@@ -24,6 +24,7 @@ import { cachedForecast, cachedNormals, forecastFor, normalsFor, placeKey } from
 
 // Bigger screens load when first opened (and are saved for offline use in the background).
 const Account = lazy(() => import('./components/Account').then((m) => ({ default: m.Account })));
+const Gobblers = lazy(() => import('./components/Gobblers').then((m) => ({ default: m.Gobblers })));
 const Bucks = lazy(() => import('./components/Bucks').then((m) => ({ default: m.Bucks })));
 const CompareSpots = lazy(() => import('./components/CompareSpots').then((m) => ({ default: m.CompareSpots })));
 const HuntCoach = lazy(() => import('./components/HuntCoach').then((m) => ({ default: m.HuntCoach })));
@@ -218,7 +219,7 @@ function Main() {
   }
 
   return (
-    <div className="app with-nav">
+    <div className={`app with-nav mode-${species}`}>
       <header className="app-header">
         <button className="place-btn" onClick={() => setPicking(true)} title="Change location">
           <span className="logo">⌖</span>
@@ -226,6 +227,14 @@ function Main() {
           <span className="muted">▾</span>
         </button>
         <div className="header-actions">
+          <div className="mode-switch" role="group" aria-label="Hunting for">
+            <button className={species === 'deer' ? 'active' : ''} onClick={() => setSettings({ ...settings, species: 'deer' })} aria-pressed={species === 'deer'} title="Whitetail deer">
+              🦌
+            </button>
+            <button className={species === 'turkey' ? 'active' : ''} onClick={() => setSettings({ ...settings, species: 'turkey' })} aria-pressed={species === 'turkey'} title="Turkey">
+              🦃
+            </button>
+          </div>
           {!savedHere && (
             <button
               className="btn ghost small"
@@ -245,7 +254,7 @@ function Main() {
           [
             ['forecast', '📈', 'Forecast'],
             ['hunt', '🎯', 'Hunt'],
-            ['bucks', '🦌', 'Bucks'],
+            ['bucks', species === 'turkey' ? '🦃' : '🦌', species === 'turkey' ? 'Gobblers' : 'Bucks'],
             ['cam', '📷', 'Trail Cam'],
             ['account', '👤', 'Account'],
           ] as const
@@ -286,14 +295,6 @@ function Main() {
       )}
       {tab === 'forecast' && (
         <>
-          <div className="seg species">
-            <button className={species === 'deer' ? 'active' : ''} onClick={() => setSettings({ ...settings, species: 'deer' })}>
-              🦌 Whitetail
-            </button>
-            <button className={species === 'turkey' ? 'active' : ''} onClick={() => setSettings({ ...settings, species: 'turkey' })}>
-              🦃 Turkey
-            </button>
-          </div>
           {error && <div className="banner warn">{error}</div>}
           {loading && !weather && <div className="banner">Loading the forecast…</div>}
           {forecast && (
@@ -381,7 +382,17 @@ function Main() {
       )}
 
 <Suspense fallback={<Loading />}>
-      {tab === 'bucks' && deerForecast && <Bucks fc={{ days: deerForecast.days, wx: wxMap, tz, place }} openId={openDeer} onOpen={setOpenDeer} />}
+      {tab === 'bucks' && species === 'turkey' && (
+        <Gobblers
+          tz={tz}
+          place={place}
+          onOpenMap={() => {
+            setTab('forecast');
+            setView('map');
+          }}
+        />
+      )}
+      {tab === 'bucks' && species === 'deer' && deerForecast && <Bucks fc={{ days: deerForecast.days, wx: wxMap, tz, place }} openId={openDeer} onOpen={setOpenDeer} />}
       {tab === 'hunt' && <HuntCoach fc={forecast ? { days: forecast.days, wx: wxMap, tz, place, fetchedAt: weather?.fetchedAt ?? null } : null} />}
       {tab === 'cam' && <TrailCam tz={tz} fc={deerForecast ? { days: deerForecast.days, wx: wxMap, tz, place } : null} />}
       {tab === 'account' && <Account lat={place.lat} lon={place.lon} />}
