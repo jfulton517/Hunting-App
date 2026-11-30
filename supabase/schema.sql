@@ -127,6 +127,51 @@ begin
   end loop;
 end $$;
 
+-- Key map locations (scrapes, rubs, beds...) and shot-recovery marks (shot spot, hit, arrow, blood).
+create table if not exists public.tracks (
+  id uuid primary key,
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  place_id uuid references public.places on delete set null,
+  name text not null default '',
+  species text not null default 'deer',
+  weapon text,
+  shot_at timestamptz not null default now(),
+  evidence text,
+  status text not null default 'open',
+  note text not null default '',
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.marks (
+  id uuid primary key,
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  place_id uuid references public.places on delete set null,
+  track_id uuid,
+  kind text not null,
+  lat double precision not null,
+  lon double precision not null,
+  bearing double precision,
+  detail text,
+  note text not null default '',
+  t timestamptz not null default now(),
+  created_at timestamptz not null default now()
+);
+create index if not exists marks_user_track on public.marks (user_id, track_id);
+
+do $$
+declare t text;
+begin
+  foreach t in array array['tracks', 'marks'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('grant select, insert, update, delete on public.%I to authenticated', t);
+    execute format('revoke all on public.%I from anon', t);
+    execute format('drop policy if exists "own rows" on public.%I', t);
+    execute format(
+      'create policy "own rows" on public.%I for all to authenticated
+         using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id)', t);
+  end loop;
+end $$;
+
 -- Push alerts: each phone that turned on notifications, and alerts waiting to be sent.
 create table if not exists public.push_subscriptions (
   id uuid primary key default gen_random_uuid(),

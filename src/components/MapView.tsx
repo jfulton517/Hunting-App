@@ -1,0 +1,492 @@
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useData } from '../lib/data/store';
+import { newId, type Mark, type MarkKind, type Stand, type Track } from '../lib/data/types';
+import type { DayForecast } from '../lib/forecast';
+import { bearingDeg, destination, wedge } from '../lib/geo';
+import { getDevicePosition, getPrecisePosition, type Place } from '../lib/location';
+import { placeKey } from '../lib/placeWeather';
+import { scentCone } from '../lib/scentCoach';
+import { huntability } from '../lib/scoring';
+import { formatDay, formatTime, HOUR } from '../lib/time';
+import { compass, compass8, COMPASS_8, type Compass8, type HourWeather } from '../lib/weather';
+import { FACING_NAME, windsForFacing } from '../lib/wind';
+import { KEY_SPOTS, MARK_INFO, newTrackName, summarizeTrack } from '../lib/tracking';
+import { ShotTracker } from './ShotTracker';
+import { scoreColor } from './ui';
+
+type Basemap = 'satellite' | 'topo';
+const DEG: Record<Compass8, number> = { N: 0, NE: 45, E: 90, SE: 135, S: 180, SW: 225, W: 270, NW: 315 };
+
+const TILES: Record<Basemap, { url: string; attribution: string; maxNativeZoom: number }> = {
+  satellite: {
+    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    attribution: 'Imagery © Esri, Maxar, Earthstar Geographics',
+    maxNativeZoom: 19,
+  },
+  topo: {
+    url: 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}',
+    attribution: 'USGS The National Map',
+    maxNativeZoom: 16,
+  },
+};
+
+type TapMode = { type: 'stand' } | { type: 'mark'; kind: MarkKind; trackId: string | null } | { type: 'direction'; trackId: string };
+
+const esc = (x: string) => x.replace(/[<>&"]/g, '');
+function markIcon(m: Mark, selected: boolean) {
+  const info = MARK_INFO[m.kind];
+  return L.divIcon({
+    className: '',
+    html: `<div class="map-mark ${m.track_id ? 'track' : 'spot'} ${m.kind} ${selected ? 'sel' : ''}" title="${esc(info.label)}">${info.icon}</div>`,
+    iconSize: [26, 26],
+    iconAnchor: [13, 13],
+  });
+}
+
+interface Draft {
+  id: string;
+  lat: number;
+  lon: number;
+  name: string;
+  kind: 'stand' | 'blind';
+  facing: Compass8 | null;
+  isNew: boolean;
+}
+
+/** Wind works for a stand when it blows from the direction the stand faces (±45°). */
+export function standWindOk(s: Pick<Stand, 'winds' | 'facing'>, windDeg: number | null): boolean | null {
+  if (windDeg == null) return null;
+  const winds = s.winds.length ? s.winds : s.facing ? windsForFacing(s.facing) : [];
+  if (!winds.length) return null;
+  return winds.includes(compass8(windDeg));
+}
+
+function standIcon(s: { kind: 'stand' | 'blind'; name: string }, ok: boolean | null, selected: boolean) {
+  const cls = ok == null ? 'unknown' : ok ? 'ok' : 'bad';
+  return L.divIcon({
+    className: '',
+    html: `<div class="map-pin ${cls} ${selected ? 'sel' : ''}"><span>${s.kind === 'blind' ? '⛺' : '🪜'}</span></div><div class="map-pin-label">${s.name.replace(/[<>&"]/g, '')}</div>`,
+    iconSize: [34, 34],
+    iconAnchor: [17, 17],
+  });
+}
+
+/** Satellite / topo map of the hunting spot: wind and scent cones by hour, and stands you can drop, drag and edit. */
+export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<number, HourWeather>; tz: string; place: Place }) {
+  const { rows, save, remove } = useData();
+  const el = useRef<HTMLDivElement | null>(null);
+  const map = useRef<L.Map | null>(null);
+  const tiles = useRef<L.TileLayer | null>(null);
+  const layer = useRef<L.LayerGroup | null>(null);
+  const meLayer = useRef<L.LayerGroup | null>(null);
+  const onTapRef = useRef<((lat: number, lon: number) => void) | null>(null);
+  const [basemap, setBasemap] = useState<Basemap>('satellite');
+  const [pick, setPick] = useState<TapMode | null>(null);
+  const adding = pick != null;
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [gpsErr, setGpsErr] = useState<string | null>(null);
+  const [spotMenu, setSpotMenu] = useState(false);
+  const [trackId, setTrackId] = useState<string | null>(() => rows.tracks.filter((x) => x.status === 'open').sort((a, b) => b.shot_at.localeCompare(a.shot_at))[0]?.id ?? null);
+  const [selMark, setSelMark] = useState<Mark | null>(null);
+  const [busy, setBusy] = useState(false);
+  const track = rows.tracks.find((x) => x.id === trackId) ?? null;
+
+  // Hours to scrub through: now through the next 48 hours that have weather.
+  const hours = useMemo(() => {
+    const start = Math.floor(Date.now() / HOUR) * HOUR;
+    return Array.from({ length: 48 }, (_, i) => start + i * HOUR).filter((t) => wx.has(t));
+  }, [wx]);
+  const [idx, setIdx] = useState(0);
+  const t = hours[Math.min(idx, hours.length - 1)] ?? null;
+  const w = t != null ? wx.get(t) ?? null : null;
+  const windDeg = w && w.windMph >= 1 ? w.windDirDeg : null;
+  const hourScore = t != null ? days.flatMap((d) => d.hours).find((h) => h.t === t) : undefined;
+  const saved = rows.places.find((p) => placeKey(p) === placeKey(place));
+  const stands = rows.stands.filter((s) => s.lat != null && s.lon != null);
+  const unplaced = rows.stands.filter((s) => s.lat == null || s.lon == null);
+  const cameras = rows.cameras.filter((c) => c.lat != null && c.lon != null);
+
+  // Create the map once.
+  useEffect(() => {
+    if (!el.current || map.current) return;
+    const m = L.map(el.current, { zoomControl: true, attributionControl: true }).setView([place.lat, place.lon], 16);
+    map.current = m;
+    layer.current = L.layerGroup().addTo(m);
+    meLayer.current = L.layerGroup().addTo(m);
+    m.on('click', (e: L.LeafletMouseEvent) => onTapRef.current?.(e.latlng.lat, e.latlng.lng));
+    setTimeout(() => m.invalidateSize(), 50);
+    return () => {
+      m.remove();
+      map.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Recenter when the hunting spot changes.
+  useEffect(() => {
+    map.current?.setView([place.lat, place.lon], map.current.getZoom());
+  }, [place.lat, place.lon]);
+
+  // Basemap
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    tiles.current?.remove();
+    const tdef = TILES[basemap];
+    tiles.current = L.tileLayer(tdef.url, { attribution: tdef.attribution, maxNativeZoom: tdef.maxNativeZoom, maxZoom: 20 }).addTo(m);
+  }, [basemap]);
+
+  // Stands, scent cones, facing lines and cameras for the selected hour.
+  useEffect(() => {
+    const g = layer.current;
+    if (!g) return;
+    g.clearLayers();
+    const cone = w ? scentCone(w.windDirDeg, w.windMph, w.gustMph) : null;
+    for (const s of stands) {
+      const ok = standWindOk(s, windDeg);
+      const sel = draft?.id === s.id;
+      if (cone && windDeg != null)
+        L.polygon(wedge(s.lat!, s.lon!, cone.bearing, cone.half, cone.meters), { color: ok === false ? '#e85c46' : '#e8893a', weight: 1, fillOpacity: ok === false ? 0.35 : 0.2, interactive: false }).addTo(g);
+      if (s.facing) L.polyline([[s.lat!, s.lon!], destination(s.lat!, s.lon!, DEG[s.facing], 70)], { color: '#ffffff', weight: 2, dashArray: '4 4', interactive: false }).addTo(g);
+      const mk = L.marker([s.lat!, s.lon!], { icon: standIcon(s, ok, sel), draggable: true, title: s.name }).addTo(g);
+      mk.on('click', () => setDraft({ id: s.id, lat: s.lat!, lon: s.lon!, name: s.name, kind: s.kind, facing: s.facing ?? null, isNew: false }));
+      mk.on('dragend', () => {
+        const p = mk.getLatLng();
+        save('stands', { ...s, lat: Number(p.lat.toFixed(6)), lon: Number(p.lng.toFixed(6)) });
+      });
+    }
+    for (const c of cameras)
+      L.marker([c.lat!, c.lon!], {
+        icon: L.divIcon({ className: '', html: `<div class="map-cam" title="${c.name.replace(/[<>&"]/g, '')}">📷</div>`, iconSize: [24, 24], iconAnchor: [12, 12] }),
+        interactive: false,
+      }).addTo(g);
+    // Key spots (scrapes, rubs, beds...) and the open track's recovery marks.
+    const shown = rows.marks.filter((m) => !m.track_id || m.track_id === trackId);
+    for (const m of shown) {
+      const mk = L.marker([m.lat, m.lon], { icon: markIcon(m, selMark?.id === m.id), title: MARK_INFO[m.kind].label, draggable: true }).addTo(g);
+      mk.on('click', () => setSelMark(m));
+      mk.on('dragend', () => {
+        const p = mk.getLatLng();
+        save('marks', { ...m, lat: Number(p.lat.toFixed(6)), lon: Number(p.lng.toFixed(6)) });
+      });
+    }
+    if (track) {
+      const sum = summarizeTrack(track, rows.marks);
+      if (sum.shooter && sum.hit)
+        L.polyline([[sum.shooter.lat, sum.shooter.lon], [sum.hit.lat, sum.hit.lon]], { color: '#ffffff', weight: 2, interactive: false })
+          .bindTooltip(`${sum.shotYards} yd`, { permanent: true, direction: 'center', className: 'map-yd' })
+          .addTo(g);
+      if (sum.trail.length > 1) L.polyline(sum.trail.map((m) => [m.lat, m.lon] as [number, number]), { color: '#ff3b30', weight: 3, dashArray: '6 6', interactive: false }).addTo(g);
+      if (sum.hit && sum.ranDeg != null) {
+        const end = destination(sum.hit.lat, sum.hit.lon, sum.ranDeg, 80);
+        L.polyline([[sum.hit.lat, sum.hit.lon], end], { color: '#ffd60a', weight: 4, interactive: false }).addTo(g);
+        L.marker(end, { icon: L.divIcon({ className: '', html: `<div class="map-run" style="transform: rotate(${sum.ranDeg}deg)">▲</div>`, iconSize: [22, 22], iconAnchor: [11, 11] }), interactive: false }).addTo(g);
+      }
+    }
+    if (draft?.isNew) {
+      if (cone && windDeg != null) L.polygon(wedge(draft.lat, draft.lon, cone.bearing, cone.half, cone.meters), { color: '#6fb3ff', weight: 1, fillOpacity: 0.2, interactive: false }).addTo(g);
+      L.marker([draft.lat, draft.lon], { icon: standIcon({ kind: draft.kind, name: draft.name || 'New' }, draft.facing && windDeg != null ? windsForFacing(draft.facing).includes(compass8(windDeg)) : null, true) }).addTo(g);
+    }
+  }, [stands, cameras, w, windDeg, draft, save, rows.marks, track, trackId, selMark]);
+
+  const placeId = saved?.id ?? null;
+
+  /** Add or move a mark. Shot spot, hit site and recovery are one per track (re-marking moves them). */
+  const addMark = async (kind: MarkKind, lat: number, lon: number, tId: string | null, detail: string | null = null) => {
+    const single = ['shooter', 'hit', 'recovered'].includes(kind);
+    const existing = single && tId ? rows.marks.find((m) => m.track_id === tId && m.kind === kind) : null;
+    const m: Mark = existing
+      ? { ...existing, lat, lon, t: new Date().toISOString() }
+      : { id: newId(), place_id: placeId, track_id: tId, kind, lat: Number(lat.toFixed(6)), lon: Number(lon.toFixed(6)), bearing: null, detail, note: '', t: new Date().toISOString() };
+    await save('marks', m);
+    if (kind === 'recovered' && track) await save('tracks', { ...track, status: 'recovered' });
+    return m;
+  };
+
+  const setRunDir = async (deg: number) => {
+    const hit = rows.marks.find((m) => m.track_id === trackId && m.kind === 'hit');
+    if (hit) await save('marks', { ...hit, bearing: Math.round(deg) });
+  };
+
+  onTapRef.current = (lat: number, lon: number) => {
+    const p = pick;
+    if (!p) return;
+    if (p.type === 'stand') {
+      setDraft({ id: newId(), lat, lon, name: '', kind: 'stand', facing: null, isNew: true });
+      setPick(null);
+    } else if (p.type === 'direction') {
+      const hit = rows.marks.find((m) => m.track_id === p.trackId && m.kind === 'hit');
+      if (hit) setRunDir(bearingDeg(hit.lat, hit.lon, lat, lon));
+      setPick(null);
+    } else {
+      addMark(p.kind, lat, lon, p.trackId);
+      // Keep tapping to drop a series of blood marks.
+      if (p.kind !== 'blood') setPick(null);
+    }
+  };
+
+  const markHere = async (kind: MarkKind, detail?: string) => {
+    setBusy(true);
+    setGpsErr(null);
+    try {
+      const pos = await getPrecisePosition();
+      await addMark(kind, pos.lat, pos.lon, track?.id ?? null, detail ?? null);
+      map.current?.setView([pos.lat, pos.lon], Math.max(map.current.getZoom(), 18));
+      if (pos.accuracy > 25) setGpsErr(`GPS accuracy is about ${Math.round(pos.accuracy * 1.09)} yards. Drag the mark if it's off.`);
+    } catch (e) {
+      setGpsErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const startTrack = async () => {
+    const tr: Track = { id: newId(), place_id: placeId, name: newTrackName(), species: 'deer', weapon: null, shot_at: new Date().toISOString(), evidence: null, status: 'open', note: '' };
+    await save('tracks', tr);
+    setTrackId(tr.id);
+    setSpotMenu(false);
+    setPick(null);
+  };
+
+  const deleteTrack = async () => {
+    if (!track || !confirm(`Delete ${track.name} and its marks?`)) return;
+    for (const m of rows.marks.filter((x) => x.track_id === track.id)) await remove('marks', m.id);
+    await remove('tracks', track.id);
+    setTrackId(null);
+  };
+
+  const saveDraft = async () => {
+    if (!draft) return;
+    const existing = rows.stands.find((s) => s.id === draft.id);
+    const facing = draft.facing;
+    const stand: Stand = {
+      ...(existing ?? { place_id: saved?.id ?? null, notes: '', winds: [] }),
+      id: draft.id,
+      name: draft.name.trim() || (draft.kind === 'blind' ? 'New blind' : 'New stand'),
+      kind: draft.kind,
+      lat: Number(draft.lat.toFixed(6)),
+      lon: Number(draft.lon.toFixed(6)),
+      facing,
+      winds: facing ? windsForFacing(facing) : existing?.winds ?? [],
+    } as Stand;
+    await save('stands', stand);
+    setDraft(null);
+  };
+
+  const placeOnMap = (s: Stand) => {
+    const c = map.current?.getCenter();
+    if (!c) return;
+    save('stands', { ...s, lat: Number(c.lat.toFixed(6)), lon: Number(c.lng.toFixed(6)) });
+  };
+
+  const locate = async () => {
+    setGpsErr(null);
+    try {
+      const p = await getDevicePosition();
+      map.current?.setView([p.lat, p.lon], Math.max(map.current.getZoom(), 17));
+      meLayer.current?.clearLayers();
+      if (meLayer.current) L.circleMarker([p.lat, p.lon], { radius: 8, color: '#fff', weight: 2, fillColor: '#2f80ed', fillOpacity: 1 }).addTo(meLayer.current);
+    } catch (e) {
+      setGpsErr((e as Error).message);
+    }
+  };
+
+  return (
+    <section className="map-view">
+      <div className="map-toolbar">
+        <div className="seg mini">
+          {(['satellite', 'topo'] as const).map((b) => (
+            <button key={b} className={basemap === b ? 'active' : ''} onClick={() => setBasemap(b)}>
+              {b === 'satellite' ? 'Satellite' : 'Topo'}
+            </button>
+          ))}
+        </div>
+        <button className="btn small ghost" onClick={locate} title="Show my location">
+          📍
+        </button>
+      </div>
+      <div className="map-toolbar">
+        <button className={`btn small ${pick?.type === 'stand' ? 'primary' : ''}`} onClick={() => { setPick(pick?.type === 'stand' ? null : { type: 'stand' }); setDraft(null); setSpotMenu(false); }}>
+          {pick?.type === 'stand' ? 'Tap the map…' : '+ Stand / blind'}
+        </button>
+        <button className={`btn small ${spotMenu ? 'primary' : ''}`} onClick={() => { setSpotMenu(!spotMenu); setPick(null); }}>
+          + Mark spot
+        </button>
+        <button className="btn small" onClick={track && track.status === 'open' ? () => setTrackId(track.id) : startTrack}>
+          🩸 Track a shot
+        </button>
+      </div>
+      {spotMenu && (
+        <div className="chips wrap spot-menu">
+          {KEY_SPOTS.map((k) => (
+            <button key={k} className={pick?.type === 'mark' && pick.kind === k ? 'active' : ''} onClick={() => setPick({ type: 'mark', kind: k, trackId: null })}>
+              {MARK_INFO[k].icon} {MARK_INFO[k].label}
+            </button>
+          ))}
+          {pick?.type === 'mark' && !pick.trackId && <span className="small muted">Tap the map to place it.</span>}
+        </div>
+      )}
+      {gpsErr && <p className="small error">{gpsErr}</p>}
+
+      <div className="map-wrap">
+        <div ref={el} className={`map ${adding ? 'adding' : ''}`} />
+        {unplaced.length > 0 && !adding && <div className="map-cross" aria-hidden>+</div>}
+        {w && (
+          <div className="map-wind" aria-label={`Wind from ${compass(w.windDirDeg)} ${Math.round(w.windMph)} mph`}>
+            <div className="map-wind-arrow" style={{ transform: `rotate(${(w.windDirDeg + 180) % 360}deg)` }}>
+              ↑
+            </div>
+            <div className="map-wind-text">
+              {compass(w.windDirDeg)} {Math.round(w.windMph)}
+              <small>mph</small>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {hours.length > 0 && t != null && (
+        <div className="map-time">
+          <div className="map-time-head">
+            <strong>
+              {formatDay(t, tz)} {formatTime(t, tz)}
+            </strong>
+            {w && (
+              <span className="small">
+                Wind {compass(w.windDirDeg)} {Math.round(w.windMph)} mph{w.gustMph - w.windMph > 5 ? `, gusts ${Math.round(w.gustMph)}` : ''} · {Math.round(w.tempF)}°
+              </span>
+            )}
+            {hourScore && (
+              <span className="map-score" style={{ color: scoreColor(hourScore.score) }}>
+                {huntability(hourScore.score)}
+              </span>
+            )}
+          </div>
+          <input type="range" min={0} max={hours.length - 1} value={Math.min(idx, hours.length - 1)} onChange={(e) => setIdx(Number(e.target.value))} aria-label="Forecast hour" />
+          <div className="small muted map-legend">
+            <span><i className="sw scent" /> Scent cone, wind works</span>
+            <span><i className="sw bad" /> Wrong wind</span>
+            <span>- - Facing</span>
+          </div>
+        </div>
+      )}
+
+      {draft && (
+        <div className="card map-editor">
+          <h3>{draft.isNew ? 'New stand or blind' : `Edit ${draft.name}`}</h3>
+          <input className="input" placeholder="Name, e.g. Creek crossing ladder" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+          <div className="seg">
+            {(['stand', 'blind'] as const).map((k) => (
+              <button key={k} className={draft.kind === k ? 'active' : ''} onClick={() => setDraft({ ...draft, kind: k })}>
+                {k === 'stand' ? '🪜 Tree stand' : '⛺ Ground blind'}
+              </button>
+            ))}
+          </div>
+          <label className="field">
+            <span>Faces (where deer come from)</span>
+            <select className="input" value={draft.facing ?? ''} onChange={(e) => setDraft({ ...draft, facing: (e.target.value || null) as Compass8 | null })}>
+              <option value="">Not set</option>
+              {COMPASS_8.map((d) => (
+                <option key={d} value={d}>
+                  {FACING_NAME[d]}
+                </option>
+              ))}
+            </select>
+          </label>
+          {draft.facing && <p className="small muted">Best winds: {windsForFacing(draft.facing).join(', ')}. Your scent blows behind you.</p>}
+          <p className="small muted">Drag a pin on the map to move it.</p>
+          <div className="row">
+            <button className="btn primary" onClick={saveDraft}>
+              Save
+            </button>
+            <button className="btn ghost" onClick={() => setDraft(null)}>
+              Cancel
+            </button>
+            {!draft.isNew && (
+              <button
+                className="btn ghost danger"
+                onClick={async () => {
+                  if (!confirm(`Delete ${draft.name}?`)) return;
+                  await remove('stands', draft.id);
+                  setDraft(null);
+                }}
+              >
+                Delete
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {selMark && (
+        <div className="card map-editor">
+          <h3>
+            {MARK_INFO[selMark.kind].icon} {MARK_INFO[selMark.kind].label}
+            {selMark.detail ? ` (${selMark.detail})` : ''}
+          </h3>
+          <p className="small muted">Marked {formatDay(Date.parse(selMark.t), tz)} {formatTime(Date.parse(selMark.t), tz)}. Drag it on the map to move it.</p>
+          <input className="input" placeholder="Note (e.g. fresh, big rub, hair found)" value={selMark.note} onChange={(e) => setSelMark({ ...selMark, note: e.target.value })} />
+          <div className="row">
+            <button className="btn primary" onClick={async () => { await save('marks', selMark); setSelMark(null); }}>
+              Save
+            </button>
+            <button className="btn ghost" onClick={() => setSelMark(null)}>
+              Close
+            </button>
+            <button className="btn ghost danger" onClick={async () => { await remove('marks', selMark.id); setSelMark(null); }}>
+              Delete
+            </button>
+          </div>
+        </div>
+      )}
+
+      {track && (
+        <ShotTracker
+          track={track}
+          marks={rows.marks}
+          tz={tz}
+          busy={busy}
+          picking={pick?.type === 'direction' ? 'direction' : pick?.type === 'mark' && pick.trackId ? pick.kind : null}
+          onPick={(k) => setPick(k === 'direction' ? { type: 'direction', trackId: track.id } : pick?.type === 'mark' && pick.kind === k ? null : { type: 'mark', kind: k, trackId: track.id })}
+          onGps={(k, d) => markHere(k, d)}
+          onRunDir={setRunDir}
+          onUpdate={(t2) => save('tracks', t2)}
+          onClose={() => { setTrackId(null); setPick(null); }}
+          onDelete={deleteTrack}
+        />
+      )}
+      {!track && rows.tracks.length > 0 && (
+        <div className="card">
+          <h3>Past shots</h3>
+          {[...rows.tracks].sort((a, b) => b.shot_at.localeCompare(a.shot_at)).slice(0, 8).map((x) => (
+            <div key={x.id} className="list-row">
+              <span>
+                {x.status === 'recovered' ? '🦌' : x.status === 'lost' ? '✗' : '🩸'} {x.name}
+              </span>
+              <button className="btn small" onClick={() => setTrackId(x.id)}>
+                Open
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {stands.length === 0 && !draft && <p className="small muted">Tap <strong>+ Stand / blind</strong>, then tap the map where it is. Set the direction it faces to see when the wind works.</p>}
+      {unplaced.length > 0 && (
+        <div className="card">
+          <h3>Stands not on the map yet</h3>
+          <p className="small muted">Move the map so the crosshair is on the spot, then tap Place here.</p>
+          {unplaced.map((s) => (
+            <div key={s.id} className="list-row">
+              <span>{s.kind === 'blind' ? '⛺' : '🪜'} {s.name}</span>
+              <button className="btn small" onClick={() => placeOnMap(s)}>
+                Place here
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}

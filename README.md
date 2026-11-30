@@ -39,6 +39,21 @@ The first thing you see: the **3 best sits this week** for a mature buck (3.5+ y
 - **Bow hunting tips** for whitetail and spring turkey: shot placement, stand and blind setup, calling with a bow, decoys, gear, practice and blood trailing. They're filtered by season phase, your tactics and your experience, and shown under Top sits, in the coach's planning screen, and as rotating tips during a hunt.
 - **Alerts** (Account → Alerts, needs an account): a push notification the night before with tomorrow's top sit, and one when a mature or target buck shows up on camera in daylight. On iPhone, add the app to the Home Screen first (iOS 16.4+).
 
+## Map (Forecast tab)
+
+- **Satellite** (Esri World Imagery) or **topo** (USGS) map of your hunting spot.
+- **Wind by hour:** slide through the next 48 hours. A wind badge shows direction and speed, and each stand shows its **scent cone**: wider when the wind is light or gusty, longer when it's strong. Cones are orange when the wind works for that stand and red when it doesn't, and pins are outlined green or red. The hour's Huntability score is shown too.
+- **Drop stands and blinds:** tap **+ Stand / blind**, then tap the map. Name it, choose tree stand or ground blind, and set the direction it faces; the best winds are worked out for you. **Drag** a pin to move it, or **tap** it to edit or delete. Stands saved without a location can be placed at the crosshair.
+- Trail cameras with locations appear too, and 📍 shows where you are.
+- **Mark key spots:** scrapes, rubs, beds, food, trails, crossings, water, parking and more. Tap one to add a note, or drag it to move it.
+- **🩸 Track a shot** (shot recovery), step by step, using GPS (📍 Here) or by tapping the map:
+  - where you shot from, and where the animal stood (the shot distance is shown in yards)
+  - the direction it ran: tap the map or pick N/NE/E…, drawn as a yellow arrow
+  - the arrow or bolt
+  - each blood spot (heavy, steady or drops), connected as a red trail with its total yardage
+  - last blood, and recovered
+- **Wait timer:** pick what the arrow showed (heart, lungs, liver, gut, muscle) and it shows when to start tracking (30 minutes for a heart hit, 3–4 hours for liver, 8–12 hours for gut). The next steps update as you go, including a widening-loop search if you lose the trail. Past shots are kept.
+
 ## Automatic rut timing
 
 Pre-rut, seeking & chasing, peak breeding, post-rut and second-rut dates are set automatically. The app looks up your state and region from your location (BigDataCloud's free reverse geocoder) and uses average peak-breeding dates from state wildlife agency breeding studies and published summaries (`src/lib/rut.ts`):
