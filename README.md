@@ -78,6 +78,13 @@ The source and confidence are shown, and you can still enter your own local peak
 - Which way to hunt, how to walk in, thermals for the time of day (falling, switching or rising) and your stand's terrain, and which of your stands work on this wind.
 - **Scent control tips and tricks** (home, getting there, on stand, reading the wind, gear), plus **scent and bait laws** for your state. Tennessee's reported natural-urine ban and its new 2026 Deer Bait Privilege License rules are included, with links to confirm.
 
+## Harvest celebration & meat care
+
+Logging a harvest (the coach's **Harvest!** button, ending a hunt with a buck, doe or tom, or **Recovered** in shot tracking) shows a confetti burst (skipped when the phone's reduce-motion setting is on) and a **take-care-of-the-meat checklist**:
+- **Right now:** tag and check in, photos, field dressing (or breasting out a turkey).
+- **Within a few hours:** how fast to cool it for the current temperature (1–2 hours on warm days, hang overnight only if it stays 34–40°F), keeping meat clean and dry, and CWD carcass-transport rules.
+- **Processing:** aging, butchering, trimming, and freezing.
+
 ## Season recap (Hunt → Log)
 
 - **Totals:** sits, hours, animals seen and seen per hour, the bucks/does/fawns (or toms/hens) tally, harvests and misses.
