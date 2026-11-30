@@ -2348,3 +2348,28 @@ details.tip-topic[open] > summary::after {
   border-color: var(--accent);
   color: var(--accent);
 }
+
+/* Switch stand/blind during a live hunt */
+.live-stand {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.stand-switch {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  padding: 4px 6px;
+  font: inherit;
+  font-size: 0.85rem;
+  max-width: 230px;
+}
+.live-head .clock {
+  white-space: nowrap;
+}
+.live-head > div:first-child {
+  min-width: 0;
+  flex: 1;
+}
