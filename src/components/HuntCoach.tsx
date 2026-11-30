@@ -77,6 +77,26 @@ function countdown(ms: number) {
   return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`;
 }
 
+/** Small tab strip that stays at the top of the Hunt screen while scrolling. */
+function CoachTabs<T extends string>({ value, onChange, tabs }: { value: T; onChange: (t: T) => void; tabs: [T, string][] }) {
+  return (
+    <div className="seg coach-tabs">
+      {tabs.map(([k, label]) => (
+        <button
+          key={k}
+          className={value === k ? 'active' : ''}
+          onClick={() => {
+            onChange(k);
+            window.scrollTo({ top: 0 });
+          }}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function TipGroups({ tips }: { tips: Tip[] }) {
   const groups = new Map<TipCategory, string[]>();
   for (const t of tips) {
@@ -233,6 +253,8 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
   const [red, setRed] = useState(() => load('coach:red', false));
   const [checked, setChecked] = useState<Record<string, boolean>>({});
   const [endNotes, setEndNotes] = useState('');
+  const [ptab, setPtab] = useState<'plan' | 'wind' | 'tips' | 'log'>('plan');
+  const [ltab, setLtab] = useState<'now' | 'wind' | 'tips' | 'log'>('now');
   useWakeLock(!!active && keepOn);
 
   const online = useOnline();
@@ -309,75 +331,111 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
     const prep = scentTips(species, advice.wind?.mph ?? null);
     return (
       <div className="coach">
-        <div className="intro">
-          <h2>Hunting coach</h2>
-          <p>Your guide from walk-in to walk-out: when to call and how, which stand fits the wind, when to move, and scent control.</p>
-        </div>
-        {species === 'deer' && <WindCoach day={day} wx={fc.wx} tz={fc.tz} place={fc.place} />}
+        <CoachTabs
+          value={ptab}
+          onChange={setPtab}
+          tabs={[
+            ['plan', 'Plan'],
+            ['wind', species === 'deer' ? 'Wind' : 'Setup'],
+            ['tips', 'Tips'],
+            ['log', 'Log'],
+          ]}
+        />
 
-        <section className="card">
-          <h3>Today: {advice.phase.label}</h3>
-          <p>{advice.headline}</p>
-          {advice.wind && (
-            <p className="small inline-wind">
-              <WindArrow deg={advice.wind.deg} size={14} /> Wind {compass(advice.wind.deg)} {Math.round(advice.wind.mph)} mph
-            </p>
-          )}
-          {advice.approach && <p className="small">🚶 {advice.approach}</p>}
-        </section>
+        {ptab === 'plan' && (
+          <>
+            <section className="card compact-card">
+              <h3>Today: {advice.phase.label}</h3>
+              <p className="small">{advice.headline}</p>
+              {advice.wind && (
+                <p className="small inline-wind">
+                  <WindArrow deg={advice.wind.deg} size={14} /> Wind {compass(advice.wind.deg)} {Math.round(advice.wind.mph)} mph
+                  {species === 'deer' && (
+                    <button className="link small" onClick={() => setPtab('wind')}>
+                      Scent & compass ›
+                    </button>
+                  )}
+                </p>
+              )}
+              {advice.approach && <p className="small muted">🚶 {advice.approach}</p>}
+            </section>
 
-        {species === 'deer' && (
-          <section className="card">
-            <h3>Choose your stand</h3>
-            {rows.stands.length === 0 && <p className="small muted">Add your stands and their good winds under Account → Stands & blinds to get stand advice.</p>}
-            {advice.stands.map((o, i) => (
-              <label key={o.stand.id} className={`stand-pick ${standId === o.stand.id ? 'active' : ''}`}>
-                <input type="radio" name="stand" checked={standId === o.stand.id} onChange={() => setStandId(o.stand.id)} />
-                <span>
-                  <strong>
-                    {o.stand.name} {i === 0 && o.ok && <span className="pill phase">Best now</span>}
-                  </strong>
-                  <span className={`small ${o.ok ? 'muted' : 'warn-text'}`}>{o.why}</span>
-                </span>
-              </label>
-            ))}
-            {targets.length > 0 && (
-              <label className="field">
-                <span>Hunting for</span>
-                <select className="input" value={targetId ?? ''} onChange={(e) => setTargetId(e.target.value || null)}>
-                  <option value="">Any buck</option>
-                  {targets.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.name}
-                      {d.is_target ? ' ★' : ''}
-                    </option>
-                  ))}
-                </select>
-              </label>
+            {species === 'deer' && (
+              <section className="card compact-card">
+                <h3>Choose your stand</h3>
+                {rows.stands.length === 0 && <p className="small muted">Add stands on the Forecast → Map, or under Account → Stands & blinds.</p>}
+                {advice.stands.map((o, i) => (
+                  <label key={o.stand.id} className={`stand-pick compact ${standId === o.stand.id ? 'active' : ''}`}>
+                    <input type="radio" name="stand" checked={standId === o.stand.id} onChange={() => setStandId(o.stand.id)} />
+                    <span>
+                      <strong>
+                        {o.ok ? '✓' : '✗'} {o.stand.name} {i === 0 && o.ok && <span className="pill phase">Best now</span>}
+                      </strong>
+                      {(standId === o.stand.id || !o.ok) && <span className={`small ${o.ok ? 'muted' : 'warn-text'}`}>{o.why}</span>}
+                    </span>
+                  </label>
+                ))}
+                {targets.length > 0 && (
+                  <label className="field">
+                    <span>Hunting for</span>
+                    <select className="input" value={targetId ?? ''} onChange={(e) => setTargetId(e.target.value || null)}>
+                      <option value="">Any buck</option>
+                      {targets.map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.name}
+                          {d.is_target ? ' ★' : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </section>
             )}
-          </section>
+
+            {(() => {
+              const list = [...prep, { category: 'safety' as const, text: 'Harness, lifeline, headlamp, knife, and a charged phone. Tell someone where you will be.' }];
+              const n = list.filter((t) => checked[t.text]).length;
+              return (
+                <details className="card compact-card checklist">
+                  <summary>
+                    <h3>Before you go</h3>
+                    <span className={`small ${n === list.length ? 'ok-text' : 'muted'}`}>
+                      {n}/{list.length} done
+                    </span>
+                  </summary>
+                  {list.map((t) => (
+                    <label key={t.text} className="check small">
+                      <input type="checkbox" checked={!!checked[t.text]} onChange={(e) => setChecked({ ...checked, [t.text]: e.target.checked })} /> {t.text}
+                    </label>
+                  ))}
+                </details>
+              );
+            })()}
+
+            <div className="sticky-start">
+              <button className="btn primary block big-btn" onClick={startHunt}>
+                ▶ Start hunt{stand ? ` at ${stand.name}` : ''}
+              </button>
+              <p className="small muted center">Start when you're set up. The coach updates every 20 seconds.</p>
+            </div>
+          </>
         )}
 
-        <section className="card">
-          <h3>Before you go</h3>
-          {[...prep, { category: 'safety' as const, text: 'Harness, lifeline, headlamp, knife, and a charged phone. Tell someone where you will be.' }].map((t) => (
-            <label key={t.text} className="check small">
-              <input type="checkbox" checked={!!checked[t.text]} onChange={(e) => setChecked({ ...checked, [t.text]: e.target.checked })} /> {t.text}
-            </label>
-          ))}
-        </section>
+        {ptab === 'wind' && (species === 'deer' ? <WindCoach day={day} wx={fc.wx} tz={fc.tz} place={fc.place} /> : <section className="card"><p className="small">{scentTips('turkey', null).map((t) => t.text).join(' ')}</p></section>)}
 
-        <WeaponTipsCard species={species} phaseKey={day.phase.key} phaseName={day.phase.name} />
+        {ptab === 'tips' && (
+          <>
+            <WeaponTipsCard species={species} phaseKey={day.phase.key} phaseName={day.phase.name} initialOpen />
+            <OfflineReady fc={fc} />
+          </>
+        )}
 
-        <OfflineReady fc={fc} />
-
-        <button className="btn primary block big-btn" onClick={startHunt}>
-          ▶ Start hunt{stand ? ` at ${stand.name}` : ''}
-        </button>
-        <p className="small muted center">Start when you reach your stand or setup. Keep the app open: the coach updates every 20 seconds.</p>
-
-        <ForecastReport summary={summary} />
-        <HuntLog fc={fc} summary={summary} scoring={scoring} />
+        {ptab === 'log' && (
+          <>
+            <ForecastReport summary={summary} />
+            <HuntLog fc={fc} summary={summary} scoring={scoring} />
+          </>
+        )}
       </div>
     );
   }
@@ -402,6 +460,9 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
             {stand ? stand.name : huntSpecies === 'turkey' ? 'Turkey setup' : 'No stand'} · {now - startedAt < MINUTE ? 'just started' : `${countdown(now - startedAt)} in`}
           </div>
         </div>
+        <button className="btn small ghost" onClick={() => setLtab('log')}>
+          End
+        </button>
         <div className="clock">
           {formatTime(now, fc.tz)}
           {!online && <div className="small muted offline-tag">📵 offline</div>}
@@ -414,17 +475,26 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
         </div>
       ))}
 
-      {huntSpecies === 'deer' && <WindCoach day={day} wx={fc.wx} tz={fc.tz} place={fc.place} />}
+      <CoachTabs
+        value={ltab}
+        onChange={setLtab}
+        tabs={[
+          ['now', 'Now'],
+          ['wind', huntSpecies === 'deer' ? 'Wind' : 'Stands'],
+          ['tips', 'Tips'],
+          ['log', 'Log / End'],
+        ]}
+      />
 
+      {ltab === 'now' && (
+      <>
       <section className="card headline-card">
         <p className="headline">{advice.headline}</p>
-        {nowTips.map((t) => (
+        {nowTips.slice(0, 2).map((t) => (
           <p key={t.text} className="small now-tip">
             ▸ {t.text}
           </p>
         ))}
-      </section>
-
       {w && (
         <div className="conditions-now">
           <span className="inline-wind">
@@ -437,6 +507,7 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
           <span>{day.moon.emoji}</span>
         </div>
       )}
+      </section>
 
       <section className="card calling">
         <div className="calling-head">
@@ -446,24 +517,22 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
           </span>
         </div>
         {advice.calling.quietReason && <p className="small warn-text">{advice.calling.quietReason}</p>}
-        <ol className="small">
-          {advice.calling.steps.map((s) => (
-            <li key={s}>{s}</li>
-          ))}
-        </ol>
+        <details className="call-steps">
+          <summary className="small">How to call now ({advice.calling.steps.length} steps, about every {advice.calling.intervalMin} min)</summary>
+          <ol className="small">
+            {advice.calling.steps.map((s) => (
+              <li key={s}>{s}</li>
+            ))}
+          </ol>
+        </details>
         <button className="btn block" onClick={() => log('called')}>
           🔊 I just called
         </button>
-        <p className="small muted">About every {advice.calling.intervalMin} minutes at this stage.</p>
       </section>
 
-      <section className="card">
-        <h3>{huntSpecies === 'turkey' ? 'Turkeys seen this hunt' : 'Deer seen this hunt'}</h3>
-        <TallyCounters species={huntSpecies} tally={active.tally ?? {}} onChange={(tally) => save('hunts', { ...active, tally })} />
-      </section>
-
-      <section className="card">
+      <section className="card compact-card">
         <h3>What's happening?</h3>
+        <TallyCounters species={huntSpecies} tally={active.tally ?? {}} onChange={(tally) => save('hunts', { ...active, tally })} />
         <div className="quick-log">
           {quick.map((k) => (
             <button key={k} className={`btn ${k === 'harvest' ? 'primary' : ''}`} onClick={() => log(k)}>
@@ -473,7 +542,11 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
         </div>
       </section>
 
-      {huntSpecies === 'deer' && advice.stands.length > 1 && (
+      </>
+      )}
+
+      {ltab === 'wind' && huntSpecies === 'deer' && <WindCoach day={day} wx={fc.wx} tz={fc.tz} place={fc.place} />}
+      {ltab === 'wind' && huntSpecies === 'deer' && advice.stands.length > 1 && (
         <section className="card">
           <h3>Stands right now</h3>
           {advice.stands.slice(0, 4).map((o) => (
@@ -499,13 +572,20 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
         </section>
       )}
 
+      {ltab === 'wind' && huntSpecies === 'turkey' && <section className="card"><p className="small">{scentTips('turkey', null).map((t) => t.text).join(' ')}</p></section>}
+
+      {ltab === 'tips' && (
+      <>
       <AskCoach advice={advice} input={input} standName={stand?.name ?? null} targetName={targetDeer?.name ?? null} />
 
       <TipGroups tips={advice.tips} />
+      </>
+      )}
 
-      <section className="card">
+      {ltab === 'now' && advice.timeline.length > 0 && (
+      <section className="card compact-card">
         <h3>Coming up</h3>
-        {advice.timeline.slice(0, 6).map((t) => (
+        {advice.timeline.slice(0, 3).map((t) => (
           <div key={`${t.label}${t.t}`} className="timeline-row small">
             <span>{formatTime(t.t, fc.tz)}</span>
             <span>{t.label}</span>
@@ -513,8 +593,9 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
           </div>
         ))}
       </section>
+      )}
 
-      {active.events.length > 0 && (
+      {ltab === 'log' && active.events.length > 0 && (
         <section className="card">
           <h3>Hunt log</h3>
           {[...active.events].reverse().map((e, i) => (
@@ -527,6 +608,7 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
         </section>
       )}
 
+      {ltab === 'log' && (
       <section className="card">
         <label className="toggle">
           <input
@@ -565,6 +647,7 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
           ■ End hunt
         </button>
       </section>
+      )}
     </div>
   );
 }
