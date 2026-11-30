@@ -1,12 +1,14 @@
 :root {
-  --bg: #121810;
-  --surface: #1b2318;
-  --surface-2: #232d1f;
-  --border: #33402d;
-  --text: #e9ecdf;
-  --muted: #9aa58e;
-  --accent: #e8893a;
-  --accent-ink: #1a1206;
+  /* Field palette: olive drab, bone, blaze orange and brass */
+  --bg: #0e120c;
+  --surface: #161c13;
+  --surface-2: #1f271a;
+  --border: #2e3926;
+  --text: #ece7d6;
+  --muted: #9da38a;
+  --accent: #ff7a1a;
+  --accent-ink: #1a0d02;
+  --brass: #c9a45c;
   --score-excellent: #4fbf5f;
   --score-good: #a9c64a;
   --score-fair: #e0a63a;
@@ -16,7 +18,10 @@
   --effect-bad: #c9573f;
   --cold: #6fb6ff;
   --warm: #ff9a6a;
-  --radius: 14px;
+  --radius: 12px;
+  --font-display: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif;
+  --font-stencil: 'Saira Stencil One', 'Barlow Condensed', system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
   color-scheme: dark;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   font-size: 16px;
@@ -2192,7 +2197,7 @@ p.turn {
 /* Compact Hunt tab */
 .coach-tabs {
   position: sticky;
-  top: 56px;
+  top: 62px;
   z-index: 4;
   margin-bottom: 10px;
   background: var(--bg, #141b12);
@@ -2849,4 +2854,251 @@ details.card.notes[open] > summary::after {
   display: flex;
   gap: 8px;
   margin: 8px 0;
+}
+
+
+/* ================= Field theme: modern tactical meets classic sporting ================= */
+body {
+  background:
+    radial-gradient(1200px 500px at 50% -200px, rgba(201, 164, 92, 0.07), transparent 70%),
+    var(--bg);
+}
+h2,
+h3,
+h4 {
+  font-family: var(--font-display);
+}
+h2 {
+  font-size: 1.45rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+h3 {
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: var(--brass);
+}
+h4 {
+  font-weight: 600;
+  font-size: 1.08rem;
+  letter-spacing: 0.02em;
+}
+.card {
+  border-radius: var(--radius);
+}
+.card > h3:first-child::before,
+.card > .section-head > h3::before,
+.card > .collapse-head > h3::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 8px 2px 0;
+  background: var(--accent);
+  transform: rotate(45deg);
+}
+
+/* Header: topo contour lines behind the place, stencil name, grid coordinates */
+.app-header {
+  position: relative;
+  margin: 0 -16px;
+  padding: 10px 16px 12px;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='120' viewBox='0 0 240 120'%3E%3Cg fill='none' stroke='%23c9a45c' stroke-opacity='0.09' stroke-width='1'%3E%3Cpath d='M-10 70c30-28 60-30 90-12s62 22 92 0 52-30 78-14'/%3E%3Cpath d='M-10 86c32-24 62-24 92-8s60 18 90-2 54-26 78-10'/%3E%3Cpath d='M-10 102c34-20 64-18 94-4s58 14 88-4 56-22 78-8'/%3E%3Cpath d='M-10 54c28-30 58-34 88-16s64 24 94 2 50-32 78-18'/%3E%3Cpath d='M-10 38c26-30 56-36 86-20s66 26 96 4 48-34 78-22'/%3E%3Cellipse cx='196' cy='28' rx='22' ry='10'/%3E%3Cellipse cx='196' cy='28' rx='10' ry='4'/%3E%3C/g%3E%3C/svg%3E")
+      right top / 240px 120px repeat-x,
+    linear-gradient(180deg, #131a10, var(--bg));
+  border-bottom: 1px solid rgba(201, 164, 92, 0.22);
+}
+.app-header .logo {
+  color: var(--accent);
+  flex: none;
+  margin-right: 2px;
+}
+.place-btn {
+  gap: 8px;
+}
+.place-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  line-height: 1.05;
+}
+.place-name {
+  font-family: var(--font-stencil);
+  font-weight: 400;
+  font-size: 1.4rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  max-width: 100%;
+}
+.place-grid {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.08em;
+  color: var(--brass);
+  opacity: 0.85;
+  margin-top: 3px;
+}
+.place-chev {
+  color: var(--muted);
+  flex: none;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-stencil);
+  font-weight: 400;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.header-actions {
+  align-items: center;
+  gap: 6px;
+}
+.header-actions .btn.icon {
+  min-height: 40px;
+  width: 42px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  color: var(--text);
+}
+svg.spin {
+  animation: spin 1s linear infinite;
+}
+
+/* Deer / turkey switch: a squared-off toggle with silhouettes */
+.mode-switch {
+  border-radius: 8px;
+  border-color: var(--border);
+  background: rgba(0, 0, 0, 0.25);
+  padding: 2px;
+  gap: 2px;
+}
+.mode-switch button {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 4px 9px 3px;
+  border-radius: 6px;
+  color: var(--muted);
+  font-family: var(--font-display);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.75;
+  filter: none;
+}
+.mode-switch button.active {
+  opacity: 1;
+  color: var(--accent-ink);
+  background: var(--accent);
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.25);
+}
+
+/* Main menu: line icons, condensed caps, a blaze bar under the active section */
+.top-nav {
+  background: rgba(14, 18, 12, 0.94);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--border);
+  padding: 6px 8px 0;
+}
+.top-nav button {
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  gap: 3px;
+  padding: 2px 0 6px;
+  min-height: 50px;
+  color: var(--muted);
+}
+.top-nav button.active {
+  color: var(--accent);
+  font-weight: 700;
+  border-bottom-color: var(--accent);
+}
+.top-nav button.active .nav-icon {
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 45%, transparent));
+}
+.nav-icon {
+  display: inline-flex;
+  height: 24px;
+}
+.badge {
+  font-family: var(--font-display);
+  letter-spacing: 0.06em;
+  border-radius: 4px;
+}
+
+/* Tabs, toggles and buttons pick up the condensed caps */
+.seg button,
+.coach-tabs button,
+.btn {
+  font-family: var(--font-display);
+  letter-spacing: 0.05em;
+}
+.seg button,
+.coach-tabs button {
+  text-transform: uppercase;
+  font-weight: 600;
+}
+.btn {
+  font-weight: 600;
+  font-size: 1.02rem;
+  border-radius: 8px;
+}
+.btn.small {
+  font-size: 0.92rem;
+}
+.pill {
+  font-family: var(--font-display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-radius: 4px;
+}
+.place-name {
+  font-size: 1.2rem;
+  letter-spacing: 0.03em;
+}
+/* Scores read like gauge numerals */
+.score-badge .num,
+.sit-score,
+.rec-score,
+.window-score,
+.map-score,
+.h-score,
+.chip-score,
+.cell-score,
+.cal-score {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+.score-badge {
+  border-radius: 6px;
+}
+.collapse-head > h3 {
+  flex: 1;
+  text-align: left;
+}
+.collapse-head > h3 + .small,
+.collapse-head > h3 + .muted {
+  margin-right: 10px;
+}
+details.checklist > summary > h3 {
+  flex: 1;
+}
+details.checklist > summary > h3 + span {
+  margin-right: 10px;
 }
