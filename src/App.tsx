@@ -308,7 +308,7 @@ function Main() {
               />
               <div className="seg tabs">
                 <button className={view === 'sits' ? 'active' : ''} onClick={() => setView('sits')}>
-                  Top sits
+                  Sits
                 </button>
                 <button className={view === 'day' ? 'active' : ''} onClick={() => setView('day')}>
                   Day
