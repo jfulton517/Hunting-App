@@ -440,8 +440,20 @@ export function coach(input: CoachInput): CoachAdvice {
   const tips: Tip[] = [];
 
   // Approach route: walk with the wind in your face so your scent trails behind you.
-  const standAccess = stand ? accessAdvice(stand, wind && wind.mph >= 2 ? wind.deg : null) : null;
-  const approach = standAccess
+  const standAccess = stand && species === 'deer' ? accessAdvice(stand, wind && wind.mph >= 2 ? wind.deg : null) : null;
+  // Turkeys can't smell you: the approach is about staying unseen and unheard near the roost.
+  const turkeyApproach = (() => {
+    if (species !== 'turkey') return null;
+    if (input.roost) {
+      const DEG = { N: 0, NE: 45, E: 90, SE: 135, S: 180, SW: 225, W: 270, NW: 315 } as Record<string, number>;
+      const from = compass((DEG[input.roost.dir] + 180) % 360);
+      return `Birds roost to the ${input.roost.dir}${input.roost.yards ? ` (about ${input.roost.yards} yards)` : ''}. Come in from the ${from} with no light, stay in timber and low ground, and never cross an open field he can see from the roost.`;
+    }
+    return 'Walk in quietly before first light with no light on, stay in timber and low ground, and keep off open fields and ridgelines where roosted birds can see you.';
+  })();
+  const approach = turkeyApproach
+    ? turkeyApproach
+    : standAccess
     ? standAccess
     : wind && wind.mph >= 2
       ? `Wind is from the ${compass(wind.deg)}. Walk in from the ${compass((wind.deg + 180) % 360)} side with the wind in your face, and avoid crossing trails or fields deer will use${species === 'deer' ? ' this morning' : ''}.`
@@ -520,8 +532,13 @@ export function coach(input: CoachInput): CoachAdvice {
       headline = 'Last legal minutes. Don\'t shoot past legal light. Plan your exit so you don\'t spook deer that are feeding.';
       break;
     case 'walkout':
-      headline = 'Legal light is over. Wait until deer near you move off, then exit away from food sources and bedding.';
-      tips.push({ category: 'stand', text: 'If deer are in the field below you, wait them out, or have someone drive in to pick you up. Bumping deer at the field edge will teach them to avoid that spot.' });
+      if (species === 'turkey') {
+        headline = 'Shooting hours are over. Back out quietly, and listen for fly-up gobbles to roost a bird for tomorrow.';
+        tips.push({ category: 'stand', text: 'Leave the way you came, away from the roost. An owl hoot or crow call at dusk can make a roosted tom gobble so you know exactly where to set up in the morning; mark it on the map.' });
+      } else {
+        headline = 'Legal light is over. Wait until deer near you move off, then exit away from food sources and bedding.';
+        tips.push({ category: 'stand', text: 'If deer are in the field below you, wait them out, or have someone drive in to pick you up. Bumping deer at the field edge will teach them to avoid that spot.' });
+      }
       break;
     case 'roost':
       headline = 'Listen for gobbles. Get set up and still before it gets light. He can see you better than you think.';

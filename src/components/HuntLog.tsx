@@ -325,7 +325,7 @@ export function ForecastReport({ summary }: { summary: HuntSummary | null }) {
           </tbody>
         </table>
       )}
-      <p className="small muted">The coach now favors stands where hunters actually see more deer. This counts only after a few hunts, so one lucky sit doesn't swing it.</p>
+      <p className="small muted">The coach now favors stands and setups where hunters actually see more game. This counts only after a few hunts, so one lucky sit doesn't swing it.</p>
     </section>
   );
 }
