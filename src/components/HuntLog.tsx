@@ -107,6 +107,14 @@ export function useHuntSummary(fc: ForecastCtx | null): { summary: HuntSummary |
   return { summary: results ? summarizeHunts(results) : null, scoring };
 }
 
+/** Switch a hunt to the other animal, carrying the result over (buck ↔ tom, doe ↔ hen). Counts for both animals are kept. */
+export function switchHuntSpecies(h: Hunt, species: 'deer' | 'turkey'): Hunt {
+  if (h.species === species) return h;
+  const map: Partial<Record<HuntOutcome, HuntOutcome>> = species === 'turkey' ? { buck: 'tom', doe: 'hen' } : { tom: 'buck', hen: 'doe' };
+  const outcome = h.outcome ? map[h.outcome] ?? h.outcome : h.outcome;
+  return { ...h, species, outcome };
+}
+
 /** Add or edit a hunt: your own past hunts, or another hunter's. */
 function HuntForm({ hunt, tz, onDone }: { hunt: Hunt; tz: string; onDone: () => void }) {
   const { rows, save, remove } = useData();
@@ -134,9 +142,10 @@ function HuntForm({ hunt, tz, onDone }: { hunt: Hunt; tz: string; onDone: () => 
         <span>Hunter</span>
         <input className="input" placeholder="Leave blank for you, or enter another hunter's name" value={h.hunter} onChange={(x) => setH({ ...h, hunter: x.target.value })} />
       </label>
+      <span className="small">Animal hunted</span>
       <div className="seg">
         {(['deer', 'turkey'] as const).map((sp) => (
-          <button type="button" key={sp} className={h.species === sp ? 'active' : ''} onClick={() => setH({ ...h, species: sp, outcome: 'none' })}>
+          <button type="button" key={sp} className={h.species === sp ? 'active' : ''} onClick={() => setH(switchHuntSpecies(h, sp))}>
             {sp === 'deer' ? '🦌 Deer' : '🦃 Turkey'}
           </button>
         ))}
@@ -203,9 +212,10 @@ function HuntForm({ hunt, tz, onDone }: { hunt: Hunt; tz: string; onDone: () => 
 
 /** All hunts on the property (yours and other hunters'), with edit/delete and forecast scores. */
 export function HuntLog({ fc, summary, scoring }: { fc: ForecastCtx; summary: HuntSummary | null; scoring: boolean }) {
-  const { rows, remove, settings } = useData();
+  const { rows, remove, save, settings, isMine } = useData();
   const [editing, setEditing] = useState<Hunt | null>(null);
   const [showAll, setShowAll] = useState(false);
+  const [moved, setMoved] = useState<Hunt | null>(null);
   const finished = rows.hunts.filter((h) => h.ended_at && h.species === settings.species).sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at));
   const otherCount = rows.hunts.filter((h) => h.ended_at && h.species !== settings.species).length;
   const turkey = settings.species === 'turkey';
@@ -230,6 +240,20 @@ export function HuntLog({ fc, summary, scoring }: { fc: ForecastCtx; summary: Hu
       <p className="small muted">Add your past hunts and other hunters' hunts on the property. The app compares what was seen with the forecast to learn which conditions and stands produce.</p>
       {finished.length === 0 && <p className="small muted">No {turkey ? 'turkey' : 'deer'} hunts yet.</p>}
       {otherCount > 0 && <p className="small muted">{otherCount} {turkey ? 'deer' : 'turkey'} hunt{otherCount === 1 ? ' is' : 's are'} logged under {turkey ? '🦌 deer' : '🦃 turkey'} mode.</p>}
+      {moved && (
+        <p className="small muted">
+          Moved to {moved.species === 'turkey' ? '🦃 turkey' : '🦌 deer'} hunts.{' '}
+          <button
+            className="link"
+            onClick={async () => {
+              await save('hunts', switchHuntSpecies(moved, turkey ? 'turkey' : 'deer'));
+              setMoved(null);
+            }}
+          >
+            Undo
+          </button>
+        </p>
+      )}
       {(showAll ? finished : finished.slice(0, 8)).map((h) => {
         const f = forecastFor(h.id);
         return (
@@ -245,6 +269,18 @@ export function HuntLog({ fc, summary, scoring }: { fc: ForecastCtx; summary: Hu
                 {tallyText(h)}
                 {h.outcome && h.outcome !== 'none' ? ` · ${OUTCOME_LABEL[h.outcome]}` : ''}
               </div>
+              {isMine(h) && (
+                <button
+                  className="link small"
+                  onClick={async () => {
+                    const next = switchHuntSpecies(h, turkey ? 'deer' : 'turkey');
+                    await save('hunts', next);
+                    setMoved(next);
+                  }}
+                >
+                  Wrong animal? Move to {turkey ? '🦌 deer' : '🦃 turkey'}
+                </button>
+              )}
             </div>
             <div className="hunt-row-side">
               {f != null && (
