@@ -2419,3 +2419,13 @@ details.tip-topic[open] > summary::after {
 .live-top {
   align-items: center;
 }
+.ring-label {
+  font-size: 10px;
+  font-weight: 800;
+  color: #fff;
+  text-align: center;
+  text-shadow: 0 0 3px #000, 0 0 3px #000;
+}
+.map-hint {
+  margin: 0 0 8px;
+}
