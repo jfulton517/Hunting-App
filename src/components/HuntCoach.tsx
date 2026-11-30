@@ -465,9 +465,17 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
       />
 
       <div className="live-head">
-        <div>
-          <div className="phase-label">{advice.phase.label}</div>
-          <div className="small muted live-stand">
+        <div className="live-top">
+          <div className="live-phase">
+            <div className="phase-label">{advice.phase.label}</div>
+            <div className="small muted live-elapsed">{now - startedAt < MINUTE ? 'just started' : `${countdown(now - startedAt)} in`}</div>
+          </div>
+          <div className="clock">
+            {formatTime(now, fc.tz)}
+            {!online && <div className="small muted offline-tag">📵 offline</div>}
+          </div>
+        </div>
+        <div className="live-stand">
             <select
               className="stand-switch"
               aria-label="Change stand or blind"
@@ -495,15 +503,9 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
                   </option>
                 ))}
             </select>
-            <span> · {now - startedAt < MINUTE ? 'just started' : `${countdown(now - startedAt)} in`}</span>
-          </div>
-        </div>
-        <button className="btn small ghost" onClick={() => setLtab('log')}>
-          End
-        </button>
-        <div className="clock">
-          {formatTime(now, fc.tz)}
-          {!online && <div className="small muted offline-tag">📵 offline</div>}
+          <button className="btn small ghost" onClick={() => setLtab('log')}>
+            End
+          </button>
         </div>
       </div>
 

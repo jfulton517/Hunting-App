@@ -2373,3 +2373,49 @@ details.tip-topic[open] > summary::after {
   min-width: 0;
   flex: 1;
 }
+
+/* Live header: phase + clock on top, stand picker + time + End below (no overlap) */
+.live-head {
+  display: block;
+}
+.live-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+}
+.live-top .phase-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.live-head .live-stand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  flex-wrap: nowrap;
+}
+.live-head .stand-switch {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 6px 8px;
+}
+.live-elapsed {
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+.live-head .live-stand .btn {
+  flex: 0 0 auto;
+}
+.live-phase {
+  min-width: 0;
+}
+.live-top {
+  align-items: center;
+}
