@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useData } from '../lib/data/store';
 import { newId, type AiTier, type Camera, type DeerMethod, type SavedPlace, type Stand, type TurkeyMethod, type TurkeyWeapon, type UserSettings } from '../lib/data/types';
 import { WEAPON_ORDER, WEAPONS } from '../lib/weapons';
+import { ALL_STATES } from '../lib/regs';
 import { AGE_OPTIONS } from '../lib/maturity';
 import { disablePush, enablePush, pushState, type PushState } from '../lib/push';
 import { SeasonEditor } from './SeasonEditor';
@@ -112,13 +113,19 @@ function PlaceSelect({ value, onChange }: { value: string | null; onChange: (id:
   );
 }
 
-function Section({ title, children, hint }: { title: string; hint?: string; children: React.ReactNode }) {
+/** A settings group that opens on tap; the closed row shows the current value. */
+function Section({ title, children, hint, summary, open }: { title: string; hint?: string; summary?: string | null; open?: boolean; children: React.ReactNode }) {
   return (
-    <section className="card">
-      <h3>{title}</h3>
-      {hint && <p className="small muted">{hint}</p>}
-      {children}
-    </section>
+    <details className="card setting" open={open}>
+      <summary>
+        <span className="setting-title">{title}</span>
+        {summary && <span className="setting-summary">{summary}</span>}
+      </summary>
+      <div className="setting-body">
+        {hint && <p className="small muted">{hint}</p>}
+        {children}
+      </div>
+    </details>
   );
 }
 
@@ -130,7 +137,7 @@ function PlacesSection() {
     for (const p of rows.places) if (p.is_primary !== (p.id === id)) await save('places', { ...p, is_primary: p.id === id });
   };
   return (
-    <Section title="Hunting places" hint="Farms, leases, or public land you hunt. Your primary place opens by default.">
+    <Section title="Hunting places" summary={rows.places.length ? `${rows.places.length} place${rows.places.length === 1 ? '' : 's'}` : 'None yet'} hint="Farms, leases, or public land you hunt. Your primary place opens by default.">
       {rows.places.map((p) => (
         <div key={p.id} className="list-row">
           <div>
@@ -225,7 +232,7 @@ function StandsSection() {
   const { rows, save, remove } = useData();
   const [draft, setDraft] = useState<Stand | null>(null);
   return (
-    <Section title="Stands & blinds" hint="Set the direction each stand faces. The app works out which winds suit it, so your scent blows behind you. With a location set, it also checks your scent won't drift toward the cameras your target buck uses.">
+    <Section title="Stands & blinds" summary={rows.stands.length ? `${rows.stands.length}` : 'None yet'} hint="Set the direction each stand faces. The app works out which winds suit it, so your scent blows behind you. With a location set, it also checks your scent won't drift toward the cameras your target buck uses.">
       {rows.stands.map((s) => (
         <div key={s.id} className="list-row">
           <div>
@@ -349,7 +356,7 @@ export function CamerasSection() {
   const { rows, save, remove } = useData();
   const [draft, setDraft] = useState<Camera | null>(null);
   return (
-    <Section title="Trail cameras" hint="Add each Strike Force camera and set its location by standing at it and tapping Use my current location.">
+    <Section title="Trail cameras" summary={rows.cameras.length ? `${rows.cameras.length}` : 'None yet'} hint="Add each Strike Force camera and set its location by standing at it and tapping Use my current location.">
       {rows.cameras.map((c) => (
         <div key={c.id} className="list-row">
           <div>
@@ -422,7 +429,7 @@ function AiUpgradeSection() {
   const [checking, setChecking] = useState(false);
   const signedIn = auth === 'signed-in';
   return (
-    <Section title="Upgrade: AI photo identification" hint="Optional. The app is free without it. AI usage is billed by Anthropic to your own API account, with a spending limit you set.">
+    <Section title="AI upgrade" summary={settings.aiTier === 'off' ? 'Off (free)' : settings.aiTier === 'basic' ? 'Basic' : 'Pro'} hint="Optional. The app is free without it. AI usage is billed by Anthropic to your own API account, with a spending limit you set.">
       <div className="tiers">
         {TIERS.map((t) => (
           <button
@@ -501,7 +508,7 @@ function AlertsSection() {
   const set = (patch: Partial<UserSettings>) => setSettings({ ...settings, ...patch });
   const signedIn = auth === 'signed-in';
   return (
-    <Section title="Alerts" hint="Push notifications on this phone, even when the app is closed.">
+    <Section title="Alerts" summary={settings.alertNightBefore || settings.alertDaylightBuck ? 'On' : 'Off'} hint="Push notifications on this phone, even when the app is closed.">
       {!signedIn && <p className="small muted">Alerts need an account.</p>}
       {signedIn && (
         <>
@@ -561,7 +568,7 @@ function HowIHuntSection() {
   const { settings, setSettings } = useData();
   const set = (patch: Partial<UserSettings>) => setSettings({ ...settings, ...patch });
   return (
-    <Section title="How I hunt" hint="The Top sits ranking, calling plans and coaching tips are tailored to your weapon, methods and experience.">
+    <Section title="How I hunt" summary={`${WEAPONS[settings.deerWeapon].label} · ${settings.callingSkill}`} hint="The Top sits ranking, calling plans and coaching tips are tailored to your weapon, methods and experience.">
       <span className="small">Deer weapon</span>
       <div className="weapon-grid">
         {WEAPON_ORDER.map((w) => (
@@ -634,7 +641,7 @@ function SeasonSection({ lat, lon }: { lat: number | null; lon: number | null })
   const set = (patch: Partial<typeof settings>) => setSettings({ ...settings, ...patch });
   const num = (v: string) => (v === '' ? 0 : Number(v));
   return (
-    <Section title="Season & property" hint="These shape the forecast and the coach: hunting pressure, legal shooting time, how deer respond to calling, and turkey timing.">
+    <Section title="Season & property" summary={settings.stateCode ? (ALL_STATES[settings.stateCode]?.name ?? settings.stateCode) : 'Pick your state'} hint="These shape the forecast and the coach: hunting pressure, legal shooting time, how deer respond to calling, and turkey timing.">
       <SeasonEditor lat={lat} lon={lon} />
       <label className="toggle">
         <input type="checkbox" checked={settings.publicLand} onChange={(e) => set({ publicLand: e.target.checked })} /> I mostly hunt public land (more pressure, especially weekends)
@@ -716,7 +723,7 @@ export function Account({ lat, lon }: { lat: number | null; lon?: number | null 
 
   return (
     <div className="account">
-      <Section title="Account">
+      <Section title="Account" summary={auth === 'signed-in' ? email : 'This phone only'}>
         {auth === 'signed-in' ? (
           <>
             <p className="small">
@@ -757,9 +764,15 @@ export function Account({ lat, lon }: { lat: number | null; lon?: number | null 
         )}
       </Section>
 
+      <HowIHuntSection />
+      <SeasonSection lat={lat} lon={lon ?? null} />
+      <PlacesSection />
+      <StandsSection />
+      <CamerasSection />
+      <AlertsSection />
       <AiUpgradeSection />
 
-      <Section title="Forecast range" hint="The first 16 days use the hourly weather forecast. Later days are scored on sun, moon, solunar, and season.">
+      <Section title="Forecast range" summary={`${settings.weeks} weeks`} hint="The first 16 days use the hourly weather forecast. Later days are scored on sun, moon, solunar, and season.">
         <div className="seg">
           {[2, 4, 6, 8].map((w) => (
             <button key={w} className={settings.weeks === w ? 'active' : ''} onClick={() => setSettings({ ...settings, weeks: w })}>
@@ -769,7 +782,7 @@ export function Account({ lat, lon }: { lat: number | null; lon?: number | null 
         </div>
       </Section>
 
-      <Section title="Rut timing" hint="Set automatically from public breeding data for your state and region. Enter a date only if you know your local peak breeding date better.">
+      <Section title="Rut timing" summary={rut.info ? `${rut.manual ? 'Your date' : rut.info.region}` : null} hint="Set automatically from public breeding data for your state and region. Enter a date only if you know your local peak breeding date better.">
         <RutCard info={rut.info} peak={rut.peak} manual={rut.manual} />
         <label className="field">
           <span>My own peak breeding date (optional)</span>
@@ -787,13 +800,6 @@ export function Account({ lat, lon }: { lat: number | null; lon?: number | null 
         )}
       </Section>
 
-      <HowIHuntSection />
-      <AlertsSection />
-      <SeasonSection lat={lat} lon={lon ?? null} />
-
-      <PlacesSection />
-      <StandsSection />
-      <CamerasSection />
 
       <Section title="How Huntability works">
         <p className="small">

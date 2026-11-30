@@ -67,56 +67,53 @@ export function DayDetail({ day, tz, species, wx, now, stands }: { day: DayForec
         </ul>
       )}
 
-      <div className="grid-2">
-        <div className="card mini">
-          <h3>Weather</h3>
+      <div className="card conditions">
+        <dl className="cond-grid">
           {s ? (
             <>
-              <div className="big">
-                {code!.icon} {Math.round(s.highF)}° / {Math.round(s.lowF)}°
-              </div>
-              <div className="muted small">{code!.label}</div>
-              {day.normal && (
-                <div className="small">
-                  Normal {Math.round(day.normal.highF)}° / {Math.round(day.normal.lowF)}°
-                  {day.tempAnomaly != null && (
-                    <span className={day.tempAnomaly < 0 ? 'cold' : 'warm'}>
-                      {' '}
-                      ({day.tempAnomaly > 0 ? '+' : ''}
-                      {Math.round(day.tempAnomaly)}°)
-                    </span>
-                  )}
-                </div>
-              )}
-              <div className="small">Wind up to {Math.round(s.maxWindMph)} mph</div>
-              <div className="small">
-                Precip {s.precipIn.toFixed(2)}″ ({s.precipProbMax}% max)
-              </div>
-              <div className="small">
-                Pressure {s.pressureChangeHpa >= 0 ? '↑' : '↓'} {Math.abs(hpaToInHg(s.pressureChangeHpa)).toFixed(2)} inHg over the day
-              </div>
+              <dt>{code!.icon} Temp</dt>
+              <dd>
+                {Math.round(s.highF)}° / {Math.round(s.lowF)}°
+                {day.tempAnomaly != null && Math.abs(day.tempAnomaly) >= 2 && (
+                  <span className={day.tempAnomaly < 0 ? 'cold' : 'warm'}>
+                    {' '}
+                    {day.tempAnomaly > 0 ? '+' : ''}
+                    {Math.round(day.tempAnomaly)}° vs normal
+                  </span>
+                )}
+              </dd>
+              <dt>💨 Wind</dt>
+              <dd>up to {Math.round(s.maxWindMph)} mph</dd>
+              <dt>📉 Pressure</dt>
+              <dd>
+                {s.pressureChangeHpa >= 0 ? '↑' : '↓'} {Math.abs(hpaToInHg(s.pressureChangeHpa)).toFixed(2)} inHg
+              </dd>
+              <dt>🌧 Rain</dt>
+              <dd>
+                {s.precipProbMax}%{s.precipIn >= 0.01 ? ` · ${s.precipIn.toFixed(2)}″` : ''}
+              </dd>
             </>
           ) : (
             <>
-              <p className="small muted">This day is beyond the 16-day weather forecast, so it's scored on sun, moon, solunar, and season only.</p>
-              {day.normal && (
-                <div className="small">
-                  Typical: {Math.round(day.normal.highF)}° / {Math.round(day.normal.lowF)}°
-                </div>
-              )}
+              <dt>Weather</dt>
+              <dd className="muted">Beyond the 16-day forecast{day.normal ? ` · typical ${Math.round(day.normal.highF)}°/${Math.round(day.normal.lowF)}°` : ''}</dd>
             </>
           )}
-        </div>
-        <div className="card mini">
-          <h3>Sun & moon</h3>
-          <div className="small">
-            Legal light* {formatTime(legalStart, tz)} – {formatTime(legalEnd, tz)}
-          </div>
+          <dt>🎯 Legal*</dt>
+          <dd>
+            {formatTime(legalStart, tz)} – {formatTime(legalEnd, tz)}
+          </dd>
+          <dt>{day.moon.emoji} Moon</dt>
+          <dd>
+            {day.moon.name} · {Math.round(day.moon.illumination * 100)}%
+          </dd>
+          <dt>⭐ Major</dt>
+          <dd>{majors.map((p) => `${formatTime(p.start, tz)}–${formatTime(p.end, tz)}`).join(', ') || 'none'}</dd>
+        </dl>
+        <details className="more">
+          <summary className="small muted">More: sun, moon times, minor periods{s ? ', conditions' : ''}</summary>
           <div className="small">
             ☀ {formatTime(day.sun.sunrise, tz)} – {formatTime(day.sun.sunset, tz)}
-          </div>
-          <div className="small">
-            {day.moon.emoji} {day.moon.name} · {Math.round(day.moon.illumination * 100)}%
           </div>
           {day.moonEvents
             .filter((e) => e.type === 'rise' || e.type === 'set')
@@ -125,29 +122,20 @@ export function DayDetail({ day, tz, species, wx, now, stands }: { day: DayForec
                 Moon{e.type} {formatTime(e.time, tz)}
               </div>
             ))}
-          <div className="small">
-            <strong>Major:</strong> {majors.map((p) => `${formatTime(p.start, tz)}–${formatTime(p.end, tz)}`).join(', ') || 'none'}
-          </div>
-          <div className="small">
-            <strong>Minor:</strong> {minors.map((p) => `${formatTime(p.start, tz)}–${formatTime(p.end, tz)}`).join(', ') || 'none'}
-          </div>
-        </div>
+          <div className="small">Minor: {minors.map((p) => `${formatTime(p.start, tz)}–${formatTime(p.end, tz)}`).join(', ') || 'none'}</div>
+          {s && <div className="small muted">{code!.label}{day.normal ? ` · normal ${Math.round(day.normal.highF)}°/${Math.round(day.normal.lowF)}°` : ''}</div>}
+        </details>
       </div>
 
-      <div className="card">
-        <h3>{day.phase.name}</h3>
+      <details className="card notes">
+        <summary>
+          <span className="setting-title">{day.phase.name}</span>
+          <span className="setting-summary">{species === 'deer' && primeDir != null ? 'tactics & wind setup' : 'tactics'}</span>
+        </summary>
         <p className="small">{day.phase.note}</p>
-        {species === 'deer' && primeDir != null && (
-          <>
-            <h3>Wind & setup</h3>
-            <p className="small">{windAdvice(primeDir)}</p>
-            <p className="small muted">
-              Thermals: cool morning and evening air sinks and pulls scent downhill. Midday warming lifts it uphill. Factor both into how you approach your stand.
-            </p>
-          </>
-        )}
-        {species === 'turkey' && <p className="small muted">Turkey tip: roost birds the evening before, and set up 100–150 yards from the roost before first light, not under it.</p>}
-      </div>
+        {species === 'deer' && primeDir != null && <p className="small">{windAdvice(primeDir)}</p>}
+        {species === 'turkey' && <p className="small muted">Roost birds the evening before, and set up 100–150 yards from the roost before first light, not under it.</p>}
+      </details>
 
       <div className="card">
         <HourList hours={day.hours} wx={wx} tz={tz} now={now} legalStart={legalStart} legalEnd={legalEnd} />
