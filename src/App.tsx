@@ -215,6 +215,31 @@ function Main() {
           </button>
         </div>
       </header>
+      <nav className="top-nav" aria-label="Sections">
+        {(
+          [
+            ['forecast', '📈', 'Forecast'],
+            ['hunt', '🎯', 'Hunt'],
+            ['bucks', '🦌', 'Bucks'],
+            ['cam', '📷', 'Trail Cam'],
+            ['account', '👤', 'Account'],
+          ] as const
+        ).map(([key, icon, label]) => (
+          <button
+            key={key}
+            className={tab === key ? 'active' : ''}
+            onClick={() => {
+              setTab(key);
+              window.scrollTo({ top: 0 });
+            }}
+          >
+            <span className="nav-icon">{icon}</span>
+            <span>{label}</span>
+            {key === 'cam' && pendingCount > 0 && <span className="badge">{pendingCount}</span>}
+            {key === 'hunt' && huntLive && <span className="badge live">LIVE</span>}
+          </button>
+        ))}
+      </nav>
 
       {dataError && <div className="banner warn">{dataError}</div>}
       {(offline || !online) && (
@@ -323,31 +348,6 @@ function Main() {
       {tab === 'cam' && <TrailCam tz={tz} fc={deerForecast ? { days: deerForecast.days, wx: wxMap, tz, place } : null} />}
       {tab === 'account' && <Account lat={place.lat} lon={place.lon} />}
 
-      <nav className="bottom-nav" aria-label="Sections">
-        {(
-          [
-            ['forecast', '📈', 'Forecast'],
-            ['hunt', '🎯', 'Hunt'],
-            ['bucks', '🦌', 'Bucks'],
-            ['cam', '📷', 'Trail Cam'],
-            ['account', '👤', 'Account'],
-          ] as const
-        ).map(([key, icon, label]) => (
-          <button
-            key={key}
-            className={tab === key ? 'active' : ''}
-            onClick={() => {
-              setTab(key);
-              window.scrollTo({ top: 0 });
-            }}
-          >
-            <span className="nav-icon">{icon}</span>
-            <span>{label}</span>
-            {key === 'cam' && pendingCount > 0 && <span className="badge">{pendingCount}</span>}
-            {key === 'hunt' && huntLive && <span className="badge live">LIVE</span>}
-          </button>
-        ))}
-      </nav>
     </div>
   );
 }

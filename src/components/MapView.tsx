@@ -32,7 +32,7 @@ const TILES: Record<Basemap, { url: string; attribution: string; maxNativeZoom: 
   },
 };
 
-type TapMode = { type: 'stand' } | { type: 'mark'; kind: MarkKind; trackId: string | null } | { type: 'direction'; trackId: string };
+type TapMode = { type: 'stand' } | { type: 'place'; standId: string } | { type: 'aim'; standId: string } | { type: 'mark'; kind: MarkKind; trackId: string | null } | { type: 'direction'; trackId: string };
 
 const esc = (x: string) => x.replace(/[<>&"]/g, '');
 function markIcon(m: Mark, selected: boolean) {
@@ -216,6 +216,18 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
     if (p.type === 'stand') {
       setDraft({ id: newId(), lat, lon, name: '', kind: 'stand', facing: null, isNew: true });
       setPick(null);
+    } else if (p.type === 'place') {
+      const st = rows.stands.find((x) => x.id === p.standId);
+      if (st) save('stands', { ...st, lat: Number(lat.toFixed(6)), lon: Number(lon.toFixed(6)) });
+      setPick(null);
+    } else if (p.type === 'aim') {
+      const st = rows.stands.find((x) => x.id === p.standId);
+      if (st && st.lat != null && st.lon != null) {
+        const f = compass8(bearingDeg(st.lat, st.lon, lat, lon));
+        save('stands', { ...st, facing: f, winds: windsForFacing(f) });
+        if (draft?.id === st.id) setDraft({ ...draft, facing: f });
+      }
+      setPick(null);
     } else if (p.type === 'direction') {
       const hit = rows.marks.find((m) => m.track_id === p.trackId && m.kind === 'hit');
       if (hit) setRunDir(bearingDeg(hit.lat, hit.lon, lat, lon));
@@ -273,6 +285,18 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
     } as Stand;
     await save('stands', stand);
     setDraft(null);
+  };
+
+  const setFacing = (st: Stand, f: Compass8) => save('stands', { ...st, facing: f, winds: windsForFacing(f) });
+  const showStand = (st: Stand) => {
+    if (st.lat == null || st.lon == null) return;
+    map.current?.setView([st.lat, st.lon], Math.max(map.current.getZoom(), 17));
+    el.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+  const tapFor = (mode: TapMode) => {
+    setPick(mode);
+    setDraft(null);
+    el.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
 
   const placeOnMap = (s: Stand) => {
@@ -383,17 +407,19 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
               </button>
             ))}
           </div>
-          <label className="field">
-            <span>Faces (where deer come from)</span>
-            <select className="input" value={draft.facing ?? ''} onChange={(e) => setDraft({ ...draft, facing: (e.target.value || null) as Compass8 | null })}>
-              <option value="">Not set</option>
-              {COMPASS_8.map((d) => (
-                <option key={d} value={d}>
-                  {FACING_NAME[d]}
-                </option>
-              ))}
-            </select>
-          </label>
+          <span className="small">Hunts toward (where deer come from)</span>
+          <div className="dir-grid">
+            {COMPASS_8.map((d) => (
+              <button key={d} className={`btn small ${draft.facing === d ? 'primary' : 'ghost'}`} title={FACING_NAME[d]} onClick={() => setDraft({ ...draft, facing: d })}>
+                {d}
+              </button>
+            ))}
+          </div>
+          {!draft.isNew && (
+            <button className={`btn small ${pick?.type === 'aim' ? 'primary' : ''}`} onClick={() => setPick({ type: 'aim', standId: draft.id })}>
+              {pick?.type === 'aim' ? 'Tap where the stand looks…' : '🎯 Aim on map'}
+            </button>
+          )}
           {draft.facing && <p className="small muted">Best winds: {windsForFacing(draft.facing).join(', ')}. Your scent blows behind you.</p>}
           <p className="small muted">Drag a pin on the map to move it.</p>
           <div className="row">
@@ -473,18 +499,71 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
       )}
 
       {stands.length === 0 && !draft && <p className="small muted">Tap <strong>+ Stand / blind</strong>, then tap the map where it is. Set the direction it faces to see when the wind works.</p>}
-      {unplaced.length > 0 && (
-        <div className="card">
-          <h3>Stands not on the map yet</h3>
-          <p className="small muted">Move the map so the crosshair is on the spot, then tap Place here.</p>
-          {unplaced.map((s) => (
-            <div key={s.id} className="list-row">
-              <span>{s.kind === 'blind' ? '⛺' : '🪜'} {s.name}</span>
-              <button className="btn small" onClick={() => placeOnMap(s)}>
-                Place here
-              </button>
-            </div>
-          ))}
+      {rows.stands.length > 0 && (
+        <div className="card my-stands">
+          <h3>My stands & blinds</h3>
+          {pick?.type === 'place' && <p className="small warn-text">Tap the map where {rows.stands.find((x) => x.id === pick.standId)?.name} is.</p>}
+          {pick?.type === 'aim' && <p className="small warn-text">Tap the spot {rows.stands.find((x) => x.id === pick.standId)?.name} looks toward.</p>}
+          {rows.stands.map((st) => {
+            const placed = st.lat != null && st.lon != null;
+            const ok = placed ? standWindOk(st, windDeg) : null;
+            return (
+              <div key={st.id} className="my-stand">
+                <div className="my-stand-head">
+                  <span>
+                    {st.kind === 'blind' ? '⛺' : '🪜'} <strong>{st.name}</strong>{' '}
+                    {!placed ? <span className="small warn-text">not on map</span> : ok == null ? null : ok ? <span className="small ok-text">✓ wind works</span> : <span className="small warn-text">✗ wrong wind</span>}
+                  </span>
+                  <span className="row">
+                    {placed ? (
+                      <>
+                        <button className="btn small ghost" onClick={() => showStand(st)}>
+                          Show
+                        </button>
+                        <button className={`btn small ${pick?.type === 'place' && pick.standId === st.id ? 'primary' : ''}`} onClick={() => tapFor({ type: 'place', standId: st.id })}>
+                          Move
+                        </button>
+                      </>
+                    ) : (
+                      <button className={`btn small ${pick?.type === 'place' && pick.standId === st.id ? 'primary' : 'primary-outline'}`} onClick={() => tapFor({ type: 'place', standId: st.id })}>
+                        📍 Drop on map
+                      </button>
+                    )}
+                  </span>
+                </div>
+                <div className="my-stand-dir">
+                  <span className="small muted">Hunts toward</span>
+                  <div className="dir-grid">
+                    {COMPASS_8.map((d) => (
+                      <button key={d} className={`btn small ${st.facing === d ? 'primary' : 'ghost'}`} title={FACING_NAME[d]} onClick={() => setFacing(st, d)}>
+                        {d}
+                      </button>
+                    ))}
+                  </div>
+                  {placed && (
+                    <button className={`btn small ghost aim-btn ${pick?.type === 'aim' && pick.standId === st.id ? 'primary' : ''}`} onClick={() => tapFor({ type: 'aim', standId: st.id })}>
+                      🎯 Aim on map
+                    </button>
+                  )}
+                  {st.facing && <span className="small muted">Best winds {windsForFacing(st.facing).join(', ')}</span>}
+                </div>
+              </div>
+            );
+          })}
+          {unplaced.length > 0 && (
+            <p className="small muted">
+              Or move the map so the + crosshair is on the spot and{' '}
+              {unplaced.map((st, i) => (
+                <span key={st.id}>
+                  {i > 0 ? ', ' : ''}
+                  <button className="link" onClick={() => placeOnMap(st)}>
+                    place {st.name} there
+                  </button>
+                </span>
+              ))}
+              .
+            </p>
+          )}
         </div>
       )}
     </section>

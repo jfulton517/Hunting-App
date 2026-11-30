@@ -453,11 +453,49 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
 
   return (
     <div className={`coach live ${red ? 'red-mode' : ''}`}>
+      <CoachTabs
+        value={ltab}
+        onChange={setLtab}
+        tabs={[
+          ['now', 'Now'],
+          ['wind', huntSpecies === 'deer' ? 'Wind' : 'Stands'],
+          ['tips', 'Tips'],
+          ['log', 'Log / End'],
+        ]}
+      />
+
       <div className="live-head">
         <div>
           <div className="phase-label">{advice.phase.label}</div>
-          <div className="small muted">
-            {stand ? stand.name : huntSpecies === 'turkey' ? 'Turkey setup' : 'No stand'} · {now - startedAt < MINUTE ? 'just started' : `${countdown(now - startedAt)} in`}
+          <div className="small muted live-stand">
+            <select
+              className="stand-switch"
+              aria-label="Change stand or blind"
+              value={active.stand_id ?? ''}
+              onChange={async (e) => {
+                const id = e.target.value || null;
+                if (id === active.stand_id) return;
+                saveLocal('coach:stand', id);
+                setStandId(id);
+                await save('hunts', { ...active, stand_id: id, events: [...active.events, { t: Date.now(), kind: 'moved', standId: id }] });
+              }}
+            >
+              <option value="">{huntSpecies === 'turkey' ? 'Turkey setup (no stand)' : 'No stand'}</option>
+              {advice.stands.map((o) => (
+                <option key={o.stand.id} value={o.stand.id}>
+                  {o.stand.kind === 'blind' ? '⛺' : '🪜'} {o.stand.name}
+                  {huntSpecies === 'deer' ? (o.windOk ? ' ✓' : ' ✗ wind') : ''}
+                </option>
+              ))}
+              {rows.stands
+                .filter((x) => !advice.stands.some((o) => o.stand.id === x.id))
+                .map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.kind === 'blind' ? '⛺' : '🪜'} {x.name}
+                  </option>
+                ))}
+            </select>
+            <span> · {now - startedAt < MINUTE ? 'just started' : `${countdown(now - startedAt)} in`}</span>
           </div>
         </div>
         <button className="btn small ghost" onClick={() => setLtab('log')}>
@@ -475,16 +513,6 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
         </div>
       ))}
 
-      <CoachTabs
-        value={ltab}
-        onChange={setLtab}
-        tabs={[
-          ['now', 'Now'],
-          ['wind', huntSpecies === 'deer' ? 'Wind' : 'Stands'],
-          ['tips', 'Tips'],
-          ['log', 'Log / End'],
-        ]}
-      />
 
       {ltab === 'now' && (
       <>
