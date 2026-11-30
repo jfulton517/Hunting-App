@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { AlertScheduler } from './components/AlertScheduler';
+import { HarvestCelebration } from './components/HarvestCelebration';
 import { AuthScreen, NewPasswordForm } from './components/AuthScreen';
 import { BestDays } from './components/BestDays';
 import { DayDetail } from './components/DayDetail';
@@ -265,6 +266,7 @@ function Main() {
         ))}
       </nav>
 
+      <HarvestCelebration tempF={wxMap.get(Math.floor(now / 3600e3) * 3600e3)?.tempF ?? null} />
       {joinMsg && (
         <div className="banner" onClick={() => setJoinMsg(null)}>
           🤝 {joinMsg}

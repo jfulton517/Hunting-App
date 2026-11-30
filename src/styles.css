@@ -2727,3 +2727,79 @@ details.card.notes > summary::after {
 details.card.notes[open] > summary::after {
   transform: rotate(90deg);
 }
+
+/* Harvest celebration */
+.confetti {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 60;
+}
+.harvest-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 12px;
+}
+.harvest-card {
+  width: 100%;
+  max-width: 560px;
+  max-height: 88vh;
+  overflow-y: auto;
+  margin: 0;
+  animation: harvest-up 0.35s ease-out;
+}
+@keyframes harvest-up {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .harvest-card {
+    animation: none;
+  }
+}
+.harvest-hero {
+  text-align: center;
+}
+.harvest-hero h2 {
+  margin: 4px 0 2px;
+  color: var(--accent);
+  font-size: 1.6rem;
+}
+.harvest-emoji {
+  font-size: 3rem;
+  line-height: 1;
+}
+.harvest-urgency {
+  margin: 12px 0 4px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  text-align: center;
+}
+.harvest-urgency.hot {
+  border-color: #e85c46;
+  color: #ff8a75;
+}
+.harvest-urgency.warm {
+  border-color: #e0b341;
+  color: #f0c75e;
+}
+.harvest-section h4 {
+  margin: 12px 0 2px;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+}
+.harvest-section .check.urgent {
+  font-weight: 600;
+}

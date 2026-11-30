@@ -14,6 +14,7 @@ import type { ForecastCtx } from './CameraInsights';
 import { ForecastReport, HuntLog, OUTCOME_LABEL, TallyCounters, useHuntSummary } from './HuntLog';
 import { WeaponTipsCard } from './WeaponTipsCard';
 import { gearList } from '../lib/gear';
+import { celebrateHarvest } from '../lib/celebrate';
 import { SeasonRecap } from './SeasonRecap';
 import { occupiedStands } from '../lib/sharing';
 import { nearestRoost } from '../lib/turkeyScout';
@@ -330,6 +331,7 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
     if (kind === 'saw_buck' || kind === 'saw_target') tally.bucks = (tally.bucks ?? 0) + 1;
     if (kind === 'saw_doe') tally.does = (tally.does ?? 0) + 1;
     await save('hunts', { ...active, tally, events: [...active.events, { t: Date.now(), kind, standId: active.stand_id, ...extra }] });
+    if (kind === 'harvest') celebrateHarvest({ species: huntSpecies, label: stand ? `Logged at ${stand.name}.` : undefined });
   };
   const startHunt = async () => {
     const h: Hunt = { id: newId(), species, stand_id: standId, target_deer_id: species === 'deer' ? targetId : null, started_at: new Date().toISOString(), ended_at: null, events: [], notes: '', hunter: '', tally: {}, outcome: 'none' };
@@ -700,7 +702,15 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
             ))}
           </select>
         </label>
-        <button className="btn block danger-outline" onClick={() => save('hunts', { ...active, ended_at: new Date().toISOString(), notes: endNotes, outcome: outcome !== 'none' ? outcome : active.events.some((e) => e.kind === 'harvest') ? (huntSpecies === 'turkey' ? 'tom' : 'buck') : 'none' })}>
+        <button
+          className="btn block danger-outline"
+          onClick={async () => {
+            const harvestedNow = ['buck', 'doe', 'tom', 'hen'].includes(outcome) && !active.events.some((e) => e.kind === 'harvest');
+            await save('hunts', { ...active, ended_at: new Date().toISOString(), notes: endNotes, outcome: outcome !== 'none' ? outcome : active.events.some((e) => e.kind === 'harvest') ? (huntSpecies === 'turkey' ? 'tom' : 'buck') : 'none' });
+            // Celebrate a harvest recorded at the end (one logged mid-hunt already celebrated).
+            if (harvestedNow) celebrateHarvest({ species: huntSpecies });
+          }}
+        >
           ■ End hunt
         </button>
       </section>

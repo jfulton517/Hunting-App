@@ -8,6 +8,7 @@ import { bearingDeg, destination, distanceM, wedge } from '../lib/geo';
 import { ringYards, WEAPONS } from '../lib/weapons';
 import { saveTopoArea, savedArea } from '../lib/offlineTiles';
 import { occupiedStands } from '../lib/sharing';
+import { celebrateHarvest } from '../lib/celebrate';
 import { getDevicePosition, getPrecisePosition, type Place } from '../lib/location';
 import { placeKey } from '../lib/placeWeather';
 import { scentCone } from '../lib/scentCoach';
@@ -242,7 +243,10 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
       ? { ...existing, lat, lon, t: new Date().toISOString() }
       : { id: newId(), place_id: placeId, track_id: tId, kind, lat: Number(lat.toFixed(6)), lon: Number(lon.toFixed(6)), bearing: null, detail, note: '', t: new Date().toISOString() };
     await save('marks', m);
-    if (kind === 'recovered' && track) await save('tracks', { ...track, status: 'recovered' });
+    if (kind === 'recovered' && track) {
+      await save('tracks', { ...track, status: 'recovered' });
+      if (track.status !== 'recovered') celebrateHarvest({ species: track.species, label: 'Recovered. Great tracking job.' });
+    }
     return m;
   };
 
