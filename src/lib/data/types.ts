@@ -276,6 +276,10 @@ export type MarkKind =
   | 'crossing'
   | 'water'
   | 'parking'
+  | 'roost'
+  | 'gobble'
+  | 'strut'
+  | 'dust'
   | 'other';
 
 export interface Mark extends Base {

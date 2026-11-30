@@ -20,10 +20,15 @@ export const MARK_INFO: Record<MarkKind, { label: string; icon: string; track: b
   crossing: { label: 'Crossing / funnel', icon: '↔️', track: false },
   water: { label: 'Water', icon: '💧', track: false },
   parking: { label: 'Parking / access', icon: '🚙', track: false },
+  roost: { label: 'Turkey roost', icon: '🌲', track: false },
+  gobble: { label: 'Gobble heard (from here)', icon: '📣', track: false },
+  strut: { label: 'Strut zone', icon: '🦃', track: false },
+  dust: { label: 'Dusting / feeding area', icon: '🪶', track: false },
   other: { label: 'Other', icon: '📍', track: false },
 };
 
 export const KEY_SPOTS: MarkKind[] = ['scrape', 'rub', 'bed', 'food', 'trail', 'crossing', 'water', 'parking', 'other'];
+export const TURKEY_SPOTS: MarkKind[] = ['roost', 'gobble', 'strut', 'dust'];
 
 export const EVIDENCE: Record<HitEvidence, { label: string; sign: string; waitMin: number; advice: string }> = {
   heart: { label: 'Heart', sign: 'Bright red blood, often heavy spray; animal bolts hard, low to the ground', waitMin: 30, advice: 'Most heart-shot deer go under 100 yards. Wait 30 minutes, then track quietly.' },

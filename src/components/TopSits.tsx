@@ -53,8 +53,9 @@ export function useTopSits(species: Species, days: DayForecast[], wx: Map<number
         standStats,
         target: target && pattern && pattern.confidence !== 'none' ? { deer: target, pattern } : null,
         horizon,
+        marks: rows.marks,
       }, limit),
-    [species, days, wx, tz, stands, rows.cameras, rows.sightings, rows.deer, rows.hunts, settings, prefs, standStats, target, pattern, limit, horizon],
+    [species, days, wx, tz, stands, rows.cameras, rows.sightings, rows.deer, rows.hunts, rows.marks, settings, prefs, standStats, target, pattern, limit, horizon],
   );
   return { result, stands };
 }

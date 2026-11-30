@@ -9,10 +9,11 @@ import { prefsFromSettings } from '../lib/prefs';
 import { placeKey } from '../lib/placeWeather';
 import { huntingPressure } from '../lib/scoring';
 import { useAppCached, useOnline } from '../lib/useOnline';
-import { compass, hpaToInHg } from '../lib/weather';
+import { compass, compass8, hpaToInHg } from '../lib/weather';
 import type { ForecastCtx } from './CameraInsights';
 import { ForecastReport, HuntLog, OUTCOME_LABEL, TallyCounters, useHuntSummary } from './HuntLog';
 import { WeaponTipsCard } from './WeaponTipsCard';
+import { nearestRoost } from '../lib/turkeyScout';
 import { WindCoach } from './WindCoach';
 import { WindArrow } from './ui';
 
@@ -286,7 +287,13 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
             hunts: rows.hunts.filter((h) => h.ended_at),
             sightings: rows.sightings,
             herd: { density: settings.herdDensity, ratio: settings.buckDoeRatio },
-            roost: settings.roostDir ? { dir: settings.roostDir, yards: settings.roostYards } : null,
+            roost: (() => {
+              // A roost marked (or triangulated from gobbles) on the map beats the general setting.
+              const from = stand && stand.lat != null && stand.lon != null ? { lat: stand.lat, lon: stand.lon } : fc.place;
+              const r = nearestRoost(rows.marks, from.lat, from.lon, now);
+              if (r) return { dir: compass8(r.dirDeg), yards: r.yards };
+              return settings.roostDir ? { dir: settings.roostDir, yards: settings.roostYards } : null;
+            })(),
             profile: {
               weapon: huntSpecies === 'deer' ? settings.deerWeapon : settings.turkeyWeapon,
               methods: huntSpecies === 'deer' ? settings.deerMethods : settings.turkeyMethods,
@@ -297,7 +304,7 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
             pressureNote: huntSpecies === 'deer' ? huntingPressure(now, { ...prefsFromSettings(settings, rows.places.find((p) => placeKey(p) === placeKey(fc.place))?.land), tz: fc.tz }).label : null,
           }
         : null,
-    [fc, day, huntSpecies, now, active, stand, rows.stands, rows.cameras, rows.hunts, rows.sightings, rows.places, settings, targetDeer, pattern, standStats],
+    [fc, day, huntSpecies, now, active, stand, rows.stands, rows.cameras, rows.hunts, rows.sightings, rows.places, rows.marks, settings, targetDeer, pattern, standStats],
   );
   const advice = useMemo(() => (input ? coach(input) : null), [input]);
 

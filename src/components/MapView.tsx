@@ -13,7 +13,8 @@ import { huntability } from '../lib/scoring';
 import { formatDay, formatTime, HOUR } from '../lib/time';
 import { compass, compass8, COMPASS_8, type Compass8, type HourWeather } from '../lib/weather';
 import { FACING_NAME, windsForFacing } from '../lib/wind';
-import { KEY_SPOTS, MARK_INFO, newTrackName, summarizeTrack } from '../lib/tracking';
+import { KEY_SPOTS, MARK_INFO, newTrackName, summarizeTrack, TURKEY_SPOTS } from '../lib/tracking';
+import { gobbleLine, triangulate } from '../lib/turkeyScout';
 import { ShotTracker } from './ShotTracker';
 import { scoreColor } from './ui';
 
@@ -196,6 +197,16 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
         save('marks', { ...m, lat: Number(p.lat.toFixed(6)), lon: Number(p.lng.toFixed(6)) });
       });
     }
+    // Gobble bearings and where they cross (likely roost).
+    for (const m of shown) {
+      const line = m.kind === 'gobble' ? gobbleLine(m) : null;
+      if (line) L.polyline(line, { color: '#c77dff', weight: 2, dashArray: '6 6', interactive: false }).addTo(g);
+    }
+    const tri = triangulate(rows.marks.filter((m) => Date.now() - Date.parse(m.t) < 7 * 86400e3));
+    if (tri) {
+      L.circle([tri.lat, tri.lon], { radius: 60, color: '#c77dff', weight: 2, fillOpacity: 0.12, interactive: false }).addTo(g);
+      L.marker([tri.lat, tri.lon], { icon: L.divIcon({ className: '', html: '<div class="map-tri">🌲 Likely roost</div>', iconSize: [96, 20], iconAnchor: [48, 10] }), interactive: false }).addTo(g);
+    }
     if (track) {
       const sum = summarizeTrack(track, rows.marks);
       if (sum.shooter && sum.hit)
@@ -262,7 +273,8 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
       if (hit) setRunDir(bearingDeg(hit.lat, hit.lon, lat, lon));
       setPick(null);
     } else {
-      addMark(p.kind, lat, lon, p.trackId);
+      // A gobble is marked where you were listening; then pick the direction you heard it.
+      addMark(p.kind, lat, lon, p.trackId).then((m) => p.kind === 'gobble' && setSelMark(m));
       // Keep tapping to drop a series of blood marks.
       if (p.kind !== 'blood') setPick(null);
     }
@@ -399,7 +411,7 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
       </div>
       {spotMenu && (
         <div className="chips wrap spot-menu">
-          {KEY_SPOTS.map((k) => (
+          {(settings.species === 'turkey' ? [...TURKEY_SPOTS, ...KEY_SPOTS] : [...KEY_SPOTS.slice(0, -1), ...TURKEY_SPOTS, 'other' as const]).map((k) => (
             <button key={k} className={pick?.type === 'mark' && pick.kind === k ? 'active' : ''} onClick={() => setPick({ type: 'mark', kind: k, trackId: null })}>
               {MARK_INFO[k].icon} {MARK_INFO[k].label}
             </button>
@@ -513,6 +525,19 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
             {selMark.detail ? ` (${selMark.detail})` : ''}
           </h3>
           <p className="small muted">Marked {formatDay(Date.parse(selMark.t), tz)} {formatTime(Date.parse(selMark.t), tz)}. Drag it on the map to move it.</p>
+          {selMark.kind === 'gobble' && (
+            <>
+              <span className="small">Heard the gobble toward:</span>
+              <div className="dir-grid">
+                {COMPASS_8.map((d) => (
+                  <button key={d} className={`btn small ${selMark.bearing === DEG[d] ? 'primary' : 'ghost'}`} onClick={() => setSelMark({ ...selMark, bearing: DEG[d] })}>
+                    {d}
+                  </button>
+                ))}
+              </div>
+              <p className="small muted">Mark gobbles from two different spots and the app shows where the lines cross: the likely roost.</p>
+            </>
+          )}
           <input className="input" placeholder="Note (e.g. fresh, big rub, hair found)" value={selMark.note} onChange={(e) => setSelMark({ ...selMark, note: e.target.value })} />
           <div className="row">
             <button className="btn primary" onClick={async () => { await save('marks', selMark); setSelMark(null); }}>

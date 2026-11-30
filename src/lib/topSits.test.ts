@@ -125,3 +125,23 @@ describe('bow tips', () => {
     expect(tshot[0]).toMatch(/Head-and-neck shot under 40 yards/);
   });
 });
+
+describe('top sits for spring turkey', () => {
+  it('ranks the setup near a marked roost first in the morning', async () => {
+    const { destination } = await import('./geo');
+    const NOWT = Date.UTC(2027, 3, 12, 9); // Apr 12, 4 AM Central
+    const start = localMidnight(NOWT, TZ) - 2 * DAY;
+    const hours: HourWeather[] = Array.from({ length: 24 * 9 }, (_, i) => ({ time: start + i * HOUR, tempF: 55, humidity: 70, pressureHpa: 1018, windMph: 5, gustMph: 8, windDirDeg: 200, precipIn: 0, precipProb: 0, snowIn: 0, cloudCover: 30, weatherCode: 1 }));
+    const { days } = buildForecast({ lat: LAT, lon: LON, species: 'turkey', weather: { timezone: TZ, hours, fetchedAt: NOWT }, normals: null, days: 7, now: NOWT });
+    const roost: [number, number] = [35.94, -86.18];
+    const near = destination(roost[0], roost[1], 180, 150);
+    const far = destination(roost[0], roost[1], 180, 1500);
+    const ridge: Stand = { id: 'near', name: 'Ridge Blind', place_id: null, lat: near[0], lon: near[1], facing: 'N', winds: ['NW', 'N', 'NE'], kind: 'blind', notes: '' };
+    const bottom: Stand = { id: 'far', name: 'Bottom Blind', place_id: null, lat: far[0], lon: far[1], facing: 'N', winds: ['NW', 'N', 'NE'], kind: 'blind', notes: '' };
+    const marks = [{ id: 'r', place_id: null, track_id: null, kind: 'roost' as const, lat: roost[0], lon: roost[1], bearing: null, detail: null, note: '', t: new Date(NOWT - DAY).toISOString() }];
+    const { sits } = topSits({ species: 'turkey', days, wx: new Map(hours.map((h) => [h.time, h])), tz: TZ, stands: [bottom, ridge], cameras: [], sightings: [], deer: [], hunts: [], settings: { ...DEFAULT_SETTINGS, species: 'turkey' }, prefs: {}, now: NOWT, marks });
+    const am = sits.find((s) => s.window === 'am')!;
+    expect(am.stand?.id).toBe('near');
+    expect(am.reasons.join(' ')).toMatch(/fly-down setup/);
+  });
+});
