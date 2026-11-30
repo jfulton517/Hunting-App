@@ -1,3 +1,4 @@
+import { celebrateHarvest } from '../lib/celebrate';
 import { useEffect, useMemo, useState } from 'react';
 import { rutPeakFor } from '../lib/useRut';
 import { useData } from '../lib/data/store';
@@ -107,6 +108,8 @@ export function useHuntSummary(fc: ForecastCtx | null): { summary: HuntSummary |
   return { summary: results ? summarizeHunts(results) : null, scoring };
 }
 
+const isHarvestOutcome = (o: HuntOutcome | null | undefined) => o === 'buck' || o === 'doe' || o === 'tom' || o === 'hen';
+
 /** Switch a hunt to the other animal, carrying the result over (buck ↔ tom, doe ↔ hen). Counts for both animals are kept. */
 export function switchHuntSpecies(h: Hunt, species: 'deer' | 'turkey'): Hunt {
   if (h.species === species) return h;
@@ -135,6 +138,11 @@ function HuntForm({ hunt, tz, onDone }: { hunt: Hunt; tz: string; onDone: () => 
         if (invalid) return;
         await save('hunts', { ...h, started_at: new Date(s!).toISOString(), ended_at: e ? new Date(e).toISOString() : h.ended_at ?? new Date(s! + 3 * HOUR).toISOString() });
         onDone();
+        // A new harvest (logged now, or added when editing) gets the confetti and meat-care card.
+        if (isHarvestOutcome(h.outcome) && (!exists || h.outcome !== hunt.outcome || h.species !== hunt.species)) {
+          const where = rows.stands.find((x) => x.id === h.stand_id)?.name;
+          celebrateHarvest({ species: h.species, label: [h.hunter?.trim() ? `${h.hunter.trim()}: ${OUTCOME_LABEL[h.outcome!].toLowerCase()}` : OUTCOME_LABEL[h.outcome!], where ? `at ${where}` : ''].filter(Boolean).join(' ') + '.' });
+        }
       }}
     >
       <h3>{exists ? 'Edit hunt' : 'Log a hunt'}</h3>
