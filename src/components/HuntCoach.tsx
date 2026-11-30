@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { coach, scentTips, type CoachAdvice, type CoachInput, type Tip, type TipCategory } from '../lib/coach';
 import { useData } from '../lib/data/store';
 import { newId, type Hunt, type HuntEvent, type HuntEventKind, type HuntOutcome, type HuntTally } from '../lib/data/types';
@@ -13,6 +13,7 @@ import { compass, compass8, hpaToInHg } from '../lib/weather';
 import type { ForecastCtx } from './CameraInsights';
 import { ForecastReport, HuntLog, OUTCOME_LABEL, TallyCounters, useHuntSummary } from './HuntLog';
 import { WeaponTipsCard } from './WeaponTipsCard';
+import { gearList } from '../lib/gear';
 import { nearestRoost } from '../lib/turkeyScout';
 import { WindCoach } from './WindCoach';
 import { WindArrow } from './ui';
@@ -400,7 +401,16 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
             )}
 
             {(() => {
-              const list = [...prep, { category: 'safety' as const, text: 'Harness, lifeline, headlamp, knife, and a charged phone. Tell someone where you will be.' }];
+              const weapon = species === 'deer' ? settings.deerWeapon : settings.turkeyWeapon;
+              const gear = gearList({
+                weapon,
+                species,
+                methods: species === 'deer' ? settings.deerMethods : settings.turkeyMethods,
+                gunSeason: species === 'deer' && !!huntingPressure(now, { ...prefsFromSettings(settings), tz: fc.tz }).label,
+                standKind: stand?.kind ?? null,
+                cold: (fc.wx.get(Math.floor(now / HOUR) * HOUR)?.tempF ?? 60) < 40,
+              });
+              const list = [...gear.map((g) => ({ category: g.group, text: g.text })), ...(species === 'deer' ? prep.map((t) => ({ category: 'Scent' as const, text: t.text })) : [])];
               const n = list.filter((t) => checked[t.text]).length;
               return (
                 <details className="card compact-card checklist">
@@ -410,10 +420,13 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
                       {n}/{list.length} done
                     </span>
                   </summary>
-                  {list.map((t) => (
-                    <label key={t.text} className="check small">
+                  {list.map((t, i) => (
+                    <Fragment key={t.text}>
+                      {(i === 0 || list[i - 1].category !== t.category) && <div className="check-group">{t.category}</div>}
+                      <label className="check small">
                       <input type="checkbox" checked={!!checked[t.text]} onChange={(e) => setChecked({ ...checked, [t.text]: e.target.checked })} /> {t.text}
                     </label>
+                    </Fragment>
                   ))}
                 </details>
               );
