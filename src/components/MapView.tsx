@@ -102,6 +102,7 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
   const [busy, setBusy] = useState(false);
   const [rings, setRings] = useState(false);
   const [measure, setMeasure] = useState<[number, number][]>([]);
+  const turkeyMode = settings.species === 'turkey';
   const ringWeapon = settings.species === 'turkey' ? settings.turkeyWeapon : settings.deerWeapon;
   const ringList = ringYards(ringWeapon, settings.species, settings.maxShotYards);
   const track = rows.tracks.find((x) => x.id === trackId) ?? null;
@@ -156,9 +157,10 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
     const g = layer.current;
     if (!g) return;
     g.clearLayers();
-    const cone = w ? scentCone(w.windDirDeg, w.windMph, w.gustMph) : null;
+    // Turkeys can't smell you: no scent cones or wind checks in turkey mode.
+    const cone = w && !turkeyMode ? scentCone(w.windDirDeg, w.windMph, w.gustMph) : null;
     for (const s of stands) {
-      const ok = standWindOk(s, windDeg);
+      const ok = turkeyMode ? null : standWindOk(s, windDeg);
       const sel = draft?.id === s.id;
       if (cone && windDeg != null)
         L.polygon(wedge(s.lat!, s.lon!, cone.bearing, cone.half, cone.meters), { color: ok === false ? '#e85c46' : '#e8893a', weight: 1, fillOpacity: ok === false ? 0.35 : 0.2, interactive: false }).addTo(g);
@@ -231,7 +233,7 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
       if (cone && windDeg != null) L.polygon(wedge(draft.lat, draft.lon, cone.bearing, cone.half, cone.meters), { color: '#6fb3ff', weight: 1, fillOpacity: 0.2, interactive: false }).addTo(g);
       L.marker([draft.lat, draft.lon], { icon: standIcon({ kind: draft.kind, name: draft.name || 'New' }, draft.facing && windDeg != null ? windsForFacing(draft.facing).includes(compass8(windDeg)) : null, true) }).addTo(g);
     }
-  }, [stands, cameras, w, windDeg, draft, save, rows.marks, track, trackId, selMark, rings, measure, ringList.join(), [...occupied.keys()].join()]);
+  }, [turkeyMode, stands, cameras, w, windDeg, draft, save, rows.marks, track, trackId, selMark, rings, measure, ringList.join(), [...occupied.keys()].join()]);
 
   const placeId = saved?.id ?? null;
 
@@ -494,11 +496,15 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
             )}
           </div>
           <input type="range" min={0} max={hours.length - 1} value={Math.min(idx, hours.length - 1)} onChange={(e) => setIdx(Number(e.target.value))} aria-label="Forecast hour" />
+          {turkeyMode ? (
+            <p className="small muted map-legend">Wind matters for hearing gobbles and how far your calls carry, not scent.</p>
+          ) : (
           <div className="small muted map-legend">
             <span><i className="sw scent" /> Scent cone, wind works</span>
             <span><i className="sw bad" /> Wrong wind</span>
             <span>- - Facing</span>
           </div>
+          )}
         </div>
       )}
 
@@ -625,7 +631,7 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
           {pick?.type === 'aim' && <p className="small warn-text">Tap the spot {rows.stands.find((x) => x.id === pick.standId)?.name} looks toward.</p>}
           {rows.stands.map((st) => {
             const placed = st.lat != null && st.lon != null;
-            const ok = placed ? standWindOk(st, windDeg) : null;
+            const ok = placed && !turkeyMode ? standWindOk(st, windDeg) : null;
             return (
               <div key={st.id} className="my-stand">
                 <div className="my-stand-head">

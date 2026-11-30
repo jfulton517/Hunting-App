@@ -19,6 +19,7 @@ import { SeasonRecap } from './SeasonRecap';
 import { occupiedStands } from '../lib/sharing';
 import { nearestRoost } from '../lib/turkeyScout';
 import { WindCoach } from './WindCoach';
+import { TurkeySetupCard } from './TurkeySetupCard';
 import { WindArrow } from './ui';
 
 const EVENT_LABEL: Record<HuntEventKind, string> = {
@@ -374,23 +375,24 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
               {advice.approach && <p className="small muted">🚶 {advice.approach}</p>}
             </section>
 
-            {species === 'deer' && (
+            {(species === 'deer' || rows.stands.length > 0) && (
               <section className="card compact-card">
-                <h3>Choose your stand</h3>
+                <h3>{species === 'turkey' ? 'Blind or setup (optional)' : 'Choose your stand'}</h3>
                 {rows.stands.length === 0 && <p className="small muted">Add stands on the Forecast → Map, or under Account → Stands & blinds.</p>}
                 {advice.stands.map((o, i) => (
                   <label key={o.stand.id} className={`stand-pick compact ${standId === o.stand.id ? 'active' : ''}`}>
                     <input type="radio" name="stand" checked={standId === o.stand.id} onChange={() => setStandId(o.stand.id)} />
                     <span>
                       <strong>
-                        {o.ok ? '✓' : '✗'} {o.stand.name} {i === 0 && o.ok && !occupied.has(o.stand.id) && <span className="pill phase">Best now</span>}
+                        {species === 'deer' ? (o.ok ? '✓ ' : '✗ ') : ''}
+                        {o.stand.name} {species === 'deer' && i === 0 && o.ok && !occupied.has(o.stand.id) && <span className="pill phase">Best now</span>}
                         {occupied.has(o.stand.id) && <span className="pill partner">🔴 Partner here</span>}
                       </strong>
-                      {(standId === o.stand.id || !o.ok) && <span className={`small ${o.ok ? 'muted' : 'warn-text'}`}>{o.why}</span>}
+                      {species === 'deer' && (standId === o.stand.id || !o.ok) && <span className={`small ${o.ok ? 'muted' : 'warn-text'}`}>{o.why}</span>}
                     </span>
                   </label>
                 ))}
-                {targets.length > 0 && (
+                {species === 'deer' && targets.length > 0 && (
                   <label className="field">
                     <span>Hunting for</span>
                     <select className="input" value={targetId ?? ''} onChange={(e) => setTargetId(e.target.value || null)}>
@@ -448,7 +450,7 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
           </>
         )}
 
-        {ptab === 'wind' && (species === 'deer' ? <WindCoach day={day} wx={fc.wx} tz={fc.tz} place={fc.place} /> : <section className="card"><p className="small">{scentTips('turkey', null).map((t) => t.text).join(' ')}</p></section>)}
+        {ptab === 'wind' && (species === 'deer' ? <WindCoach day={day} wx={fc.wx} tz={fc.tz} place={fc.place} /> : <TurkeySetupCard day={day} wx={fc.wx} place={fc.place} stand={stand} />)}
 
         {ptab === 'tips' && (
           <>
@@ -486,7 +488,7 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
         onChange={setLtab}
         tabs={[
           ['now', 'Now'],
-          ['wind', huntSpecies === 'deer' ? 'Wind' : 'Stands'],
+          ['wind', huntSpecies === 'deer' ? 'Wind' : 'Setup'],
           ['tips', 'Tips'],
           ['log', 'Log / End'],
         ]}
@@ -631,7 +633,7 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
         </section>
       )}
 
-      {ltab === 'wind' && huntSpecies === 'turkey' && <section className="card"><p className="small">{scentTips('turkey', null).map((t) => t.text).join(' ')}</p></section>}
+      {ltab === 'wind' && huntSpecies === 'turkey' && <TurkeySetupCard day={day} wx={fc.wx} place={fc.place} stand={stand} />}
 
       {ltab === 'tips' && (
       <>

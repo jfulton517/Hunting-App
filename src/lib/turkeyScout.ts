@@ -105,3 +105,51 @@ export function gobbleLine(m: Mark): [[number, number], [number, number]] | null
   if (m.bearing == null) return null;
   return [[m.lat, m.lon], destination(m.lat, m.lon, m.bearing, 370)];
 }
+
+export interface TurkeyCamStat {
+  cameraId: string;
+  toms: number;
+  jakes: number;
+  hens: number;
+  total: number;
+  /** Visits by part of the day */
+  bins: { morning: number; midday: number; evening: number };
+  last: number | null;
+}
+
+/**
+ * Turkey visits per camera over the last `days` days. A burst of photos counts once. Part of the
+ * day comes from the photo's sun times when known, otherwise the local clock hour.
+ */
+export function turkeyCamStats(sightings: import('./data/types').Sighting[], now = Date.now(), days = 30, tzOffsetMin = 0): TurkeyCamStat[] {
+  const KINDS = ['tom', 'jake', 'hen', 'poult', 'turkey'];
+  const recent = sightings.filter((s) => s.camera_id && KINDS.includes(s.kind) && s.status === 'confirmed' && now - Date.parse(s.taken_at) < days * DAY);
+  const byCam = new Map<string, TurkeyCamStat>();
+  const sorted = [...recent].sort((a, b) => (a.camera_id ?? '').localeCompare(b.camera_id ?? '') || Date.parse(a.taken_at) - Date.parse(b.taken_at));
+  let prev: (typeof sorted)[number] | null = null;
+  for (const s of sorted) {
+    const t = Date.parse(s.taken_at);
+    if (prev && prev.camera_id === s.camera_id && t - Date.parse(prev.taken_at) <= 10 * 60e3) {
+      prev = s;
+      continue; // same visit
+    }
+    prev = s;
+    let st = byCam.get(s.camera_id!);
+    if (!st) byCam.set(s.camera_id!, (st = { cameraId: s.camera_id!, toms: 0, jakes: 0, hens: 0, total: 0, bins: { morning: 0, midday: 0, evening: 0 }, last: null }));
+    st.total++;
+    if (s.kind === 'tom') st.toms++;
+    else if (s.kind === 'jake') st.jakes++;
+    else if (s.kind === 'hen' || s.kind === 'poult') st.hens++;
+    const minsAfterSunrise = s.weather?.minutesFromSunrise;
+    const hour = new Date(t + tzOffsetMin * 60e3).getUTCHours();
+    const bin = minsAfterSunrise != null ? (minsAfterSunrise < 180 ? 'morning' : (s.weather!.minutesFromSunset ?? 999) < 180 ? 'evening' : 'midday') : hour < 10 ? 'morning' : hour < 15 ? 'midday' : 'evening';
+    st.bins[bin]++;
+    st.last = Math.max(st.last ?? 0, t);
+  }
+  return [...byCam.values()].sort((a, b) => b.toms + b.jakes - (a.toms + a.jakes) || b.total - a.total);
+}
+
+/** Gobbles marked in the last `days` days, newest first. */
+export function recentGobbles(marks: Mark[], now = Date.now(), days = 7): Mark[] {
+  return marks.filter((m) => m.kind === 'gobble' && now - Date.parse(m.t) < days * DAY).sort((a, b) => Date.parse(b.t) - Date.parse(a.t));
+}

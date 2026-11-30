@@ -10,16 +10,8 @@ import { describeConditions, fillConditions } from '../lib/conditions';
 import { Duplicates, useDeletePhotos } from './Duplicates';
 import { EditPhoto } from './EditPhoto';
 import { Lightbox, Photo } from './Photo';
+import { KIND_LABEL, kindOptions, profileSexFor } from '../lib/species';
 
-const KINDS: { value: AnimalKind; label: string }[] = [
-  { value: 'buck', label: 'Buck' },
-  { value: 'doe', label: 'Doe' },
-  { value: 'fawn', label: 'Fawn' },
-  { value: 'turkey', label: 'Turkey' },
-  { value: 'other', label: 'Other animal' },
-  { value: 'none', label: 'Empty / false trigger' },
-  { value: 'unknown', label: 'Not sure' },
-];
 
 const TIME_SOURCE: Record<Sighting['time_source'], string> = {
   exif: 'from the photo file',
@@ -40,9 +32,10 @@ function ReviewCard({ s, tz, onZoom }: { s: Sighting; tz: string; onZoom: (p: st
   const [newDesc, setNewDesc] = useState(ai?.buck_description ?? '');
   const [busy, setBusy] = useState<string | null>(null);
   const camera = rows.cameras.find((c) => c.id === s.camera_id);
-  const candidates = rows.deer.filter((d) => d.status === 'active' && (kind === 'buck' ? d.sex === 'buck' : kind === 'doe' ? d.sex === 'doe' : true));
+  const candidates = rows.deer.filter((d) => d.status === 'active' && (d.sex === profileSexFor(kind)));
   const matched = rows.deer.find((d) => d.id === ai?.match_deer_id);
-  const isDeer = kind === 'buck' || kind === 'doe';
+  const isDeer = profileSexFor(kind) != null;
+  const KINDS = kindOptions(settings.species);
 
   // One tap: confirm with just the animal type (no specific deer), keeping the photo's time.
   const quickTag = async (k: AnimalKind) => {
@@ -66,8 +59,8 @@ function ReviewCard({ s, tz, onZoom }: { s: Sighting; tz: string; onZoom: (p: st
     if (isDeer && deerId === 'new') {
       const d: Deer = {
         id: newId(),
-        name: newName.trim() || `${kind === 'buck' ? 'Buck' : 'Doe'} #${rows.deer.length + 1}`,
-        sex: kind === 'doe' ? 'doe' : 'buck',
+        name: newName.trim() || `${profileSexFor(kind) === 'tom' ? 'Gobbler' : kind === 'buck' ? 'Buck' : 'Doe'} #${rows.deer.length + 1}`,
+        sex: profileSexFor(kind) ?? 'buck',
         description: newDesc,
         points: ai?.points_estimate ?? null,
         age_class: (ai?.age_class ?? 'unknown') as AgeClass,
@@ -176,7 +169,7 @@ function ReviewCard({ s, tz, onZoom }: { s: Sighting; tz: string; onZoom: (p: st
 
       <div className="quick-tags">
         <span className="small muted">Quick tag:</span>
-        {(['buck', 'doe', 'fawn', 'none'] as const).map((k) => (
+        {(settings.species === 'turkey' ? (['tom', 'jake', 'hen', 'none'] as const) : (['buck', 'doe', 'fawn', 'none'] as const)).map((k) => (
           <button key={k} className="btn small" disabled={!!busy} onClick={() => quickTag(k)}>
             {k === 'none' ? 'Empty' : k[0].toUpperCase() + k.slice(1)}
           </button>
@@ -532,7 +525,7 @@ export function TrailCam({ tz, fc }: { tz: string; fc: ForecastCtx | null }) {
               {selecting && <span className="pick">{selected.has(s.id) ? '✓' : ''}</span>}
               <Photo path={s.photo_path} alt={deerName(s.deer_id) ?? s.kind} />
               <figcaption>
-                <strong>{deerName(s.deer_id) ?? KINDS.find((k) => k.value === s.kind)?.label}</strong>
+                <strong>{deerName(s.deer_id) ?? KIND_LABEL[s.kind]}</strong>
                 <span>
                   {formatDay(Date.parse(s.taken_at), tz, { weekday: undefined })} {formatTime(Date.parse(s.taken_at), tz)}
                 </span>

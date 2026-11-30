@@ -27,6 +27,17 @@ Each hour's score is **activity × weather × season** (0–100). Tap any hour t
 - **Days 17–56**: long-range outlook scored from sun, moon, solunar, and rut or season timing only. These are marked as estimates and ranked separately.
 - Temperature normals come from the last 5 years of observations (Open-Meteo archive).
 
+## Deer mode and turkey mode
+
+The 🦌 / 🦃 switch at the top changes the whole app:
+- **Turkey mode** gets its own red accent and turkey-specific screens:
+  - **Gobblers** (replaces Bucks): scouting (roost, gobbles this week, strut zones), named gobblers with beard and spur length and age (jake, 2-year-old, longbeard, estimated from spurs or beard), and turkey activity per camera.
+  - **Trail cam tags:** Tom, Jake, Hen and Poults.
+  - **Hunt → Setup:** a turkey setup card (fly-down time, roost distance and approach, the sun at your back, wind for hearing and calling) in place of the deer scent compass.
+  - **Map:** no scent cones; turkey marks come first.
+  - **Settings:** turkey weapon and calls, and gobbling and roost settings.
+- **Deer mode** keeps Bucks, the scent compass, rut timing, mature-buck settings and buck alerts.
+
 ## Top sits (Forecast tab)
 
 The first thing you see: the **3 best sits this week** for a mature buck (3.5+ years by default) or a spring gobbler, ranked for how you hunt.

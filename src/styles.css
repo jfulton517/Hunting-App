@@ -2803,3 +2803,36 @@ details.card.notes[open] > summary::after {
 .harvest-section .check.urgent {
   font-weight: 600;
 }
+
+/* Deer / turkey mode */
+.mode-switch {
+  display: flex;
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  overflow: hidden;
+}
+.mode-switch button {
+  background: none;
+  border: 0;
+  padding: 6px 10px;
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.45;
+  filter: grayscale(0.6);
+}
+.mode-switch button.active {
+  opacity: 1;
+  filter: none;
+  background: var(--accent);
+}
+/* Turkey mode has its own accent so it feels like its own app */
+.app.mode-turkey {
+  --accent: #e0584a;
+  --accent-ink: #1c0807;
+}
+.setup-line {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0;
+}

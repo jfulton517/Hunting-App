@@ -97,6 +97,9 @@ alter table public.cameras add column if not exists stand_id uuid references pub
 alter table public.stands add column if not exists facing text;
 alter table public.places add column if not exists land text;
 alter table public.places add column if not exists area jsonb;
+-- Named gobblers (turkey mode): beard and spur length, inches
+alter table public.deer add column if not exists beard_in numeric;
+alter table public.deer add column if not exists spur_in numeric;
 alter table public.stands add column if not exists food text;
 alter table public.stands add column if not exists terrain text;
 alter table public.stands add column if not exists bedding text;
