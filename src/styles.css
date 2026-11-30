@@ -2451,3 +2451,8 @@ details.tip-topic[open] > summary::after {
   color: var(--accent);
   margin: 10px 0 0;
 }
+.offline-topo {
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+}

@@ -22,7 +22,7 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
 async function warmOfflineCache() {
   if (!('caches' in window) || !navigator.onLine) return;
   const list: string[] = await (await fetch('./precache.json', { cache: 'no-cache' })).json();
-  const cache = await caches.open('huntcast-v5');
+  const cache = await caches.open('huntcast-v6');
   for (const f of list) {
     const url = new URL('./' + f, location.href).href;
     if (!(await cache.match(url, { ignoreVary: true }))) await cache.add(url);

@@ -1,6 +1,6 @@
 // Offline support for the app itself. Forecast, stands, bucks and hunt logs are saved on the
 // phone by the app; this keeps the app's own files available with no signal.
-const CACHE = 'huntcast-v5';
+const CACHE = 'huntcast-v6';
 // Script tags request files differently from install (CORS / Vary headers); match on URL only.
 const MATCH = { ignoreVary: true };
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
@@ -59,6 +59,15 @@ function fetchWithTimeout(request, ms) {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
+  // Saved USGS topo tiles (Map → Save topo for offline): network first, saved copy with no signal.
+  if (req.method === 'GET' && url.hostname === 'basemap.nationalmap.gov') {
+    e.respondWith(
+      fetchWithTimeout(req, 5000).catch(() =>
+        caches.open('huntcoach-tiles-v1').then((c) => c.match(req.url, MATCH)).then((hit) => hit || Response.error()),
+      ),
+    );
+    return;
+  }
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
 
   // Built files have content hashes in their names and never change: cache first.

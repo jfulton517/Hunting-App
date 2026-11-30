@@ -28,3 +28,15 @@ describe('range rings', () => {
     expect(ringYards('shotgun', 'turkey', 999)).toEqual([20, 30, 40]);
   });
 });
+
+describe('offline topo tiles', () => {
+  it('covers about a mile around the spot at zooms 12-16', async () => {
+    const { tileXY, topoTilesAround } = await import('./offlineTiles');
+    expect(tileXY(35.93, -86.18, 16)).toEqual([17079, 25750]);
+    const urls = topoTilesAround(35.93, -86.18);
+    expect(urls.length).toBeGreaterThan(20);
+    expect(urls.length).toBeLessThan(120);
+    expect(urls.every((u) => u.startsWith('https://basemap.nationalmap.gov/'))).toBe(true);
+    expect(urls.some((u) => u.includes('/tile/16/25750/17079'))).toBe(true);
+  });
+});

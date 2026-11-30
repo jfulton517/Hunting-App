@@ -6,6 +6,7 @@ import { newId, type Mark, type MarkKind, type Stand, type Track } from '../lib/
 import type { DayForecast } from '../lib/forecast';
 import { bearingDeg, destination, distanceM, wedge } from '../lib/geo';
 import { ringYards, WEAPONS } from '../lib/weapons';
+import { saveTopoArea, savedArea } from '../lib/offlineTiles';
 import { getDevicePosition, getPrecisePosition, type Place } from '../lib/location';
 import { placeKey } from '../lib/placeWeather';
 import { scentCone } from '../lib/scentCoach';
@@ -84,7 +85,10 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
   const layer = useRef<L.LayerGroup | null>(null);
   const meLayer = useRef<L.LayerGroup | null>(null);
   const onTapRef = useRef<((lat: number, lon: number) => void) | null>(null);
-  const [basemap, setBasemap] = useState<Basemap>('satellite');
+  // With no signal, start on the topo map (it can be saved for offline use).
+  const [basemap, setBasemap] = useState<Basemap>(() => (typeof navigator !== 'undefined' && !navigator.onLine ? 'topo' : 'satellite'));
+  const [topoSaved, setTopoSaved] = useState(() => savedArea(place.lat, place.lon));
+  const [topoProgress, setTopoProgress] = useState<string | null>(null);
   const [pick, setPick] = useState<TapMode | null>(null);
   const adding = pick != null;
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -420,6 +424,29 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
         </div>
       )}
       {gpsErr && <p className="small error">{gpsErr}</p>}
+      <div className="row wrap offline-topo">
+        <button
+          className="btn small ghost"
+          disabled={!!topoProgress || !navigator.onLine}
+          onClick={async () => {
+            try {
+              setTopoProgress('Starting…');
+              const n = await saveTopoArea(place.lat, place.lon, (d, t) => setTopoProgress(`Saving topo map… ${d}/${t}`));
+              if (n === 0) throw new Error("Couldn't download the topo map. Check your signal and try again.");
+              setTopoSaved({ tiles: n, at: Date.now() });
+              setTopoProgress(null);
+            } catch (e) {
+              setTopoProgress((e as Error).message);
+              setTimeout(() => setTopoProgress(null), 4000);
+            }
+          }}
+        >
+          ⬇ {topoSaved ? 'Update offline topo map' : 'Save topo map for offline'}
+        </button>
+        <span className="small muted">
+          {topoProgress ?? (topoSaved ? `Saved ${new Date(topoSaved.at).toLocaleDateString([], { month: 'short', day: 'numeric' })}: topo works about a mile around here with no signal.` : 'Works with no signal in the woods (about a mile around this spot).')}
+        </span>
+      </div>
       {rings && <p className="small muted map-hint">◎ Range rings for your {WEAPONS[ringWeapon].label.toLowerCase()}: {ringList.join(', ')} yards (yellow = your longest shot). Change it in Account → How I hunt.</p>}
       {pick?.type === 'measure' && (
         <p className="small map-hint">

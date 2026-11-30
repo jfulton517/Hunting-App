@@ -45,6 +45,9 @@ The first thing you see: the **3 best sits this week** for a mature buck (3.5+ y
 - **Wind by hour:** slide through the next 48 hours. A wind badge shows direction and speed, and each stand shows its **scent cone**: wider when the wind is light or gusty, longer when it's strong. Cones are orange when the wind works for that stand and red when it doesn't, and pins are outlined green or red. The hour's Huntability score is shown too.
 - **Drop stands and blinds:** tap **+ Stand / blind**, then tap the map. Name it, choose tree stand or ground blind, and set the direction it faces; the best winds are worked out for you. **Drag** a pin to move it, or **tap** it to edit or delete. Stands saved without a location can be placed at the crosshair.
 - Trail cameras with locations appear too, and 📍 shows where you are.
+- **◎ Range rings** around your stands for your weapon (e.g. 20/30 yd compound, 10/15/18 yd longbow, 100/200/250 yd rifle, 20/30/40 yd turkey shotgun); your longest shot is the yellow ring. **📏 Measure:** tap two points for yards and direction.
+- **Offline topo:** **⬇ Save topo map for offline** stores the USGS topo map about a mile around your spot; with no signal the map opens on topo from the phone.
+- **Turkey scouting:** mark roost trees 🌲, gobbles heard 📣 (where you were listening plus the direction), strut zones 🦃 and dusting/feeding areas 🪶. Two gobbles from different spots are triangulated into a **likely roost**. Turkey Top sits favor setups 80–300 yards from a roost for fly-down, strut zones late morning, and dusting areas in the afternoon, and the live coach uses the nearest roost.
 - **Mark key spots:** scrapes, rubs, beds, food, trails, crossings, water, parking and more. Tap one to add a note, or drag it to move it.
 - **🩸 Track a shot** (shot recovery), step by step, using GPS (📍 Here) or by tapping the map:
   - where you shot from, and where the animal stood (the shot distance is shown in yards)
