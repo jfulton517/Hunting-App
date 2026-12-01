@@ -3334,3 +3334,115 @@ details.sit .sit-rank {
 .add-place-head {
   margin: 18px 2px 8px;
 }
+
+/* Region map: rut / gobbling activity and public land */
+.map-scope {
+  margin-bottom: 10px;
+}
+.map-toolbar.wrap {
+  flex-wrap: wrap;
+}
+.chip-toggles {
+  display: flex;
+  gap: 6px;
+}
+.chip-toggle {
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--muted);
+  border-radius: 3px;
+  padding: 8px 12px;
+  min-height: 40px;
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+.chip-toggle.on {
+  color: var(--text);
+  border-color: var(--accent);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.map.region {
+  height: 58vh;
+  min-height: 340px;
+}
+.activity-overlay {
+  image-rendering: auto;
+}
+.map-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  z-index: 500;
+  background: rgba(11, 12, 11, 0.85);
+  color: var(--text);
+  padding: 6px 12px;
+  border-radius: 3px;
+  font-size: 0.82rem;
+  pointer-events: none;
+}
+.region-time {
+  margin-top: 10px;
+}
+.region-time-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.region-time-head .grow {
+  flex: 1;
+}
+.range {
+  width: 100%;
+  accent-color: var(--accent);
+  margin: 10px 0 2px;
+}
+.region-time-ends {
+  display: flex;
+  justify-content: space-between;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 10px 0 6px;
+}
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.legend-item i,
+.land-unit .swatch {
+  display: inline-block;
+  width: 14px;
+  height: 10px;
+  border-radius: 1px;
+}
+.land-unit .swatch {
+  margin-right: 8px;
+}
+.land-legend {
+  padding: 0 2px;
+}
+.tap-card {
+  margin-top: 10px;
+}
+.land-unit {
+  border-top: 1px solid var(--border);
+  padding: 8px 0;
+}
+/* Keep the menu and status strip above maps (Leaflet panes and controls use z-index 400–1000). */
+.top-nav {
+  z-index: 1100;
+}
+.status-shield {
+  z-index: 1200;
+}
+.coach-tabs {
+  z-index: 1050;
+}

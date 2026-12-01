@@ -1,5 +1,6 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { publicLandLayer } from '../lib/publicLand';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useData } from '../lib/data/store';
 import { newId, type Mark, type MarkKind, type Stand, type Track } from '../lib/data/types';
@@ -89,6 +90,8 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
   const meLayer = useRef<L.LayerGroup | null>(null);
   const onTapRef = useRef<((lat: number, lon: number) => void) | null>(null);
   // With no signal, start on the topo map (it can be saved for offline use).
+  const [showLand, setShowLand] = useState(false);
+  const landLayer = useRef<L.TileLayer | null>(null);
   const [basemap, setBasemap] = useState<Basemap>(() => (typeof navigator !== 'undefined' && !navigator.onLine ? 'topo' : 'satellite'));
   const [topoSaved, setTopoSaved] = useState(() => savedArea(place.lat, place.lon));
   const [topoProgress, setTopoProgress] = useState<string | null>(null);
@@ -151,6 +154,17 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
     const tdef = TILES[basemap];
     tiles.current = L.tileLayer(tdef.url, { attribution: tdef.attribution, maxNativeZoom: tdef.maxNativeZoom, maxZoom: 20 }).addTo(m);
   }, [basemap]);
+
+  // Public land (USGS PAD-US), colored by public access.
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    if (showLand && !landLayer.current) landLayer.current = publicLandLayer().addTo(m);
+    if (!showLand && landLayer.current) {
+      landLayer.current.remove();
+      landLayer.current = null;
+    }
+  }, [showLand]);
 
   // Stands, scent cones, facing lines and cameras for the selected hour.
   useEffect(() => {
@@ -380,6 +394,9 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
             </button>
           ))}
         </div>
+        <button className={`btn small ${showLand ? 'primary' : 'ghost'}`} onClick={() => setShowLand(!showLand)} title="Show public hunting land">
+          Public land
+        </button>
         <button className="btn small ghost" onClick={locate} title="Show my location">
           📍
         </button>
