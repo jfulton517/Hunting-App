@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { coach, scentTips, type CoachAdvice, type CoachInput, type Tip, type TipCategory } from '../lib/coach';
+import { HuntPhotoPicker } from './HuntPhotos';
 import { useData } from '../lib/data/store';
 import { newId, type Hunt, type HuntEvent, type HuntEventKind, type HuntOutcome, type HuntTally } from '../lib/data/types';
 import { load, save as saveLocal } from '../lib/storage';
@@ -248,7 +249,7 @@ function OfflineReady({ fc }: { fc: ForecastCtx }) {
 }
 
 export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
-  const { rows, settings, save, partnerHunts } = useData();
+  const { rows, settings, save, partnerHunts, repo } = useData();
   const species = settings.species;
   const active = rows.hunts.filter((h) => !h.ended_at).sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at))[0] ?? null;
   const now = useNow(active ? 20_000 : 60_000);
@@ -262,6 +263,9 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
   const [ptab, setPtab] = useState<'plan' | 'wind' | 'tips' | 'log'>('plan');
   const [ltab, setLtab] = useState<'now' | 'wind' | 'tips' | 'log'>('now');
   useWakeLock(!!active && keepOn);
+  // Latest live hunt, so a picture that finishes uploading doesn't overwrite newer events.
+  const activeRef = useRef(active);
+  activeRef.current = active;
 
   const online = useOnline();
   // Stands a hunting partner is sitting in right now (shared places).
@@ -694,6 +698,19 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
           Red low-light mode (easier on night vision, less glow)
         </label>
         <textarea className="input" rows={2} placeholder="Notes for this hunt (optional)" value={endNotes} onChange={(e) => setEndNotes(e.target.value)} />
+        <HuntPhotoPicker
+          paths={active.photos ?? []}
+          onAdd={(ps) => {
+            const cur = activeRef.current;
+            if (cur) void save('hunts', { ...cur, photos: [...(cur.photos ?? []), ...ps] });
+          }}
+          onRemove={(p) => {
+            const cur = activeRef.current;
+            if (!cur || !confirm('Remove this picture?')) return;
+            void save('hunts', { ...cur, photos: (cur.photos ?? []).filter((x) => x !== p) });
+            void repo.deletePhoto(p).catch(() => {});
+          }}
+        />
         <label className="field">
           <span>Result</span>
           <select className="input" value={outcome} onChange={(e) => setOutcome(e.target.value as HuntOutcome)}>

@@ -248,6 +248,8 @@ export interface Hunt extends Base {
   hunter?: string;
   tally?: HuntTally;
   outcome?: HuntOutcome;
+  /** Pictures from the hunt: storage paths, like trail-cam photos */
+  photos?: string[];
 }
 
 /** Shot-recovery: one shot and the search that follows it. */
