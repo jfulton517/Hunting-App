@@ -4,7 +4,8 @@ import App from './App';
 import '@fontsource/barlow-condensed/latin-500.css';
 import '@fontsource/barlow-condensed/latin-600.css';
 import '@fontsource/barlow-condensed/latin-700.css';
-import '@fontsource/saira-stencil-one/latin-400.css';
+import '@fontsource/barlow-condensed/latin-700-italic.css';
+import '@fontsource/barlow-condensed/latin-800-italic.css';
 import './styles.css';
 
 createRoot(document.getElementById('root')!).render(
