@@ -3319,3 +3319,18 @@ details.sit .sit-rank {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
+.app:not(.with-nav) {
+  padding-top: calc(var(--safe-top) + 6px);
+}
+.app:not(.with-nav) .app-header {
+  margin-bottom: 12px;
+}
+.list-row.current strong {
+  color: var(--accent);
+}
+.list-row.as-button .pill {
+  margin-left: 8px;
+}
+.add-place-head {
+  margin: 18px 2px 8px;
+}

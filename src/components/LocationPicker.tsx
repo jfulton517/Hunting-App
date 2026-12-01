@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getDevicePosition, reverseGeocode, searchPlaces, type Place, type SearchResult } from '../lib/location';
 
-export function LocationPicker({ onPick, onCancel }: { onPick: (p: Place) => void; onCancel?: () => void }) {
+export function LocationPicker({ onPick, onCancel, autoFocus = false }: { onPick: (p: Place) => void; onCancel?: () => void; autoFocus?: boolean }) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchResult[]>([]);
   const [busy, setBusy] = useState(false);
@@ -50,7 +50,7 @@ export function LocationPicker({ onPick, onCancel }: { onPick: (p: Place) => voi
         placeholder="e.g. Peoria, IL"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        autoFocus={!onCancel ? false : true}
+        autoFocus={autoFocus}
       />
       {results.length > 0 && (
         <ul className="results">
