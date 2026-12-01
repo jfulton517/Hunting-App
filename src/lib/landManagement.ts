@@ -378,7 +378,7 @@ export function tipsFor(profile: LandProfile, species: 'deer' | 'turkey', month:
         ...t,
         months: ms,
         score,
-        leaseNote: profile.role === 'lease' && t.landChange ? 'On a lease: this changes the land, so get the landowner’s OK in writing first.' : null,
+        leaseNote: t.landChange ? 'If you lease the property, get the landowner’s OK in writing before changing the land.' : null,
       };
     })
     .sort((a, b) => b.score - a.score);

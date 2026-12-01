@@ -49,8 +49,7 @@ export function LandPlan({ place, species }: { place: SavedPlace; species: 'deer
       <section className="card">
         <h3>Land plan · {place.name}</h3>
         <p className="small muted">
-          {place.manager === 'lease' ? 'Lease holder' : 'Owner'}
-          {place.acres ? ` · ${place.acres} acres` : ''}
+          {place.acres ? `${place.acres} acres` : 'Acres not set'}
           {place.habitat?.length ? ` · ${place.habitat.map((h) => HABITAT_LABEL[h].toLowerCase()).join(', ')}` : ''}
           {' · '}
           {species === 'turkey' ? 'Managing for wild turkeys' : 'Managing for whitetails'}. Switch 🦌/🦃 at the top for the other.

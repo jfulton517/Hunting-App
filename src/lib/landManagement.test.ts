@@ -23,10 +23,9 @@ describe('land management coach', () => {
     expect(north.months).not.toContain(7);
   });
 
-  it('flags land changes on a lease', () => {
-    const lease = tipsFor({ ...owner, role: 'lease' }, 'deer', 1, 36).find((x) => x.id === 'tsi')!;
-    expect(lease.leaseNote).toMatch(/landowner/);
-    expect(tipsFor(owner, 'deer', 1, 36).find((x) => x.id === 'tsi')!.leaseNote).toBeNull();
+  it('reminds lease holders before changing the land', () => {
+    expect(tipsFor(owner, 'deer', 1, 36).find((x) => x.id === 'tsi')!.leaseNote).toMatch(/landowner/);
+    expect(tipsFor(owner, 'deer', 1, 36).find((x) => x.id === 'pass-young')!.leaseNote).toBeNull();
   });
 
   it('boosts bedding cover when the property lacks thick cover', () => {
