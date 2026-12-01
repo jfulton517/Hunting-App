@@ -1,3 +1,4 @@
+import type { Habitat, ManagerRole } from '../landManagement';
 import type { DateOrder } from '../cameraBrands';
 // Records saved per user (in Supabase when signed in, or on the device otherwise).
 import type { Compass8 } from '../weather';
@@ -24,6 +25,10 @@ export interface SavedPlace extends Base {
   land?: 'public' | 'private' | null;
   /** Public harvest data for the county/unit around this place */
   area?: AreaStats | null;
+  /** You own it or lease it and help manage the land: unlocks the land management coach */
+  manager?: ManagerRole | null;
+  acres?: number | null;
+  habitat?: Habitat[] | null;
 }
 
 export interface Stand extends Base {

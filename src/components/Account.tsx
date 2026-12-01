@@ -1,3 +1,4 @@
+import { HABITAT_LABEL, type Habitat } from '../lib/landManagement';
 import { brandById, CAMERA_BRANDS, DATE_ORDER_LABEL, type DateOrder } from '../lib/cameraBrands';
 import { useEffect, useState } from 'react';
 import { useData } from '../lib/data/store';
@@ -146,6 +147,7 @@ function PlacesSection() {
             {!isMine(p) && <span className="pill">Shared with you</span>}
             <div className="small muted">
               {p.land ? `${p.land === 'public' ? 'Public' : 'Private'} land · ` : ''}
+              {p.manager ? `You manage it${p.acres ? ` · ${p.acres} acres` : ''} · ` : ''}
               {p.lat.toFixed(4)}, {p.lon.toFixed(4)}
               {p.area?.county ? ` · ${p.area.county} County${p.area.season ? ` ${p.area.season}` : ''} harvest data` : ''}
             </div>
@@ -207,6 +209,40 @@ function PlacesSection() {
               </button>
             ))}
           </div>
+          {draft.land !== 'public' && (
+            <>
+              <label className="toggle">
+                <input type="checkbox" checked={!!draft.manager} onChange={(e) => setDraft({ ...draft, manager: e.target.checked ? 'owner' : null })} /> I manage this property
+              </label>
+              <p className="small muted">Adds a Land tab with habitat and management advice for deer and turkeys, season by season.</p>
+              {draft.manager && (
+                <>
+                  <label className="field">
+                    <span>Acres</span>
+                    <input className="input" inputMode="numeric" placeholder="e.g. 120" value={draft.acres ?? ''} onChange={(e) => setDraft({ ...draft, acres: e.target.value.trim() === '' ? null : Math.max(0, Number(e.target.value) || 0) })} />
+                  </label>
+                  <div className="field">
+                    <span>What’s on the property? (tap all that apply)</span>
+                    <div className="chip-toggles wrap">
+                      {(Object.keys(HABITAT_LABEL) as Habitat[]).map((h) => {
+                        const on = draft.habitat?.includes(h) ?? false;
+                        return (
+                          <button
+                            type="button"
+                            key={h}
+                            className={`chip-toggle ${on ? 'on' : ''}`}
+                            onClick={() => setDraft({ ...draft, habitat: on ? (draft.habitat ?? []).filter((x) => x !== h) : [...(draft.habitat ?? []), h] })}
+                          >
+                            {HABITAT_LABEL[h]}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </>
+              )}
+            </>
+          )}
           <div className="row">
             <button className="btn primary">Save</button>
             <button type="button" className="btn ghost" onClick={() => setDraft(null)}>

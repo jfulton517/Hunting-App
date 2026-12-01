@@ -3446,3 +3446,62 @@ details.sit .sit-rank {
 .coach-tabs {
   z-index: 1050;
 }
+.chip-toggles.wrap {
+  flex-wrap: wrap;
+}
+
+/* Land plan */
+.land-tip {
+  border-top: 1px solid var(--border);
+  padding: 8px 0;
+}
+.land-tip > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  list-style: none;
+}
+.land-tip > summary::-webkit-details-marker,
+.land-block > summary::-webkit-details-marker {
+  display: none;
+}
+.land-tip p {
+  margin: 8px 0 0;
+}
+.land-block {
+  border-top: 1px solid var(--border);
+}
+.land-block > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  cursor: pointer;
+  list-style: none;
+}
+.land-block > summary strong {
+  flex: 1;
+  font-family: var(--font-display);
+  letter-spacing: 0.04em;
+  font-size: 1.05rem;
+}
+.land-row {
+  border-top: 1px dashed var(--border);
+  padding: 2px 0 6px 10px;
+}
+.land-row-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  background: none;
+  border: 0;
+  color: var(--text);
+  text-align: left;
+  padding: 8px 0 2px;
+  cursor: pointer;
+}
+.land-row p {
+  margin: 6px 0;
+}

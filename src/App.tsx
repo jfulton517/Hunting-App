@@ -30,12 +30,13 @@ const Bucks = lazy(() => import('./components/Bucks').then((m) => ({ default: m.
 const CompareSpots = lazy(() => import('./components/CompareSpots').then((m) => ({ default: m.CompareSpots })));
 const HuntCoach = lazy(() => import('./components/HuntCoach').then((m) => ({ default: m.HuntCoach })));
 const MapView = lazy(() => import('./components/MapView').then((m) => ({ default: m.MapView })));
+const LandPlan = lazy(() => import('./components/LandPlan').then((m) => ({ default: m.LandPlan })));
 const RegionMap = lazy(() => import('./components/RegionMap').then((m) => ({ default: m.RegionMap })));
 const TrailCam = lazy(() => import('./components/TrailCam').then((m) => ({ default: m.TrailCam })));
 const Loading = () => <div className="banner">Loading…</div>;
 
 type Tab = 'forecast' | 'hunt' | 'bucks' | 'cam' | 'account';
-type ForecastView = 'sits' | 'day' | 'best' | 'compare' | 'map';
+type ForecastView = 'sits' | 'day' | 'best' | 'compare' | 'map' | 'land';
 
 
 
@@ -135,6 +136,10 @@ function Main() {
 
   const { weather, normals, loading, error } = useWeather(place, reloadTick);
   const savedPlace = place ? rows.places.find((p) => placeKey(p) === placeKey(place)) : undefined;
+  // Leave the Land tab when switching to a place you don't manage.
+  useEffect(() => {
+    if (view === 'land' && !savedPlace?.manager) setView('sits');
+  }, [view, savedPlace?.manager]);
   const prefs = useMemo(() => prefsFromSettings(settings, savedPlace?.land), [settings, savedPlace?.land]);
   const rut = useRut(place?.lat ?? null, place?.lon ?? null);
   // Invite links (?join=CODE): join the partner's place once signed in, then reload with it.
@@ -357,7 +362,17 @@ function Main() {
                 <button className={view === 'compare' ? 'active' : ''} onClick={() => setView('compare')}>
                   Spots
                 </button>
+                {savedPlace?.manager && (
+                  <button className={view === 'land' ? 'active' : ''} onClick={() => setView('land')}>
+                    Land
+                  </button>
+                )}
               </div>
+              {view === 'land' && savedPlace?.manager && (
+                <Suspense fallback={<Loading />}>
+                  <LandPlan place={savedPlace} species={species} />
+                </Suspense>
+              )}
               {view === 'sits' && (
                 <TopSits
                   species={species}
