@@ -3283,3 +3283,39 @@ details.sit .sit-rank {
   text-decoration: none;
   padding: 4px 0 0;
 }
+
+/* iPhone status bar (time, signal, battery): iOS blurs whatever is drawn behind it. Keep that
+   strip a plain dark color, start the camo below it, and stop the menu from sliding under it. */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+}
+.status-shield {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--safe-top);
+  background: var(--bg);
+  z-index: 30;
+  pointer-events: none;
+}
+.camo-bg {
+  top: var(--safe-top);
+}
+.app.with-nav {
+  padding-top: calc(var(--safe-top) + 6px);
+}
+.app-header {
+  padding-top: 14px;
+}
+.top-nav {
+  top: var(--safe-top);
+}
+.coach-tabs {
+  top: calc(62px + var(--safe-top));
+}
+.top-nav {
+  background: var(--bg);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}

@@ -222,6 +222,7 @@ function Main() {
   return (
     <div className={`app with-nav mode-${species}`}>
       <div className="camo-bg" aria-hidden />
+      <div className="status-shield" aria-hidden />
       <header className="app-header">
         <button className="place-btn" onClick={() => setPicking(true)} title="Change location">
           <IconWaypoint className="logo" size={26} />
