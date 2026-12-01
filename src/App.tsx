@@ -30,6 +30,7 @@ const Bucks = lazy(() => import('./components/Bucks').then((m) => ({ default: m.
 const CompareSpots = lazy(() => import('./components/CompareSpots').then((m) => ({ default: m.CompareSpots })));
 const HuntCoach = lazy(() => import('./components/HuntCoach').then((m) => ({ default: m.HuntCoach })));
 const MapView = lazy(() => import('./components/MapView').then((m) => ({ default: m.MapView })));
+const RegionMap = lazy(() => import('./components/RegionMap').then((m) => ({ default: m.RegionMap })));
 const TrailCam = lazy(() => import('./components/TrailCam').then((m) => ({ default: m.TrailCam })));
 const Loading = () => <div className="banner">Loading…</div>;
 
@@ -112,6 +113,7 @@ function Main() {
   const [place, setPlace] = useState<Place | null>(() => load<Place | null>('place', null));
   const [tab, setTab] = useState<Tab>('forecast');
   const [view, setView] = useState<ForecastView>('sits');
+  const [mapScope, setMapScope] = useState<'land' | 'region'>('land');
   const [selected, setSelected] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const [openDeer, setOpenDeer] = useState<string | null>(null);
@@ -372,9 +374,19 @@ function Main() {
                 />
               )}
               {view === 'map' && (
-                <Suspense fallback={<Loading />}>
-                  <MapView days={forecast.days} wx={wxMap} tz={tz} place={place} />
-                </Suspense>
+                <>
+                  <div className="seg map-scope">
+                    <button className={mapScope === 'land' ? 'active' : ''} onClick={() => setMapScope('land')}>
+                      My land
+                    </button>
+                    <button className={mapScope === 'region' ? 'active' : ''} onClick={() => setMapScope('region')}>
+                      {species === 'turkey' ? 'Gobbling & public land' : 'Rut & public land'}
+                    </button>
+                  </div>
+                  <Suspense fallback={<Loading />}>
+                    {mapScope === 'land' ? <MapView days={forecast.days} wx={wxMap} tz={tz} place={place} /> : <RegionMap place={place} species={species} />}
+                  </Suspense>
+                </>
               )}
               {view === 'day' && selectedDay && <DayDetail day={selectedDay} tz={tz} species={species} wx={wxMap} now={now} stands={rows.stands} />}
               <Suspense fallback={<Loading />}>
