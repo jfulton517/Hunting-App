@@ -8,6 +8,7 @@ import type { DayForecast } from '../lib/forecast';
 import { bearingDeg, destination, distanceM, wedge } from '../lib/geo';
 import { ringYards, WEAPONS } from '../lib/weapons';
 import { saveTopoArea, savedArea } from '../lib/offlineTiles';
+import { topoTileLayer } from '../lib/topoLayer';
 import { occupiedStands } from '../lib/sharing';
 import { celebrateHarvest } from '../lib/celebrate';
 import { getDevicePosition, getPrecisePosition, type Place } from '../lib/location';
@@ -152,7 +153,8 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
     if (!m) return;
     tiles.current?.remove();
     const tdef = TILES[basemap];
-    tiles.current = L.tileLayer(tdef.url, { attribution: tdef.attribution, maxNativeZoom: tdef.maxNativeZoom, maxZoom: 20 }).addTo(m);
+    const opts = { attribution: tdef.attribution, maxNativeZoom: tdef.maxNativeZoom, maxZoom: 20 };
+    tiles.current = (basemap === 'topo' ? topoTileLayer(tdef.url, opts) : L.tileLayer(tdef.url, opts)).addTo(m);
   }, [basemap]);
 
   // Public land (USGS PAD-US), colored by public access.

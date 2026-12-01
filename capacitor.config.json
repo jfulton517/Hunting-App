@@ -1,0 +1,25 @@
+{
+  "appId": "io.github.jfulton517.huntcoach",
+  "appName": "HuntCoach",
+  "webDir": "dist",
+  "backgroundColor": "#0b0c0b",
+  "ios": {
+    "contentInset": "never",
+    "scheme": "HuntCoach"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 600,
+      "launchAutoHide": true,
+      "backgroundColor": "#0b0c0b",
+      "showSpinner": false
+    },
+    "StatusBar": {
+      "style": "DARK",
+      "overlaysWebView": true
+    },
+    "PushNotifications": {
+      "presentationOptions": ["alert", "sound"]
+    }
+  }
+}
