@@ -1,5 +1,6 @@
 // Partner sharing: invite a hunting partner to one of your places with a code (or link). They
 // see its stands, map marks and who's sitting where, and can add stands and marks there.
+import { publicUrl } from './native';
 import { supabase } from './data/store';
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O or 1/I
@@ -11,7 +12,7 @@ export function newInviteCode(len = 8): string {
 }
 
 export function inviteLink(code: string): string {
-  return `${location.origin}${location.pathname}?join=${encodeURIComponent(code)}`;
+  return `${publicUrl()}?join=${encodeURIComponent(code)}`;
 }
 
 /** The code from a pasted link or a typed code. */

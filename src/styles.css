@@ -3505,3 +3505,28 @@ details.sit .sit-rank {
 .land-row p {
   margin: 6px 0;
 }
+
+/* Account deletion and legal links */
+.delete-account-btn {
+  margin-top: 10px;
+}
+.danger-zone {
+  border-color: var(--score-poor);
+  margin-top: 12px;
+}
+.btn.danger-solid {
+  background: var(--score-poor);
+  border-color: var(--score-poor);
+  color: #fff;
+  font-weight: 700;
+}
+.btn.danger-solid:disabled {
+  opacity: 0.45;
+}
+.legal-links {
+  text-align: center;
+  margin: 18px 0 6px;
+}
+.legal-links a {
+  color: var(--muted);
+}

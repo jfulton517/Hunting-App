@@ -1,3 +1,5 @@
+import { deleteAccount, eraseThisPhone } from '../lib/deleteAccount';
+import { WEB_URL, isNative } from '../lib/native';
 import { HABITAT_LABEL, type Habitat } from '../lib/landManagement';
 import { brandById, CAMERA_BRANDS, DATE_ORDER_LABEL, type DateOrder } from '../lib/cameraBrands';
 import { useEffect, useState } from 'react';
@@ -800,6 +802,57 @@ function SeasonSection({ lat, lon }: { lat: number | null; lon: number | null })
   );
 }
 
+function DeleteAccount({ localOnly = false }: { localOnly?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!open)
+    return (
+      <button className="btn ghost danger small delete-account-btn" onClick={() => setOpen(true)}>
+        {localOnly ? 'Erase everything on this phone' : 'Delete account'}
+      </button>
+    );
+  return (
+    <div className="card danger-zone">
+      <h3>{localOnly ? 'Erase this phone' : 'Delete your account'}</h3>
+      <p className="small">
+        {localOnly
+          ? 'This erases every place, stand, camera, photo, hunt and setting saved on this phone. It can’t be undone.'
+          : 'This permanently deletes your HuntCoach account and everything in it: places, stands, cameras, trail-cam and hunt photos, bucks and gobblers, hunt logs, shot tracks, alerts and shared-place memberships. It can’t be undone.'}
+      </p>
+      <label className="field">
+        <span>Type DELETE to confirm</span>
+        <input className="input" autoCapitalize="characters" value={typed} onChange={(e) => setTyped(e.target.value)} />
+      </label>
+      {error && <p className="small warn-text">{error}</p>}
+      <div className="row">
+        <button
+          className="btn danger-solid"
+          disabled={typed.trim().toUpperCase() !== 'DELETE' || busy}
+          onClick={async () => {
+            setBusy(true);
+            setError(null);
+            try {
+              if (localOnly) await eraseThisPhone();
+              else await deleteAccount();
+              location.reload();
+            } catch (e) {
+              setError((e as Error).message);
+              setBusy(false);
+            }
+          }}
+        >
+          {busy ? 'Deleting…' : localOnly ? 'Erase everything' : 'Delete my account'}
+        </button>
+        <button className="btn ghost" onClick={() => setOpen(false)} disabled={busy}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function Account({ lat, lon }: { lat: number | null; lon?: number | null }) {
   const { auth, email, signOut, settings, setSettings, localCount, importLocal, pendingSync } = useData();
   const [importing, setImporting] = useState<string | null>(null);
@@ -844,9 +897,13 @@ export function Account({ lat, lon }: { lat: number | null; lon?: number | null 
             >
               Sign out
             </button>
+            <DeleteAccount />
           </>
         ) : (
-          <p className="small muted">Accounts aren't switched on yet, so everything is saved on this phone only. AI photo identification also needs accounts. See SETUP.md in the project.</p>
+          <>
+            <p className="small muted">Accounts aren't switched on yet, so everything is saved on this phone only. AI photo identification also needs accounts. See SETUP.md in the project.</p>
+            <DeleteAccount localOnly />
+          </>
         )}
       </Section>
 
@@ -895,6 +952,15 @@ export function Account({ lat, lon }: { lat: number | null; lon?: number | null 
         </p>
         <p className="small muted">Legal shooting hours shown are typical. Always confirm your state's regulations.</p>
       </Section>
+      <p className="legal-links small">
+        <a href={`${isNative() ? WEB_URL : './'}privacy.html`} target="_blank" rel="noreferrer">
+          Privacy policy
+        </a>
+        {' · '}
+        <a href={`${isNative() ? WEB_URL : './'}support.html`} target="_blank" rel="noreferrer">
+          Help & support
+        </a>
+      </p>
     </div>
   );
 }

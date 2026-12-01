@@ -1,3 +1,4 @@
+import { isNative, publicUrl, WEB_URL } from '../lib/native';
 import { useState } from 'react';
 import { supabase } from '../lib/data/store';
 
@@ -21,11 +22,11 @@ export function AuthScreen() {
         const { error } = await sb.auth.signInWithPassword({ email, password });
         if (error) throw error;
       } else if (mode === 'signup') {
-        const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: window.location.href.split('#')[0] } });
+        const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: publicUrl() } });
         if (error) throw error;
         if (!data.session) setMessage({ text: 'Check your email and tap the confirmation link, then sign in here.', error: false });
       } else {
-        const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.href.split('#')[0] });
+        const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: publicUrl() });
         if (error) throw error;
         setMessage({ text: 'If that email has an account, a reset link is on its way.', error: false });
       }
@@ -88,6 +89,13 @@ export function AuthScreen() {
             </button>
           )}
         </div>
+        <p className="small muted auth-legal">
+          By creating an account you agree to how we handle your data in the{' '}
+          <a href={`${isNative() ? WEB_URL : './'}privacy.html`} target="_blank" rel="noreferrer">
+            privacy policy
+          </a>
+          .
+        </p>
       </form>
     </div>
   );

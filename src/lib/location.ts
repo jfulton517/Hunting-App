@@ -1,3 +1,4 @@
+import { isNative } from './native';
 export interface Place {
   lat: number;
   lon: number;
@@ -5,7 +6,22 @@ export interface Place {
   source: 'gps' | 'search';
 }
 
+/** Native GPS in the iPhone app (one permission prompt, better accuracy than the web view's). */
+async function nativePosition(high: boolean, timeout: number, maximumAge: number) {
+  const { Geolocation } = await import('@capacitor/geolocation');
+  let perm = await Geolocation.checkPermissions();
+  if (perm.location !== 'granted') perm = await Geolocation.requestPermissions({ permissions: ['location'] });
+  if (perm.location === 'denied') throw new Error('Location is turned off for HuntCoach. Turn it on in Settings → HuntCoach → Location, or search for a place instead.');
+  const p = await Geolocation.getCurrentPosition({ enableHighAccuracy: high, timeout, maximumAge });
+  return p.coords;
+}
+
 export function getDevicePosition(): Promise<{ lat: number; lon: number }> {
+  if (isNative())
+    return nativePosition(false, 15000, 10 * 60 * 1000).then(
+      (c) => ({ lat: c.latitude, lon: c.longitude }),
+      (e) => Promise.reject(new Error((e as Error).message.includes('Settings') ? (e as Error).message : 'Could not get your location. Try again or search for a place.')),
+    );
   return new Promise((resolve, reject) => {
     if (!('geolocation' in navigator)) return reject(new Error('Location is not available on this device.'));
     navigator.geolocation.getCurrentPosition(
@@ -76,6 +92,11 @@ export async function searchPlaces(query: string, signal?: AbortSignal): Promise
 
 /** A fresh, high-accuracy GPS fix (for marking blood and hit sites while tracking). */
 export function getPrecisePosition(): Promise<{ lat: number; lon: number; accuracy: number }> {
+  if (isNative())
+    return nativePosition(true, 20000, 0).then(
+      (c) => ({ lat: c.latitude, lon: c.longitude, accuracy: c.accuracy }),
+      (e) => Promise.reject(new Error((e as Error).message.includes('Settings') ? (e as Error).message : 'No GPS fix yet. Try again, or tap the map instead.')),
+    );
   return new Promise((resolve, reject) => {
     if (!('geolocation' in navigator)) return reject(new Error('Location is not available on this device.'));
     navigator.geolocation.getCurrentPosition(
