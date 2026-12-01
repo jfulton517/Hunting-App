@@ -1,3 +1,4 @@
+import { HuntPhotoPicker, HuntPhotoStrip } from './HuntPhotos';
 import { celebrateHarvest } from '../lib/celebrate';
 import { useEffect, useMemo, useState } from 'react';
 import { rutPeakFor } from '../lib/useRut';
@@ -120,8 +121,15 @@ export function switchHuntSpecies(h: Hunt, species: 'deer' | 'turkey'): Hunt {
 
 /** Add or edit a hunt: your own past hunts, or another hunter's. */
 function HuntForm({ hunt, tz, onDone }: { hunt: Hunt; tz: string; onDone: () => void }) {
-  const { rows, save, remove } = useData();
-  const [h, setH] = useState<Hunt>({ ...hunt, tally: hunt.tally ?? {}, outcome: hunt.outcome ?? 'none', hunter: hunt.hunter ?? '' });
+  const { rows, save, remove, repo } = useData();
+  const [h, setH] = useState<Hunt>({ ...hunt, tally: hunt.tally ?? {}, outcome: hunt.outcome ?? 'none', hunter: hunt.hunter ?? '', photos: hunt.photos ?? [] });
+  // Pictures uploaded while editing (dropped if you cancel) and saved ones you removed (deleted when you save).
+  const [added, setAdded] = useState<string[]>([]);
+  const [removed, setRemoved] = useState<string[]>([]);
+  const cancel = () => {
+    for (const p of added) void repo.deletePhoto(p).catch(() => {});
+    onDone();
+  };
   const [start, setStart] = useState(epochToLocalInput(Date.parse(hunt.started_at), tz));
   const [end, setEnd] = useState(hunt.ended_at ? epochToLocalInput(Date.parse(hunt.ended_at), tz) : '');
   const exists = rows.hunts.some((x) => x.id === hunt.id);
@@ -137,6 +145,7 @@ function HuntForm({ hunt, tz, onDone }: { hunt: Hunt; tz: string; onDone: () => 
         ev.preventDefault();
         if (invalid) return;
         await save('hunts', { ...h, started_at: new Date(s!).toISOString(), ended_at: e ? new Date(e).toISOString() : h.ended_at ?? new Date(s! + 3 * HOUR).toISOString() });
+        for (const p of removed) void repo.deletePhoto(p).catch(() => {});
         onDone();
         // A new harvest (logged now, or added when editing) gets the confetti and meat-care card.
         if (isHarvestOutcome(h.outcome) && (!exists || h.outcome !== hunt.outcome || h.species !== hunt.species)) {
@@ -193,11 +202,26 @@ function HuntForm({ hunt, tz, onDone }: { hunt: Hunt; tz: string; onDone: () => 
         </select>
       </label>
       <input className="input" placeholder="Notes (optional)" value={h.notes} onChange={(x) => setH({ ...h, notes: x.target.value })} />
+      <span className="small">Pictures</span>
+      <HuntPhotoPicker
+        paths={h.photos ?? []}
+        onAdd={(ps) => {
+          setAdded((a) => [...a, ...ps]);
+          setH((cur) => ({ ...cur, photos: [...(cur.photos ?? []), ...ps] }));
+        }}
+        onRemove={(p) => {
+          setH((cur) => ({ ...cur, photos: (cur.photos ?? []).filter((x) => x !== p) }));
+          if (added.includes(p)) {
+            setAdded((a) => a.filter((x) => x !== p));
+            void repo.deletePhoto(p).catch(() => {});
+          } else setRemoved((r) => [...r, p]);
+        }}
+      />
       <div className="row wrap">
         <button className="btn primary" disabled={invalid}>
           Save
         </button>
-        <button type="button" className="btn ghost" onClick={onDone}>
+        <button type="button" className="btn ghost" onClick={cancel}>
           Cancel
         </button>
         {exists && (
@@ -207,6 +231,7 @@ function HuntForm({ hunt, tz, onDone }: { hunt: Hunt; tz: string; onDone: () => 
             onClick={async () => {
               if (!confirm('Delete this hunt? This can’t be undone.')) return;
               await remove('hunts', hunt.id);
+              for (const p of [...(hunt.photos ?? []), ...added]) void repo.deletePhoto(p).catch(() => {});
               onDone();
             }}
           >
@@ -220,7 +245,7 @@ function HuntForm({ hunt, tz, onDone }: { hunt: Hunt; tz: string; onDone: () => 
 
 /** All hunts on the property (yours and other hunters'), with edit/delete and forecast scores. */
 export function HuntLog({ fc, summary, scoring }: { fc: ForecastCtx; summary: HuntSummary | null; scoring: boolean }) {
-  const { rows, remove, save, settings, isMine } = useData();
+  const { rows, remove, save, settings, isMine, repo } = useData();
   const [editing, setEditing] = useState<Hunt | null>(null);
   const [showAll, setShowAll] = useState(false);
   const [moved, setMoved] = useState<Hunt | null>(null);
@@ -277,6 +302,7 @@ export function HuntLog({ fc, summary, scoring }: { fc: ForecastCtx; summary: Hu
                 {tallyText(h)}
                 {h.outcome && h.outcome !== 'none' ? ` · ${OUTCOME_LABEL[h.outcome]}` : ''}
               </div>
+              <HuntPhotoStrip paths={h.photos ?? []} />
               {isMine(h) && (
                 <button
                   className="link small"
@@ -303,7 +329,9 @@ export function HuntLog({ fc, summary, scoring }: { fc: ForecastCtx; summary: Hu
                 className="btn small ghost danger"
                 aria-label="Delete hunt"
                 onClick={async () => {
-                  if (confirm('Delete this hunt? This can’t be undone.')) await remove('hunts', h.id);
+                  if (!confirm('Delete this hunt? This can’t be undone.')) return;
+                  await remove('hunts', h.id);
+                  for (const p of h.photos ?? []) void repo.deletePhoto(p).catch(() => {});
                 }}
               >
                 🗑

@@ -107,6 +107,8 @@ alter table public.stands add column if not exists access text;
 alter table public.hunts add column if not exists hunter text not null default '';
 alter table public.hunts add column if not exists tally jsonb not null default '{}'::jsonb;
 alter table public.hunts add column if not exists outcome text not null default 'none';
+-- Pictures attached to a hunt log entry (storage paths in the trailcam bucket)
+alter table public.hunts add column if not exists photos jsonb not null default '[]'::jsonb;
 
 create index if not exists sightings_user_deer on public.sightings (user_id, deer_id);
 create index if not exists sightings_user_hash on public.sightings (user_id, photo_hash);
@@ -235,6 +237,10 @@ create policy "own trailcam photos update" on storage.objects for update to auth
   using (bucket_id = 'trailcam' and (storage.foldername(name))[1] = (select auth.uid())::text);
 create policy "own trailcam photos delete" on storage.objects for delete to authenticated
   using (bucket_id = 'trailcam' and (storage.foldername(name))[1] = (select auth.uid())::text);
+-- Hunting partners can view photos on hunts they can already see (the hunts policy decides which).
+drop policy if exists "shared hunt photos read" on storage.objects;
+create policy "shared hunt photos read" on storage.objects for select to authenticated
+  using (bucket_id = 'trailcam' and exists (select 1 from public.hunts h where h.photos ? storage.objects.name));
 -- ---------------------------------------------------------------- partner sharing
 -- An owner shares a hunting place with partners (by invite code). Partners can see the place,
 -- its stands, map marks and shot tracks, and the hunts on its stands (who is sitting where);

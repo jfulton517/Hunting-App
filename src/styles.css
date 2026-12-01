@@ -1,12 +1,14 @@
 :root {
-  --bg: #121810;
-  --surface: #1b2318;
-  --surface-2: #232d1f;
-  --border: #33402d;
-  --text: #e9ecdf;
-  --muted: #9aa58e;
-  --accent: #e8893a;
-  --accent-ink: #1a1206;
+  /* Gear palette: charcoal, slate and stone with one ember accent */
+  --bg: #0b0c0b;
+  --surface: #141615;
+  --surface-2: #1b1e1c;
+  --border: #2a2e2b;
+  --text: #e9e6de;
+  --muted: #8f938b;
+  --accent: #e8662a;
+  --accent-ink: #140803;
+  --brass: #b9ae97;
   --score-excellent: #4fbf5f;
   --score-good: #a9c64a;
   --score-fair: #e0a63a;
@@ -16,7 +18,9 @@
   --effect-bad: #c9573f;
   --cold: #6fb6ff;
   --warm: #ff9a6a;
-  --radius: 14px;
+  --radius: 4px;
+  --font-display: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
   color-scheme: dark;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   font-size: 16px;
@@ -117,7 +121,7 @@ h3 {
 .btn {
   border: 1px solid var(--border);
   background: var(--surface-2);
-  border-radius: 10px;
+  border-radius: 4px;
   padding: 10px 14px;
   cursor: pointer;
   min-height: 44px;
@@ -150,7 +154,7 @@ h3 {
 .input {
   width: 100%;
   padding: 12px;
-  border-radius: 10px;
+  border-radius: 4px;
   border: 1px solid var(--border);
   background: var(--bg);
   color: var(--text);
@@ -175,7 +179,7 @@ h3 {
   display: flex;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 4px;
   padding: 3px;
   gap: 3px;
   margin-bottom: 12px;
@@ -185,7 +189,7 @@ h3 {
   border: none;
   background: transparent;
   padding: 9px 6px;
-  border-radius: 9px;
+  border-radius: 4px;
   cursor: pointer;
   color: var(--muted);
   font-weight: 600;
@@ -232,7 +236,7 @@ h3 {
 
 .banner {
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: 4px;
   background: var(--surface-2);
   border: 1px solid var(--border);
   margin-bottom: 12px;
@@ -349,7 +353,7 @@ h3 {
   display: inline-block;
   font-size: 0.72rem;
   padding: 3px 8px;
-  border-radius: 99px;
+  border-radius: 3px;
   border: 1px solid var(--border);
   color: var(--muted);
 }
@@ -411,7 +415,7 @@ h3 {
   gap: 2px;
   width: 62px;
   padding: 8px 4px;
-  border-radius: 12px;
+  border-radius: 4px;
   border: 1px solid var(--border);
   background: var(--surface);
   cursor: pointer;
@@ -436,7 +440,7 @@ h3 {
   margin-top: 4px;
   min-width: 34px;
   padding: 2px 6px;
-  border-radius: 8px;
+  border-radius: 4px;
   color: #10140e;
   font-weight: 800;
   font-size: 0.9rem;
@@ -511,7 +515,7 @@ h3 {
 }
 .highlights li {
   padding: 8px 12px;
-  border-radius: 10px;
+  border-radius: 4px;
   background: var(--surface);
   border-left: 3px solid;
   font-size: 0.9rem;
@@ -563,7 +567,7 @@ h3 {
 }
 .hour.now {
   background: color-mix(in srgb, var(--accent) 8%, transparent);
-  border-radius: 8px;
+  border-radius: 4px;
 }
 .hour-row {
   display: grid;
@@ -607,14 +611,14 @@ h3 {
 }
 .bar {
   height: 8px;
-  border-radius: 99px;
+  border-radius: 3px;
   background: var(--surface-2);
   overflow: hidden;
   width: 100%;
 }
 .bar-fill {
   height: 100%;
-  border-radius: 99px;
+  border-radius: 3px;
 }
 .hour-detail {
   padding: 2px 4px 12px;
@@ -684,7 +688,7 @@ h3 {
 .cal-cell {
   aspect-ratio: 1;
   border: none;
-  border-radius: 8px;
+  border-radius: 4px;
   color: #10140e;
   display: flex;
   flex-direction: column;
@@ -733,7 +737,7 @@ h3 {
 }
 .stand {
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 4px;
   padding: 10px;
   margin-bottom: 8px;
 }
@@ -751,7 +755,7 @@ h3 {
 .wind-picks button {
   border: 1px solid var(--border);
   background: var(--bg);
-  border-radius: 8px;
+  border-radius: 4px;
   padding: 8px 0;
   font-size: 0.8rem;
   cursor: pointer;
@@ -819,7 +823,7 @@ h3 {
   right: calc(50% - 26px);
   background: var(--accent);
   color: var(--accent-ink);
-  border-radius: 99px;
+  border-radius: 3px;
   font-size: 0.65rem;
   font-weight: 800;
   padding: 1px 6px;
@@ -919,7 +923,7 @@ select.input {
   flex-shrink: 0;
   border: 1px solid var(--border);
   background: var(--surface);
-  border-radius: 99px;
+  border-radius: 3px;
   padding: 6px 12px;
   font-size: 0.8rem;
   cursor: pointer;
@@ -950,7 +954,7 @@ select.input {
 .photo {
   display: block;
   width: 100%;
-  border-radius: 10px;
+  border-radius: 4px;
   background: var(--surface-2);
   object-fit: cover;
 }
@@ -972,7 +976,7 @@ select.input {
 .ai-box {
   margin: 10px 0;
   padding: 10px;
-  border-radius: 10px;
+  border-radius: 4px;
   background: var(--surface-2);
   font-size: 0.88rem;
   display: flex;
@@ -1109,7 +1113,7 @@ select.input {
   gap: 4px;
   text-align: left;
   padding: 12px;
-  border-radius: 12px;
+  border-radius: 4px;
   border: 1px solid var(--border);
   background: var(--bg);
   cursor: pointer;
@@ -1211,7 +1215,7 @@ select.input {
   align-items: flex-start;
   padding: 10px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 4px;
   margin-bottom: 8px;
   cursor: pointer;
 }
@@ -1247,7 +1251,7 @@ select.input {
 }
 .alert {
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: 4px;
   margin-bottom: 8px;
   font-size: 0.92rem;
   border: 1px solid var(--border);
@@ -1401,7 +1405,7 @@ select.input {
   padding: 8px 10px;
   margin-bottom: 8px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 4px;
   background: var(--surface);
   position: sticky;
   top: 4px;
@@ -1566,7 +1570,7 @@ table.report th {
   gap: 4px;
   padding: 8px 10px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 4px;
   background: var(--surface);
   max-width: 220px;
 }
@@ -1894,7 +1898,7 @@ p.turn {
   border: 1px solid var(--border);
   background: var(--surface);
   color: inherit;
-  border-radius: 10px;
+  border-radius: 4px;
   padding: 9px 8px;
   font-size: 0.85rem;
   text-align: left;
@@ -1920,7 +1924,7 @@ p.turn {
   align-items: center;
   padding: 8px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 4px;
 }
 .season-row > select {
   grid-column: 1 / 3;
@@ -1955,7 +1959,7 @@ p.turn {
 }
 .map-wrap {
   position: relative;
-  border-radius: 12px;
+  border-radius: 4px;
   overflow: hidden;
   border: 1px solid var(--border);
 }
@@ -1985,7 +1989,7 @@ p.turn {
   z-index: 500;
   background: rgba(20, 27, 18, 0.85);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 4px;
   padding: 6px 10px;
   text-align: center;
   color: #fff;
@@ -2163,7 +2167,7 @@ p.turn {
   gap: 6px;
   padding: 8px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 4px;
 }
 .track-step.done {
   border-color: rgba(63, 174, 85, 0.6);
@@ -2192,7 +2196,7 @@ p.turn {
 /* Compact Hunt tab */
 .coach-tabs {
   position: sticky;
-  top: 56px;
+  top: 62px;
   z-index: 4;
   margin-bottom: 10px;
   background: var(--bg, #141b12);
@@ -2277,7 +2281,7 @@ details.checklist[open] > summary::after {
   grid-template-rows: auto auto;
   gap: 2px 4px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 4px;
   padding: 6px;
 }
 .coach.live .tally-row > span:first-child {
@@ -2321,7 +2325,7 @@ details.tip-topic > summary > .tip-count {
   min-width: 28px;
   margin-right: 10px;
   padding: 1px 8px;
-  border-radius: 999px;
+  border-radius: 3px;
   background: var(--surface-2, rgba(255, 255, 255, 0.06));
   text-align: center;
   font-variant-numeric: tabular-nums;
@@ -2374,7 +2378,7 @@ details.tip-topic[open] > summary::after {
   background: var(--surface);
   color: var(--text);
   border: 1px solid var(--accent);
-  border-radius: 8px;
+  border-radius: 4px;
   padding: 4px 6px;
   font: inherit;
   font-size: 0.85rem;
@@ -2448,7 +2452,7 @@ details.tip-topic[open] > summary::after {
   color: #fff;
   font-size: 11px;
   font-weight: 700;
-  border-radius: 8px;
+  border-radius: 4px;
   padding: 2px 6px;
   white-space: nowrap;
   text-align: center;
@@ -2482,7 +2486,7 @@ details.tip-topic[open] > summary::after {
   text-align: center;
   padding: 10px;
   border: 2px dashed var(--accent);
-  border-radius: 12px;
+  border-radius: 4px;
   margin: 8px 0;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
@@ -2518,7 +2522,7 @@ details.tip-topic[open] > summary::after {
   align-items: center;
   padding: 8px 4px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 4px;
 }
 .recap-tiles strong {
   font-size: 1.3rem;
@@ -2554,7 +2558,7 @@ details.tip-topic[open] > summary::after {
   height: 8px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 99px;
+  border-radius: 3px;
   overflow: hidden;
 }
 .recap-bar .bar i {
@@ -2621,7 +2625,7 @@ details.setting[open] > summary::after {
 .season-chip {
   margin-left: auto;
   padding: 2px 8px;
-  border-radius: 99px;
+  border-radius: 3px;
   border: 1px solid var(--border);
 }
 .season-chip.ok {
@@ -2795,7 +2799,7 @@ details.card.notes[open] > summary::after {
 .harvest-urgency {
   margin: 12px 0 4px;
   padding: 8px 10px;
-  border-radius: 10px;
+  border-radius: 4px;
   border: 1px solid var(--border);
   text-align: center;
 }
@@ -2822,7 +2826,7 @@ details.card.notes[open] > summary::after {
 .mode-switch {
   display: flex;
   border: 1px solid var(--border);
-  border-radius: 99px;
+  border-radius: 3px;
   overflow: hidden;
 }
 .mode-switch button {
@@ -2849,4 +2853,433 @@ details.card.notes[open] > summary::after {
   display: flex;
   gap: 8px;
   margin: 8px 0;
+}
+
+
+
+/* ================= Gear theme: premium technical hunting gear =================
+   Charcoal, slate and stone with one ember accent; wide-tracked small caps for labels,
+   bold italic caps for headlines and scores, sharp edges and angled buttons. */
+.app.mode-turkey {
+  --accent: #cf4a3a;
+  --accent-ink: #170504;
+}
+body {
+  background:
+    radial-gradient(900px 420px at 50% -180px, rgba(185, 174, 151, 0.06), transparent 70%),
+    var(--bg);
+}
+h2,
+h3,
+h4 {
+  font-family: var(--font-display);
+}
+/* Headlines: bold italic caps */
+h2 {
+  font-size: 1.5rem;
+  font-weight: 800;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+}
+/* Section labels: small, wide-tracked caps in stone */
+h3 {
+  font-size: 0.86rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  color: var(--brass);
+}
+h4 {
+  font-weight: 600;
+  font-size: 1.08rem;
+  letter-spacing: 0.03em;
+}
+.card {
+  border-radius: var(--radius);
+  border-color: var(--border);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.015), transparent 40%), var(--surface);
+}
+/* A short slanted accent bar marks each section */
+.card > h3:first-child::before,
+.card > .section-head > h3::before,
+.card > .collapse-head > h3::before,
+details.card > summary > h3::before {
+  content: '';
+  display: inline-block;
+  width: 14px;
+  height: 3px;
+  margin: 0 10px 3px 0;
+  background: var(--accent);
+  transform: skewX(-30deg);
+}
+
+/* Header: a faint faceted pattern, hairline rule */
+.app-header {
+  position: relative;
+  margin: 0 -16px;
+  padding: 12px 16px 12px;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='90' viewBox='0 0 180 90'%3E%3Cg fill='none' stroke='%23b9ae97' stroke-opacity='0.07' stroke-width='1'%3E%3Cpath d='M0 90 40 30 75 70 110 10 150 55 180 20'/%3E%3Cpath d='M40 30 0 10M40 30 110 10M75 70 110 10M75 70 150 55M110 10 180 20M150 55 180 90M0 90 75 70 120 90'/%3E%3C/g%3E%3C/svg%3E")
+      right top / 180px 90px repeat-x,
+    linear-gradient(180deg, #121413, var(--bg));
+  border-bottom: 1px solid var(--border);
+}
+.app-header::after {
+  content: '';
+  position: absolute;
+  left: 16px;
+  bottom: -1px;
+  width: 48px;
+  height: 2px;
+  background: var(--accent);
+}
+.app-header .logo {
+  color: var(--accent);
+  flex: none;
+}
+.place-btn {
+  gap: 9px;
+}
+.place-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  line-height: 1;
+}
+.place-name {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-style: italic;
+  font-size: 1.45rem;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  max-width: 100%;
+  padding-right: 2px;
+}
+.place-grid {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 0.7rem;
+  letter-spacing: 0.2em;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.place-chev {
+  color: var(--muted);
+  flex: none;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-style: italic;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.header-actions {
+  align-items: center;
+  gap: 6px;
+}
+.header-actions .btn.icon {
+  min-height: 40px;
+  width: 42px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3px;
+  color: var(--text);
+  background: transparent;
+}
+svg.spin {
+  animation: spin 1s linear infinite;
+}
+
+/* Deer / turkey switch */
+.mode-switch {
+  border-radius: 3px;
+  border-color: var(--border);
+  background: rgba(0, 0, 0, 0.35);
+  padding: 2px;
+  gap: 2px;
+}
+.mode-switch button {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 10px 3px;
+  border-radius: 2px;
+  color: var(--muted);
+  font-family: var(--font-display);
+  font-size: 0.6rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  opacity: 0.8;
+  filter: none;
+}
+.mode-switch button.active {
+  opacity: 1;
+  color: var(--accent-ink);
+  background: var(--accent);
+}
+
+/* Main menu: thin line icons, wide-tracked caps, a slim accent line under the active section */
+.top-nav {
+  background: rgba(11, 12, 11, 0.94);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border);
+  padding: 8px 8px 0;
+}
+.top-nav button {
+  font-family: var(--font-display);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  gap: 5px;
+  padding: 2px 0 7px;
+  min-height: 50px;
+  color: var(--muted);
+  border-bottom-width: 2px;
+}
+.top-nav button.active {
+  color: var(--text);
+  font-weight: 700;
+  border-bottom-color: var(--accent);
+}
+.top-nav button.active .nav-icon {
+  color: var(--accent);
+}
+.nav-icon {
+  display: inline-flex;
+  height: 24px;
+}
+.nav-icon svg {
+  stroke-width: 1.5;
+}
+.badge {
+  font-family: var(--font-display);
+  letter-spacing: 0.08em;
+  border-radius: 2px;
+}
+
+/* Tabs and toggles: tracked caps, squared */
+.seg,
+.coach-tabs {
+  border-radius: 3px;
+}
+.seg button,
+.coach-tabs button {
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  border-radius: 2px;
+}
+.seg button.active,
+.coach-tabs button.active {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.btn {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border-radius: 3px;
+}
+.btn.small {
+  font-size: 0.86rem;
+}
+/* Primary actions: bold italic caps on an angled plate */
+.btn.primary {
+  font-weight: 800;
+  font-style: italic;
+  letter-spacing: 0.06em;
+  border-radius: 0;
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  padding-left: 22px;
+  padding-right: 22px;
+}
+.input {
+  border-radius: 3px;
+}
+.pill {
+  font-family: var(--font-display);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  border-radius: 2px;
+}
+
+/* Scores: bold italic numerals */
+.score-badge {
+  border-radius: 2px;
+}
+.score-badge .num,
+.sit-score,
+.rec-score,
+.window-score,
+.map-score,
+.h-score,
+.chip-score,
+.cell-score,
+.cal-score {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-style: italic;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+
+/* Collapsible headers: label left, count right */
+.collapse-head > h3,
+details.checklist > summary > h3 {
+  flex: 1;
+  text-align: left;
+}
+.collapse-head > h3 + .small,
+.collapse-head > h3 + .muted,
+details.checklist > summary > h3 + span {
+  margin-right: 10px;
+}
+/* Rank numbers on Top sits: angled plates */
+details.sit .sit-rank {
+  border-radius: 2px;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 800;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+}
+
+/* Camo: original HuntCoach patterns. Deer mode uses "Timber" (hardwood trunks, bark and fall
+   oak leaves); turkey mode uses "Bottomland" (spring ground cover). Regenerate with
+   node scripts/camo.mjs. Bold in the header, dimmed behind the screens so text stays clear. */
+.app {
+  --camo: url('./assets/camo-timber.svg');
+}
+.app.mode-turkey {
+  --camo: url('./assets/camo-bottomland.svg');
+}
+.camo-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(11, 12, 11, 0.78) 0%, rgba(11, 12, 11, 0.9) 45%, rgba(11, 12, 11, 0.94) 100%),
+    var(--camo) center top / 380px 380px repeat;
+}
+.app-header {
+  background:
+    linear-gradient(180deg, rgba(11, 12, 11, 0.35), rgba(11, 12, 11, 0.62)),
+    var(--camo) left top / 300px 300px repeat;
+}
+.app-header .place-name,
+.app-header .place-grid {
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+}
+.place-grid {
+  color: #c9c4b6;
+}
+
+/* Hunt pictures */
+.hunt-photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 8px;
+  margin: 6px 0 10px;
+}
+.hunt-photo {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: var(--radius);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+}
+.hunt-photo .photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: zoom-in;
+}
+.hunt-photo.add,
+.hunt-photo.adding {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: var(--muted);
+  border-style: dashed;
+  cursor: pointer;
+  font-size: 1.4rem;
+  font-family: var(--font-display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.hunt-photo.add .small {
+  font-size: 0.68rem;
+}
+.hunt-photo-x {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 26px;
+  height: 26px;
+  border-radius: 2px;
+  border: 0;
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
+  font-size: 1.05rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.hunt-photo-strip {
+  display: flex;
+  gap: 6px;
+  margin: 6px 0 2px;
+}
+.hunt-thumb {
+  position: relative;
+  width: 54px;
+  height: 54px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--surface-2);
+  cursor: zoom-in;
+}
+.hunt-thumb .photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  font-size: 0.6rem;
+}
+.hunt-thumb-more {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+.hunt-row .link.small {
+  font-size: 0.8rem;
+  color: var(--muted);
+  text-decoration: none;
+  padding: 4px 0 0;
 }

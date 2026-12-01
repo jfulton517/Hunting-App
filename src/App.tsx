@@ -1,3 +1,4 @@
+import { IconAccount, IconBuck, IconChevron, IconForecast, IconHunt, IconRefresh, IconTrailCam, IconTurkey, IconWaypoint } from './components/Icons';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { AlertScheduler } from './components/AlertScheduler';
 import { HarvestCelebration } from './components/HarvestCelebration';
@@ -192,8 +193,8 @@ function Main() {
     return (
       <div className="app">
         <header className="app-header">
-          <h1>
-            <span className="logo">⌖</span> HuntCoach
+          <h1 className="brand">
+            <IconWaypoint className="logo" size={26} /> HuntCoach
           </h1>
         </header>
         {!place && (
@@ -220,19 +221,27 @@ function Main() {
 
   return (
     <div className={`app with-nav mode-${species}`}>
+      <div className="camo-bg" aria-hidden />
       <header className="app-header">
         <button className="place-btn" onClick={() => setPicking(true)} title="Change location">
-          <span className="logo">⌖</span>
-          <span className="place-name">{place.name}</span>
-          <span className="muted">▾</span>
+          <IconWaypoint className="logo" size={26} />
+          <span className="place-text">
+            <span className="place-name">{place.name}</span>
+            <span className="place-grid">
+              {Math.abs(place.lat).toFixed(3)}°{place.lat >= 0 ? 'N' : 'S'} {Math.abs(place.lon).toFixed(3)}°{place.lon >= 0 ? 'E' : 'W'}
+            </span>
+          </span>
+          <IconChevron className="place-chev" size={16} />
         </button>
         <div className="header-actions">
           <div className="mode-switch" role="group" aria-label="Hunting for">
             <button className={species === 'deer' ? 'active' : ''} onClick={() => setSettings({ ...settings, species: 'deer' })} aria-pressed={species === 'deer'} title="Whitetail deer">
-              🦌
+              <IconBuck size={22} />
+              <span>Deer</span>
             </button>
             <button className={species === 'turkey' ? 'active' : ''} onClick={() => setSettings({ ...settings, species: 'turkey' })} aria-pressed={species === 'turkey'} title="Turkey">
-              🦃
+              <IconTurkey size={22} />
+              <span>Turkey</span>
             </button>
           </div>
           {!savedHere && (
@@ -245,18 +254,18 @@ function Main() {
             </button>
           )}
           <button className="btn ghost icon" onClick={() => setReloadTick((t) => t + 1)} disabled={loading} aria-label="Refresh forecast" title="Refresh">
-            <span className={loading ? 'spin' : ''}>↻</span>
+            <IconRefresh size={20} className={loading ? 'spin' : ''} />
           </button>
         </div>
       </header>
       <nav className="top-nav" aria-label="Sections">
         {(
           [
-            ['forecast', '📈', 'Forecast'],
-            ['hunt', '🎯', 'Hunt'],
-            ['bucks', species === 'turkey' ? '🦃' : '🦌', species === 'turkey' ? 'Gobblers' : 'Bucks'],
-            ['cam', '📷', 'Trail Cam'],
-            ['account', '👤', 'Account'],
+            ['forecast', <IconForecast />, 'Forecast'],
+            ['hunt', <IconHunt />, 'Hunt'],
+            ['bucks', species === 'turkey' ? <IconTurkey /> : <IconBuck />, species === 'turkey' ? 'Gobblers' : 'Bucks'],
+            ['cam', <IconTrailCam />, 'Trail Cam'],
+            ['account', <IconAccount />, 'Account'],
           ] as const
         ).map(([key, icon, label]) => (
           <button
