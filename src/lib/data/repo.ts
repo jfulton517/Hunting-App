@@ -6,6 +6,8 @@ export interface IdentifyRequest {
   tier: Exclude<AiTier, 'off'>;
   sighting: Sighting;
   candidates: { deer: Deer; photoPath: string | null }[];
+  /** Camera brand and how it prints its date strip, so the AI reads it correctly */
+  camera?: { brand: string; stamp: string; date_order: string } | null;
 }
 
 /** Storage backend for a user's records. */
@@ -205,10 +207,11 @@ export function cloudRepo(sb: SupabaseClient, userId: string): Repo {
     async deletePhoto(path) {
       await sb.storage.from(BUCKET).remove([path]);
     },
-    async identify({ tier, sighting, candidates }) {
+    async identify({ tier, sighting, candidates, camera }) {
       const { data, error } = await sb.functions.invoke('identify-deer', {
         body: {
           tier,
+          camera: camera ?? undefined,
           photo_path: sighting.photo_path,
           candidates: candidates.map(({ deer: d, photoPath }) => ({
             id: d.id,

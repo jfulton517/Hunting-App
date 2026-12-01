@@ -1,3 +1,4 @@
+import type { DateOrder } from '../cameraBrands';
 // Records saved per user (in Supabase when signed in, or on the device otherwise).
 import type { Compass8 } from '../weather';
 import type { AreaStats } from '../area';
@@ -54,6 +55,10 @@ export interface Camera extends Base {
   lat: number | null;
   lon: number | null;
   notes: string;
+  /** Camera brand (see cameraBrands.ts): where its date strip is and how it writes dates */
+  brand?: string | null;
+  /** How this camera prints dates, when it differs from the brand's usual format */
+  date_order?: DateOrder | null;
 }
 
 export type FoodType = 'acorns' | 'ag_standing' | 'ag_cut' | 'food_plot' | 'browse' | 'water' | 'none';
@@ -117,7 +122,7 @@ export interface Sighting extends Base {
   camera_id: string | null;
   deer_id: string | null;
   taken_at: string; // ISO timestamp
-  time_source: 'exif' | 'stamp' | 'file' | 'manual';
+  time_source: 'exif' | 'stamp' | 'filename' | 'file' | 'manual';
   photo_path: string | null;
   /** Fingerprint of the original file, used to skip duplicate uploads */
   photo_hash?: string | null;

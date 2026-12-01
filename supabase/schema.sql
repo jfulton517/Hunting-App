@@ -94,6 +94,9 @@ create table if not exists public.hunts (
 alter table public.sightings add column if not exists photo_hash text;
 alter table public.sightings add column if not exists photo_phash text;
 alter table public.cameras add column if not exists stand_id uuid references public.stands on delete set null;
+-- Trail camera brand and the date format it prints, so photos are read correctly
+alter table public.cameras add column if not exists brand text;
+alter table public.cameras add column if not exists date_order text;
 alter table public.stands add column if not exists facing text;
 alter table public.places add column if not exists land text;
 alter table public.places add column if not exists area jsonb;

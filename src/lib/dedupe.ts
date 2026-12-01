@@ -1,7 +1,7 @@
 // Visual duplicate detection for trail-cam photos.
 //
 // Exact file fingerprints (photo_hash) only catch byte-identical files. The same picture
-// saved twice from Strike Force (standard + HD, or re-saved) has different bytes, so we also
+// saved twice from a camera app (standard + HD, or re-saved) has different bytes, so we also
 // keep a perceptual "difference hash": a 64-bit summary of what the image looks like.
 // Near-identical images have hashes a few bits apart; burst shots of a moving deer usually
 // differ more. We only call photos duplicates when they're from the same camera, taken within

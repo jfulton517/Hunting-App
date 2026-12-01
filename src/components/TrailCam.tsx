@@ -1,3 +1,4 @@
+import { brandById, CAMERA_BRANDS } from '../lib/cameraBrands';
 import { useMemo, useState } from 'react';
 import { useData } from '../lib/data/store';
 import { newId, type AgeClass, type AnimalKind, type Deer, type Sighting } from '../lib/data/types';
@@ -16,6 +17,7 @@ import { KIND_LABEL, kindOptions, profileSexFor } from '../lib/species';
 const TIME_SOURCE: Record<Sighting['time_source'], string> = {
   exif: 'from the photo file',
   stamp: "read from the photo's info strip",
+  filename: 'from the file name',
   file: 'from the file date, so please check it',
   manual: 'entered by you',
 };
@@ -114,7 +116,7 @@ function ReviewCard({ s, tz, onZoom }: { s: Sighting; tz: string; onZoom: (p: st
             onClick={async () => {
               setBusy('Analyzing…');
               try {
-                const next = await analyzeSighting(repo, settings.aiTier, s, rows.deer, rows.sightings, tz);
+                const next = await analyzeSighting(repo, settings.aiTier, s, rows.deer, rows.sightings, tz, rows.cameras.find((c) => c.id === s.camera_id));
                 await save('sightings', next);
               } catch (e) {
                 setBusy(`AI failed: ${(e as Error).message}`);
@@ -286,7 +288,7 @@ export function TrailCam({ tz, fc }: { tz: string; fc: ForecastCtx | null }) {
         );
         if (!ok) tier = 'off';
       }
-      const result = await importPhotos({ files: images, cameraId: cameraId || null, tz, repo, aiTier: tier, deer: rows.deer, sightings: rows.sightings, save: (s) => save('sightings', s), onProgress: setProgress });
+      const result = await importPhotos({ files: images, cameraId: cameraId || null, camera: rows.cameras.find((c) => c.id === cameraId) ?? null, tz, repo, aiTier: tier, deer: rows.deer, sightings: rows.sightings, save: (s) => save('sightings', s), onProgress: setProgress });
       setSummary(result);
       // Look up the weather for the new photos right away (free).
       try {
@@ -303,13 +305,15 @@ export function TrailCam({ tz, fc }: { tz: string; fc: ForecastCtx | null }) {
     }
   };
   const deerName = (id: string | null) => rows.deer.find((d) => d.id === id)?.name;
+  const selectedCam = rows.cameras.find((c) => c.id === cameraId) ?? null;
+  const brand = brandById(selectedCam?.brand);
 
   if (!rows.cameras.length)
     return (
       <div>
         <div className="intro">
           <h2>Trail cameras</h2>
-          <p>Add your Strike Force cameras first. Then you can bring in photos and track individual bucks.</p>
+          <p>Add your trail cameras first and pick each one's brand (Browning, Bushnell, Moultrie, SPYPOINT, Tactacam, Stealth Cam and more). Then you can bring in photos and track individual bucks.</p>
         </div>
         <CamerasSection />
       </div>
@@ -331,18 +335,6 @@ export function TrailCam({ tz, fc }: { tz: string; fc: ForecastCtx | null }) {
         }}
       >
         <h3>Add photos</h3>
-        <details className="howto small">
-          <summary>How to get all your photos out of Strike Force</summary>
-          <ol>
-            <li>
-              <strong>On a computer (easiest for lots of photos):</strong> sign in at strikeforcewireless.com, open Photos, use <em>Select All</em> (top right), and download. Then drag the downloaded photos or ZIP file onto this box, or use the buttons below.
-            </li>
-            <li>
-              <strong>On your phone:</strong> in the Strike Force Wireless app, tap <em>Select All</em>, then Share → Save Images. Then tap <em>Choose photos or ZIP</em> here and select them all in your photo library.
-            </li>
-          </ol>
-          <p>Download one camera at a time and pick that camera below, so each photo is filed under the right location. Re-uploading photos you already added is fine, because duplicates are skipped automatically.</p>
-        </details>
         <label className="field">
           <span>Camera these photos are from</span>
           <select className="input" value={cameraId} onChange={(e) => setCameraId(e.target.value)}>
@@ -353,6 +345,33 @@ export function TrailCam({ tz, fc }: { tz: string; fc: ForecastCtx | null }) {
             ))}
           </select>
         </label>
+        {selectedCam && (
+          <label className="field brand-pick">
+            <span>Brand (so the app reads its date strip right)</span>
+            <select className="input" value={selectedCam.brand ?? 'other'} onChange={(e) => save('cameras', { ...selectedCam, brand: e.target.value })}>
+              {CAMERA_BRANDS.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <details className="howto small">
+          <summary>How to get your photos out of {brand.id === 'other' ? 'your camera' : brand.name}</summary>
+          <p>{brand.exportTip}</p>
+          {brand.id === 'browning' && (
+          <ol>
+            <li>
+              <strong>On a computer (easiest for lots of photos):</strong> sign in at strikeforcewireless.com, open Photos, use <em>Select All</em> (top right), and download. Then drag the downloaded photos or ZIP file onto this box, or use the buttons below.
+            </li>
+            <li>
+              <strong>On your phone:</strong> in the Strike Force Wireless app, tap <em>Select All</em>, then Share → Save Images. Then tap <em>Choose photos or ZIP</em> here and select them all in your photo library.
+            </li>
+          </ol>
+          )}
+          <p>Download one camera at a time and pick that camera above, so each photo is filed under the right location. Re-uploading photos you already added is fine, because duplicates are skipped automatically.</p>
+        </details>
         <label className={`btn primary block file-btn ${busy ? 'disabled' : ''}`}>
           {busy ? 'Importing…' : '📷 Choose photos or ZIP'}
           <input
