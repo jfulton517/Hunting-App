@@ -3156,3 +3156,34 @@ details.sit .sit-rank {
   font-weight: 800;
   clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
 }
+
+/* Camo: original HuntCoach patterns. Deer mode uses "Timber" (hardwood trunks, bark and fall
+   oak leaves); turkey mode uses "Bottomland" (spring ground cover). Regenerate with
+   node scripts/camo.mjs. Bold in the header, dimmed behind the screens so text stays clear. */
+.app {
+  --camo: url('./assets/camo-timber.svg');
+}
+.app.mode-turkey {
+  --camo: url('./assets/camo-bottomland.svg');
+}
+.camo-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(11, 12, 11, 0.78) 0%, rgba(11, 12, 11, 0.9) 45%, rgba(11, 12, 11, 0.94) 100%),
+    var(--camo) center top / 380px 380px repeat;
+}
+.app-header {
+  background:
+    linear-gradient(180deg, rgba(11, 12, 11, 0.35), rgba(11, 12, 11, 0.62)),
+    var(--camo) left top / 300px 300px repeat;
+}
+.app-header .place-name,
+.app-header .place-grid {
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+}
+.place-grid {
+  color: #c9c4b6;
+}
