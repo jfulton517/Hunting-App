@@ -190,12 +190,20 @@ function Main() {
   };
 
   if (!place || picking) {
+    const saved = rows.places;
     return (
-      <div className="app">
+      <div className={`app mode-${species}`}>
+        <div className="camo-bg" aria-hidden />
+        <div className="status-shield" aria-hidden />
         <header className="app-header">
           <h1 className="brand">
             <IconWaypoint className="logo" size={26} /> HuntCoach
           </h1>
+          {place && (
+            <button className="btn ghost small" onClick={() => setPicking(false)}>
+              Back
+            </button>
+          )}
         </header>
         {!place && (
           <div className="intro">
@@ -203,18 +211,23 @@ function Main() {
             <p>Hourly 1–10 Huntability scores from weather, wind, barometric pressure, moon phase, solunar periods, and rut or gobbling season. It also ranks the best days up to 8 weeks out and tracks your target bucks on trail cameras.</p>
           </div>
         )}
-        {rows.places.length > 0 && (
+        {saved.length > 0 && (
           <div className="card">
             <h3>My hunting places</h3>
-            {rows.places.map((p) => (
-              <button key={p.id} className="list-row as-button" onClick={() => pickPlace({ lat: p.lat, lon: p.lon, name: p.name, source: 'search' })}>
-                <strong>{p.name}</strong>
-                {p.is_primary && <span className="pill phase">Primary</span>}
-              </button>
-            ))}
+            {saved.map((p) => {
+              const current = !!place && Math.abs(place.lat - p.lat) < 1e-4 && Math.abs(place.lon - p.lon) < 1e-4;
+              return (
+                <button key={p.id} className={`list-row as-button${current ? ' current' : ''}`} onClick={() => pickPlace({ lat: p.lat, lon: p.lon, name: p.name, source: 'search' })}>
+                  <strong>{p.name}</strong>
+                  {current && <span className="pill">Current</span>}
+                  {p.is_primary && <span className="pill phase">Primary</span>}
+                </button>
+              );
+            })}
           </div>
         )}
-        <LocationPicker onPick={pickPlace} onCancel={place ? () => setPicking(false) : undefined} />
+        {saved.length > 0 && <h3 className="add-place-head">Add a new place</h3>}
+        <LocationPicker onPick={pickPlace} onCancel={place ? () => setPicking(false) : undefined} autoFocus={saved.length === 0 && !!place} />
       </div>
     );
   }
@@ -224,7 +237,14 @@ function Main() {
       <div className="camo-bg" aria-hidden />
       <div className="status-shield" aria-hidden />
       <header className="app-header">
-        <button className="place-btn" onClick={() => setPicking(true)} title="Change location">
+        <button
+          className="place-btn"
+          onClick={() => {
+            setPicking(true);
+            window.scrollTo({ top: 0 });
+          }}
+          title="Change location"
+        >
           <IconWaypoint className="logo" size={26} />
           <span className="place-text">
             <span className="place-name">{place.name}</span>
