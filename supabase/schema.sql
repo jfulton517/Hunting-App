@@ -100,6 +100,10 @@ alter table public.cameras add column if not exists date_order text;
 alter table public.stands add column if not exists facing text;
 alter table public.places add column if not exists land text;
 alter table public.places add column if not exists area jsonb;
+-- Owners and lease holders who manage a property: role, size and habitat for the land coach
+alter table public.places add column if not exists manager text;
+alter table public.places add column if not exists acres numeric;
+alter table public.places add column if not exists habitat jsonb;
 -- Named gobblers (turkey mode): beard and spur length, inches
 alter table public.deer add column if not exists beard_in numeric;
 alter table public.deer add column if not exists spur_in numeric;
