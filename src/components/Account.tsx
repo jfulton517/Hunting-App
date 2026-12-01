@@ -1,3 +1,4 @@
+import { brandById, CAMERA_BRANDS, DATE_ORDER_LABEL, type DateOrder } from '../lib/cameraBrands';
 import { useEffect, useState } from 'react';
 import { useData } from '../lib/data/store';
 import { newId, type AiTier, type Camera, type DeerMethod, type SavedPlace, type Stand, type TurkeyMethod, type TurkeyWeapon, type UserSettings } from '../lib/data/types';
@@ -356,12 +357,13 @@ export function CamerasSection() {
   const { rows, save, remove } = useData();
   const [draft, setDraft] = useState<Camera | null>(null);
   return (
-    <Section title="Trail cameras" summary={rows.cameras.length ? `${rows.cameras.length}` : 'None yet'} hint="Add each Strike Force camera and set its location by standing at it and tapping Use my current location.">
+    <Section title="Trail cameras" summary={rows.cameras.length ? `${rows.cameras.length}` : 'None yet'} hint="Add each trail camera, pick its brand so the app reads its photos correctly, and set its location by standing at it and tapping Use my current location.">
       {rows.cameras.map((c) => (
         <div key={c.id} className="list-row">
           <div>
             <strong>{c.name}</strong>
             <div className="small muted">
+              {brandById(c.brand).id !== 'other' ? `${brandById(c.brand).name} · ` : ''}
               {rows.sightings.filter((s) => s.camera_id === c.id).length} photos
               {c.stand_id && rows.stands.find((s) => s.id === c.stand_id) ? ` · hunting spot: ${rows.stands.find((s) => s.id === c.stand_id)!.name}` : ' · no hunting spot'}
               {c.lat == null && ' · no location'}
@@ -382,6 +384,28 @@ export function CamerasSection() {
           }}
         >
           <input className="input" placeholder="Name, e.g. Ridge Scrape Cam" required value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+          <label className="field">
+            <span>Camera brand</span>
+            <select className="input" value={draft.brand ?? 'other'} onChange={(e) => setDraft({ ...draft, brand: e.target.value })}>
+              {CAMERA_BRANDS.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+            <span className="small muted">{brandById(draft.brand).models}. Tells the app where this camera prints the date, time and temperature.</span>
+          </label>
+          <label className="field">
+            <span>Date format on its photos</span>
+            <select className="input" value={draft.date_order ?? 'auto'} onChange={(e) => setDraft({ ...draft, date_order: e.target.value as DateOrder })}>
+              {(Object.keys(DATE_ORDER_LABEL) as DateOrder[]).map((k) => (
+                <option key={k} value={k}>
+                  {k === 'auto' ? `Automatic${brandById(draft.brand).dateOrder !== 'auto' ? ` (${DATE_ORDER_LABEL[brandById(draft.brand).dateOrder].split(' (')[0]})` : ''}` : DATE_ORDER_LABEL[k]}
+                </option>
+              ))}
+            </select>
+            <span className="small muted">Change this only if photo dates come out wrong (for example, a camera set to day/month/year).</span>
+          </label>
           <label className="field">
             <span>Hunting spot (stand or blind) this camera watches</span>
             <select className="input" value={draft.stand_id ?? ''} onChange={(e) => setDraft({ ...draft, stand_id: e.target.value || null })}>
@@ -409,7 +433,7 @@ export function CamerasSection() {
           </div>
         </form>
       ) : (
-        <button className="btn block" onClick={() => setDraft({ id: newId(), name: '', place_id: rows.places.find((p) => p.is_primary)?.id ?? null, lat: null, lon: null, notes: '' })}>
+        <button className="btn block" onClick={() => setDraft({ id: newId(), name: '', place_id: rows.places.find((p) => p.is_primary)?.id ?? null, lat: null, lon: null, notes: '', brand: rows.cameras[rows.cameras.length - 1]?.brand ?? 'other', date_order: 'auto' })}>
           + Add trail camera
         </button>
       )}

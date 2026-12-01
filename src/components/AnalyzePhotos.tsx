@@ -1,3 +1,4 @@
+import { stampProfile } from '../lib/cameraBrands';
 import { useState } from 'react';
 import { fillConditions } from '../lib/conditions';
 import { useData } from '../lib/data/store';
@@ -32,7 +33,8 @@ export function AnalyzePhotos({ tz, fallback }: { tz: string; fallback: { lat: n
         try {
           const url = await repo.photoUrl(s.photo_path!);
           const blob = url ? await (await fetch(url)).blob() : null;
-          const r = blob ? await readStamp(blob) : null;
+          const cam = rows.cameras.find((c) => c.id === s.camera_id);
+          const r = blob ? await readStamp(blob, Date.now(), stampProfile(cam)) : null;
           const t = r ? zonedToEpoch(r.local, tz) : null;
           if (t) {
             const f: Sighting = { ...s, taken_at: new Date(t).toISOString(), time_source: 'stamp', weather: null };

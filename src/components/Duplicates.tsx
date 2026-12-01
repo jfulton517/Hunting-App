@@ -20,7 +20,7 @@ export function useDeletePhotos() {
 
 /**
  * Finds the same picture saved more than once (even when the files differ, like standard + HD
- * copies from Strike Force), shows them side by side, and removes the extra copies.
+ * copies from a cellular camera app), shows them side by side, and removes the extra copies.
  */
 export function Duplicates({ tz }: { tz: string }) {
   const { rows, repo, saveMany } = useData();
@@ -81,7 +81,7 @@ export function Duplicates({ tz }: { tz: string }) {
       <h3>Duplicate photos (optional)</h3>
       {!checked && (
         <>
-          <p className="small muted">You don't need to delete anything: several photos from one walk past the camera already count as one sighting in patterns and recommendations. Use this only to clear out copies of the same picture (for example, a standard and an HD copy from Strike Force).</p>
+          <p className="small muted">You don't need to delete anything: several photos from one walk past the camera already count as one sighting in patterns and recommendations. Use this only to clear out copies of the same picture (for example, a standard and an HD copy downloaded from your camera’s app).</p>
           <button className="btn block" disabled={busy || rows.sightings.length < 2} onClick={scan}>
             {busy ? 'Checking…' : '🔍 Find duplicate photos'}
           </button>

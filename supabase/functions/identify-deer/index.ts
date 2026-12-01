@@ -57,14 +57,14 @@ const RESULT_SCHEMA = {
   additionalProperties: false,
 };
 
-const SYSTEM = `You help a deer hunter catalog trail-camera photos from Browning cameras.
+const SYSTEM = `You help a deer hunter catalog trail-camera photos from any brand of trail camera (Browning, Bushnell, Moultrie, SPYPOINT, Tactacam Reveal, Stealth Cam, Wildgame, Cuddeback, Muddy, Covert, Reconyx and others).
 For the photo to analyze:
 - Identify the main animal: buck (antlered deer), doe, fawn, turkey, other, or none (empty frame, false trigger).
 - For a buck, describe the antlers precisely enough to recognize him again: frame shape, estimated points, brow tines, G2/G3 length, kickers, split or broken tines, drop tines, spread relative to the ears; plus body features (age class from body shape, scars, ear notches).
 - For a buck, estimate age in years from body (not antlers): 1.5 (lanky, thin neck, legs look long), 2.5 (filling out, waist still tucked), 3.5 (muscled chest and neck, waist roughly level with chest), 4.5 (deep chest, belly level or sagging, thick neck blends into shoulders in the rut), 5.5+ (sagging belly and back, heavy jowls). Set age_estimate_years to 1.5, 2.5, 3.5, 4.5, 5.5 or 6.5, or null when the body isn't visible. age_class: young = 1.5–2.5, mid-age = 3.5, mature = 4.5+.
 - Compare against the hunter's known deer (reference photos and descriptions are provided). Only report a match when antler features genuinely agree; antlers look different from different angles, so say "low" or "none" when unsure rather than guessing. Never match a buck to a deer whose reference shows a clearly different frame.
 - Set is_new_buck to true only for an antlered buck that matches none of the known deer.
-- Browning photos usually have an info strip along the bottom with the date, time and temperature. Read it if present: stamp_datetime as "YYYY-MM-DDTHH:MM" (24-hour, local time as printed), stamp_temperature_f in °F. Use null if not legible.
+- Trail cameras print an info strip with the date, time and temperature, usually along the bottom (sometimes the top, sometimes as plain text over the picture). Read it if present: stamp_datetime as "YYYY-MM-DDTHH:MM" (24-hour, local time as printed; convert AM/PM), stamp_temperature_f in °F (convert from °C if only Celsius is shown). Ignore the brand logo, camera name, moon icon and photo counters. If the date order is ambiguous (e.g. 03/04/2026), use the camera's date format when it is given, otherwise month/day/year. Use null if not legible.
 - Night infrared photos are grayscale; that is normal.
 Keep summary to one short sentence.`;
 
@@ -89,7 +89,7 @@ Deno.serve(async (req) => {
   const { data: userData, error: userError } = await supabase.auth.getUser();
   if (userError || !userData.user) return json({ error: 'Not signed in' }, 401);
 
-  let body: { photo_path?: string; candidates?: Candidate[]; tier?: string; ping?: boolean };
+  let body: { photo_path?: string; candidates?: Candidate[]; tier?: string; ping?: boolean; camera?: { brand?: string; stamp?: string; date_order?: string } };
   try {
     body = await req.json();
   } catch {
@@ -112,6 +112,13 @@ Deno.serve(async (req) => {
   const target = await download(photoPath);
   if (!target) return json({ error: 'Photo not found' }, 404);
 
+  // What the hunter told us about the camera, so the info strip is read correctly.
+  const cam = body.camera;
+  const clean = (v: unknown, n: number) => (typeof v === 'string' ? v.replace(/[\r\n`]/g, ' ').slice(0, n) : '');
+  const cameraNote = cam
+    ? `Camera: ${clean(cam.brand, 60) || 'unknown brand'}. Its info strip: ${clean(cam.stamp, 300) || 'unknown layout'}. Date format: ${clean(cam.date_order, 10) || 'unknown'} (MDY = month/day/year, DMY = day/month/year, YMD = year-month-day).\n\n`
+    : '';
+
   const content: Anthropic.Beta.BetaContentBlockParam[] = [];
   const known: string[] = [];
   let refs = 0;
@@ -131,7 +138,7 @@ Deno.serve(async (req) => {
   }
   content.push({
     type: 'text',
-    text: `Known deer:\n${known.length ? known.join('\n') : '(none yet)'}\n\nPhoto to analyze:`,
+    text: `Known deer:\n${known.length ? known.join('\n') : '(none yet)'}\n\n${cameraNote}Photo to analyze:`,
   });
   content.push({ type: 'image', source: { type: 'base64', ...target } });
 

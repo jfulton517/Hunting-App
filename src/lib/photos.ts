@@ -1,9 +1,10 @@
 // Trail-cam photo import: read capture time, shrink for upload, save, and ask the AI.
 import exifr from 'exifr';
 import type { Repo } from './data/repo';
-import { newId, type AiTier, type AnimalKind, type Deer, type Sighting } from './data/types';
+import { newId, type AiTier, type AnimalKind, type Camera, type Deer, type Sighting } from './data/types';
 import { perceptualHash } from './dedupe';
-import { readStamp } from './stamp';
+import { brandById, stampProfile } from './cameraBrands';
+import { parseFilenameTime, readStamp } from './stamp';
 import { zonedToEpoch } from './time';
 
 /** Capture time from EXIF as local wall-clock ("YYYY:MM:DD HH:MM:SS"), interpreted in the camera's zone. */
@@ -16,6 +17,13 @@ export async function exifTakenAt(file: Blob, tz: string): Promise<number | null
   } catch {
     return null;
   }
+}
+
+/** What the AI should know about the camera so it reads the date strip correctly. */
+export function cameraHint(camera: Camera): { brand: string; stamp: string; date_order: string } {
+  const b = brandById(camera.brand);
+  const order = camera.date_order && camera.date_order !== 'auto' ? camera.date_order : b.dateOrder;
+  return { brand: b.id === 'other' ? 'unknown brand' : b.name, stamp: b.stampHint, date_order: order === 'auto' ? 'unknown' : order };
 }
 
 /** Downscale to at most `max` px on the long side as JPEG (smaller uploads, cheaper AI). */
@@ -82,13 +90,14 @@ export function referencePaths(deer: Deer[], sightings: Sighting[]): Map<string,
   return out;
 }
 
-export async function analyzeSighting(repo: Repo, tier: AiTier, sighting: Sighting, deer: Deer[], sightings: Sighting[], tz: string): Promise<Sighting> {
+export async function analyzeSighting(repo: Repo, tier: AiTier, sighting: Sighting, deer: Deer[], sightings: Sighting[], tz: string, camera?: Camera | null): Promise<Sighting> {
   if (!repo.identify || tier === 'off' || !sighting.photo_path) return sighting;
   const refs = referencePaths(deer, sightings);
   const ai = await repo.identify({
     tier,
     sighting,
     candidates: deer.filter((d) => d.status === 'active').map((d) => ({ deer: d, photoPath: refs.get(d.id) ?? null })),
+    camera: camera ? cameraHint(camera) : null,
   });
   const next: Sighting = { ...sighting, ai, kind: ai.primary_kind as AnimalKind };
   if (sighting.time_source !== 'exif' && ai.stamp_datetime) {
@@ -117,6 +126,8 @@ export interface ImportSummary {
 export async function importPhotos(opts: {
   files: File[];
   cameraId: string | null;
+  /** The camera the photos came from: its brand says how to read the date strip */
+  camera?: Camera | null;
   tz: string;
   repo: Repo;
   aiTier: AiTier;
@@ -161,19 +172,23 @@ export async function importPhotos(opts: {
         }
         seen.add(hash);
         const exif = await exifTakenAt(file, opts.tz);
-        // No time in the file and no AI: read the printed info strip on the phone (free).
+        // No time in the file and no AI: read the printed info strip on the phone (free),
+        // looking where this camera's brand prints it.
         let stamp: number | null = null;
         if (!exif && !useAi) {
           update(i, { state: 'reading', message: 'reading date stamp' });
           try {
-            const r = await readStamp(file);
+            const r = await readStamp(file, Date.now(), stampProfile(opts.camera));
             stamp = r ? zonedToEpoch(r.local, opts.tz) : null;
           } catch {
             stamp = null; // OCR unavailable (offline): keep the file date and let the user check it
           }
         }
+        // Some cameras and apps put the capture time in the file name.
+        const named = !exif && !stamp ? parseFilenameTime(file.name) : null;
+        const fromName = named ? zonedToEpoch(named, opts.tz) : null;
         const blob = await shrinkImage(file);
-        const takenAt = new Date(exif ?? stamp ?? file.lastModified ?? Date.now()).toISOString();
+        const takenAt = new Date(exif ?? stamp ?? fromName ?? file.lastModified ?? Date.now()).toISOString();
         // Look-alike photos (burst shots, standard + HD copies) are kept. Patterns and
         // recommendations count them as one visit. The fingerprint powers the optional cleanup tool.
         let phash: string | null = null;
@@ -190,7 +205,7 @@ export async function importPhotos(opts: {
           camera_id: opts.cameraId,
           deer_id: null,
           taken_at: takenAt,
-          time_source: exif ? 'exif' : stamp ? 'stamp' : 'file',
+          time_source: exif ? 'exif' : stamp ? 'stamp' : fromName ? 'filename' : 'file',
           photo_path,
           photo_hash: hash,
           photo_phash: phash,
@@ -206,7 +221,7 @@ export async function importPhotos(opts: {
         if (useAi) {
           update(i, { state: 'analyzing', message: undefined });
           try {
-            sighting = await analyzeSighting(opts.repo, opts.aiTier, sighting, opts.deer, opts.sightings, opts.tz);
+            sighting = await analyzeSighting(opts.repo, opts.aiTier, sighting, opts.deer, opts.sightings, opts.tz, opts.camera);
             await opts.save(sighting);
           } catch (e) {
             update(i, { state: 'done', message: `saved, but the AI couldn't read it (${(e as Error).message})` });
