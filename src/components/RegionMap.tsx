@@ -5,9 +5,10 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import statesUrl from '../assets/us-states.json?url';
-import { HUNT_CLASS, publicLandAt, type PublicUnit } from '../lib/publicLand';
-import { publicLandLayer } from '../lib/publicLandLayer';
-import { inTnBounds, TWRA_LAYERS, TWRA_LICENSE_URL, TWRA_MAP_URL, unitsAt, type TwraUnit } from '../lib/twraLands';
+import { HUNT_CLASS } from '../lib/publicLand';
+import { fromPadus, fromTwra, landPopupHtml, type LandInfo } from '../lib/landInfo';
+import { MIN_ZOOM, padusAt, padusLayer, type PadusHandle } from '../lib/padusVector';
+import { inTnBounds, TWRA_LAYERS, TWRA_LICENSE_URL, TWRA_MAP_URL, unitsAt } from '../lib/twraLands';
 import { twraLayer, type TwraLayerHandle } from '../lib/twraLayer';
 import { rutCalendar, rutForLocation } from '../lib/rut';
 import { buildGrid, GOBBLE_PHASES, GRID_BOUNDS, indexStates, mmddToDoy, paintGrid, phaseFor, RUT_PHASES, seasonRange, stateAt, type ActivityGrid, type StatesGeo } from '../lib/rutMap';
@@ -31,11 +32,9 @@ interface Tapped {
   lat: number;
   lon: number;
   state: { code: string; name: string } | null;
-  land: PublicUnit[] | null;
-  /** Tennessee: what TWRA maps here */
-  twra: TwraUnit[] | null;
+  /** Public hunting land at this spot (TWRA in Tennessee, PAD-US elsewhere) */
+  land: LandInfo[] | null;
   landError: string | null;
-  loadingLand: boolean;
 }
 
 export function RegionMap({ place, species }: { place: { lat: number; lon: number; name: string }; species: 'deer' | 'turkey' }) {
@@ -43,7 +42,7 @@ export function RegionMap({ place, species }: { place: { lat: number; lon: numbe
   const map = useRef<L.Map | null>(null);
   const tiles = useRef<L.TileLayer | null>(null);
   const overlay = useRef<L.ImageOverlay | null>(null);
-  const land = useRef<L.TileLayer | null>(null);
+  const land = useRef<PadusHandle | null>(null);
   const twra = useRef<TwraLayerHandle | null>(null);
   const [twraStatus, setTwraStatus] = useState<'loading' | 'ready' | 'error' | null>(null);
   const inTn = inTnBounds(place.lat, place.lon);
@@ -146,14 +145,15 @@ export function RegionMap({ place, species }: { place: { lat: number; lon: numbe
     const m = map.current;
     if (!m) return;
     if (showLand && !land.current) {
-      land.current = publicLandLayer('land').addTo(m);
+      land.current = padusLayer(m, { pane: 'land' });
+      land.current.layer.addTo(m);
       // Tennessee: TWRA's own map of lands open to hunting.
       setTwraStatus('loading');
       twra.current = twraLayer(m, { pane: 'land', onStatus: setTwraStatus });
       twra.current.layer.addTo(m);
     }
     if (!showLand && land.current) {
-      land.current.remove();
+      land.current.layer.remove();
       land.current = null;
       twra.current?.layer.remove();
       twra.current = null;
@@ -178,31 +178,31 @@ export function RegionMap({ place, species }: { place: { lat: number; lon: numbe
   }, [playing, range.end]);
 
   // Tap anywhere: rut or gobbling details there, plus the public land under your finger.
-  const abort = useRef<AbortController | null>(null);
   const onTap = useRef<(lat: number, lon: number) => void>(() => {});
   onTap.current = (lat, lon) => {
     const state = geo ? stateAt(geo, lat, lon) : null;
     tapMarker.current?.remove();
     if (map.current) tapMarker.current = L.circleMarker([lat, lon], { radius: 6, color: '#fff', weight: 2, fillColor: '#1b1e1c', fillOpacity: 1 }).addTo(map.current);
-    const wantLand = showLand && (map.current?.getZoom() ?? 0) >= 7;
-    abort.current?.abort();
-    // Tennessee: answer from TWRA's map (already on the phone, works offline).
-    if (showLand && (state?.code === 'TN' || (!state && inTnBounds(lat, lon)))) {
-      const units = twra.current ? unitsAt(twra.current.data(), lat, lon) : [];
-      const ready = twra.current?.status() === 'ready';
-      setTapped({ lat, lon, state, land: null, twra: units, landError: ready || units.length ? null : 'TWRA’s map is still loading. Tap again in a moment.', loadingLand: false });
+    if (!showLand) {
+      setTapped({ lat, lon, state, land: null, landError: null });
       return;
     }
-    setTapped({ lat, lon, state, land: null, twra: null, landError: null, loadingLand: wantLand });
-    if (!wantLand) return;
-    const ac = new AbortController();
-    abort.current = ac;
-    publicLandAt(lat, lon, ac.signal)
-      .then((units) => setTapped((t) => (t && t.lat === lat ? { ...t, land: units, loadingLand: false } : t)))
-      .catch((e) => {
-        if ((e as Error).name === 'AbortError') return;
-        setTapped((t) => (t && t.lat === lat ? { ...t, landError: navigator.onLine ? 'Couldn’t look up public land here.' : 'No signal: public land needs service.', loadingLand: false } : t));
-      });
+    // What's here: TWRA's map in Tennessee, PAD-US everywhere else (both already loaded for the
+    // area on screen, so this is instant and works with no signal once loaded).
+    const tn = state?.code === 'TN' || (!state && inTnBounds(lat, lon));
+    let info: LandInfo[] = [];
+    let err: string | null = null;
+    if (tn) {
+      info = twra.current ? unitsAt(twra.current.data(), lat, lon).map((u) => fromTwra(u)) : [];
+      if (!info.length && twra.current?.status() !== 'ready') err = 'TWRA’s map is still loading. Tap again in a moment.';
+    } else if ((map.current?.getZoom() ?? 0) < MIN_ZOOM) {
+      err = 'Zoom in to see public land here.';
+    } else {
+      info = land.current ? padusAt(land.current.data(), lat, lon).map((a) => fromPadus(a)) : [];
+      if (!info.length && land.current?.status() === 'loading') err = 'Public land is still loading. Tap again in a moment.';
+    }
+    setTapped({ lat, lon, state, land: info, landError: err });
+    if (map.current && !err) L.popup({ maxWidth: 300, className: 'land-popup', autoPanPadding: [24, 24] }).setLatLng([lat, lon]).setContent(landPopupHtml(info)).openOn(map.current);
   };
 
   const days = Math.round((range.end - range.start) / DAY);
@@ -358,44 +358,33 @@ function TapCard({ t, species, date, onClose }: { t: Tapped; species: 'deer' | '
         </dl>
       )}
       {rut?.note && <p className="small muted">{rut.note}</p>}
-      {t.loadingLand && <p className="small muted">Checking public land…</p>}
       {t.landError && <p className="small warn-text">{t.landError}</p>}
-      {t.twra && t.twra.length === 0 && !t.landError && <p className="small muted">Not on TWRA’s map of lands open to hunting. Treat it as private: hunt only with the landowner’s permission.</p>}
-      {t.twra?.map((u) => (
-        <div key={`${u.kind}-${u.name}`} className={`land-unit twra-${u.kind}`}>
+      {t.land && t.land.length === 0 && !t.landError && <p className="small muted">Not mapped public hunting land. Treat it as private: hunt only with the landowner’s permission.</p>}
+      {t.land?.map((u) => (
+        <div key={`${u.status}-${u.name}`} className={`land-unit ${u.huntable ? '' : 'no-hunt'}`}>
           <div>
-            <i className="swatch" style={{ background: TWRA_LAYERS[u.kind].color }} />
+            <i className="swatch" style={{ background: u.color }} />
             <strong>{u.name}</strong>
+            {u.isWma && <span className="wma-badge">WMA</span>}
           </div>
-          <div className="small muted">{[u.type, u.manager, u.acres ? `${u.acres.toLocaleString()} acres` : null, u.region ? `TWRA Region ${u.region}` : null].filter(Boolean).join(' · ')}</div>
+          <div className="small muted">{[u.type, u.manager, u.acres ? `${u.acres.toLocaleString()} acres` : null].filter(Boolean).join(' · ')}</div>
           <div className="small">
-            <strong>{TWRA_LAYERS[u.kind].label}.</strong> {u.advice}
+            <strong>{u.status}.</strong> {u.advice}
           </div>
-          {(u.kind === 'hunt' || u.kind === 'quota') && (
+          {u.links.length > 0 && (
             <div className="small land-links">
-              {u.link && (
-                <a href={u.link} target="_blank" rel="noreferrer">
-                  TWRA area page
+              {u.links.map((l) => (
+                <a key={l.url} href={l.url} target="_blank" rel="noreferrer">
+                  {l.label}
+                </a>
+              ))}
+              {u.source === 'TWRA' && (
+                <a href={TWRA_LICENSE_URL} target="_blank" rel="noreferrer">
+                  Buy a license
                 </a>
               )}
-              <a href={TWRA_LICENSE_URL} target="_blank" rel="noreferrer">
-                Buy a license
-              </a>
             </div>
           )}
-        </div>
-      ))}
-      {t.land && t.land.length === 0 && <p className="small muted">No public land recorded here. Treat it as private: hunt only with the landowner’s permission.</p>}
-      {t.land?.map((u) => (
-        <div key={u.name} className={`land-unit hunt-${u.hunt}`}>
-          <div>
-            <i className="swatch" style={{ background: css(HUNT_CLASS[u.hunt].color) }} />
-            <strong>{u.name}</strong>
-          </div>
-          <div className="small muted">{[u.designation, u.manager || u.managerType, u.acres ? `${u.acres.toLocaleString()} acres` : null].filter(Boolean).join(' · ')}</div>
-          <div className="small">
-            <strong>{HUNT_CLASS[u.hunt].label}.</strong> {u.advice}
-          </div>
         </div>
       ))}
     </div>

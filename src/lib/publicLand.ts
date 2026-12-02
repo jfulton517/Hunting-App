@@ -9,10 +9,7 @@
 // Not shown: national and state parks, city/county parks, nonprofit preserves, private land
 // under easements, and anything closed to the public. Only land the public owns ("Fee") is drawn,
 // so private inholdings inside national-forest boundaries aren't colored.
-import { ALL_STATES } from './regs';
 
-export const PADUS = 'https://edits.nationalmap.gov/arcgis/rest/services/PAD-US/PAD_US_4_1/MapServer';
-export const PADUS_CREDIT = 'Public land: USGS PAD-US 4.1';
 
 export type HuntClass = 'wma' | 'open' | 'check' | 'nohunt' | 'private';
 
@@ -52,7 +49,9 @@ export const HUNT_CLASS: Record<HuntClass, { label: string; color: [number, numb
 const WMA_WORDS = ['WILDLIFE', 'WMA', 'GAME LAND', 'GAME AREA', 'GAME MANAGEMENT', 'HUNTING', 'WATERFOWL'];
 const NOT_WORDS = ['REFUGE', 'SANCTUARY', 'PRESERVE', 'HATCHERY'];
 const likeAny = (field: string) => `(${WMA_WORDS.map((w) => `UPPER(${field}) LIKE '%${w}%'`).join(' OR ')})`;
-const likeNone = (field: string) => NOT_WORDS.map((w) => `UPPER(${field}) NOT LIKE '%${w}%'`).join(' AND ');
+const likeNone = (field: string, words = NOT_WORDS) => words.map((w) => `UPPER(${field}) NOT LIKE '%${w}%'`).join(' AND ');
+/** Refuges are often hunted (check rules); preserves and sanctuaries generally aren't. */
+const NOT_CHECK_WORDS = ['SANCTUARY', 'PRESERVE'];
 // Tennessee is drawn from TWRA's own hunting-lands map instead (twraLands.ts).
 const BASE = "Category = 'Fee' AND Pub_Access IN ('OA','RA','UK') AND State_Nm <> 'TN'";
 const NOT_PARKS = "Mang_Type NOT IN ('NGO','PVT') AND Mang_Name NOT IN ('NPS','SPR','CITY','CNTY')";
@@ -64,7 +63,7 @@ const WMA_COND = `(${NOT_PARKS} AND Mang_Name <> 'FWS' AND ${likeNone('Loc_Nm')}
 export const CLASS_SQL: Record<'wma' | 'open' | 'check', string> = {
   wma: `${BASE} AND ${WMA_COND}`,
   open: `${BASE} AND Mang_Name IN ('USFS','BLM') AND Des_Tp NOT IN ('NP','NM') AND NOT ${WMA_COND}`,
-  check: `${BASE} AND (Mang_Name IN ('FWS','USACE','TVA','DOD','USBR','SDNR','SDC','SLB','OTHS') OR (Mang_Name = 'SFW' AND NOT (UPPER(Loc_Ds) LIKE '%FISH%' OR UPPER(Loc_Ds) LIKE '%HATCHERY%' OR UPPER(Loc_Ds) LIKE '%ACCESS%'))) AND Des_Tp NOT IN ('NP','SP','LP','SHCA','HCA','REA','FACY') AND NOT ${WMA_COND}`,
+  check: `${BASE} AND ${likeNone('Loc_Nm', NOT_CHECK_WORDS)} AND (Mang_Name IN ('FWS','USACE','TVA','DOD','USBR','SDNR','SDC','SLB','OTHS') OR (Mang_Name = 'SFW' AND NOT (UPPER(Loc_Ds) LIKE '%FISH%' OR UPPER(Loc_Ds) LIKE '%HATCHERY%' OR UPPER(Loc_Ds) LIKE '%ACCESS%'))) AND Des_Tp NOT IN ('NP','SP','LP','SHCA','HCA','REA','FACY') AND NOT ${WMA_COND}`,
 };
 
 export interface PadAttrs {
@@ -91,76 +90,21 @@ export function classify(a: PadAttrs): HuntClass {
   if (!parkish && a.Mang_Name !== 'FWS' && !hasNotWord(a.Loc_Nm) && wmaNamed) return 'wma';
   if (['USFS', 'BLM'].includes(a.Mang_Name ?? '') && !['NP', 'NM'].includes(a.Des_Tp ?? '')) return 'open';
   const sfwOther = a.Mang_Name === 'SFW' && !/FISH|HATCHERY|ACCESS/i.test(ds);
-  if ((['FWS', 'USACE', 'TVA', 'DOD', 'USBR', 'SDNR', 'SDC', 'SLB', 'OTHS'].includes(a.Mang_Name ?? '') || sfwOther) && !['NP', 'SP', 'LP', 'SHCA', 'HCA', 'REA', 'FACY'].includes(a.Des_Tp ?? '')) return 'check';
+  if (!(a.Loc_Nm && NOT_CHECK_WORDS.some((w) => a.Loc_Nm!.toUpperCase().includes(w))) && (['FWS', 'USACE', 'TVA', 'DOD', 'USBR', 'SDNR', 'SDC', 'SLB', 'OTHS'].includes(a.Mang_Name ?? '') || sfwOther) && !['NP', 'SP', 'LP', 'SHCA', 'HCA', 'REA', 'FACY'].includes(a.Des_Tp ?? '')) return 'check';
   return 'nohunt';
 }
 
-// ---------------------------------------------------------------- tap to identify
+// ---------------------------------------------------------------- map loading thresholds
 
-export interface PublicUnit {
-  name: string;
-  manager: string;
-  managerType: string;
-  designation: string;
-  hunt: HuntClass;
-  acres: number | null;
-  state: string | null;
-  /** What to check before hunting it */
-  advice: string;
+/** Below this zoom, public land isn't loaded (too much to draw). */
+export const MIN_ZOOM = 7;
+
+/** Smallest parcel worth drawing at each zoom (acres). */
+export function minAcres(zoom: number): number {
+  if (zoom >= 11) return 0;
+  if (zoom >= 10) return 40;
+  if (zoom >= 9) return 200;
+  if (zoom >= 8) return 800;
+  return 2000;
 }
 
-const MANAGER_TYPE: Record<string, string> = { FED: 'Federal', STAT: 'State', LOC: 'Local', DIST: 'Regional district', TRIB: 'Tribal', NGO: 'Nonprofit', PVT: 'Private', JNT: 'Joint', UNK: 'Unknown', TERR: 'Territorial' };
-const MANAGER_NOTE: Record<string, string> = {
-  FWS: 'Refuges allow hunting only on units opened to it, often with a refuge permit.',
-  USACE: 'Many Corps of Engineers lakes allow hunting on project land; check the lake office’s rules and any permit.',
-  TVA: 'Most TVA public land is open to hunting under state rules; some areas are closed or need a permit.',
-  DOD: 'Military land is hunted only through the base’s permit program.',
-  USBR: 'Bureau of Reclamation land is often managed by the state for hunting; check local rules.',
-};
-
-const ORDER: HuntClass[] = ['wma', 'open', 'check', 'nohunt', 'private'];
-
-/** The public land unit(s) at a point, best hunting class first. */
-export async function publicLandAt(lat: number, lon: number, signal?: AbortSignal): Promise<PublicUnit[]> {
-  const q = new URLSearchParams({
-    geometry: `${lon},${lat}`,
-    geometryType: 'esriGeometryPoint',
-    inSR: '4326',
-    spatialRel: 'esriSpatialRelIntersects',
-    where: "Category IN ('Fee','Easement')",
-    outFields: 'Category,Unit_Nm,Loc_Nm,Mang_Name,Loc_Mang,Mang_Type,Des_Tp,Loc_Ds,Pub_Access,GIS_Acres,State_Nm',
-    returnGeometry: 'false',
-    f: 'json',
-  });
-  const res = await fetch(`${PADUS}/0/query?${q}`, { signal });
-  if (!res.ok) throw new Error('Public land lookup failed');
-  const data = (await res.json()) as { features?: { attributes: Record<string, string | number | null> }[]; error?: unknown };
-  if (data.error) throw new Error('Public land lookup failed');
-  const units = (data.features ?? []).map(({ attributes: a }) => {
-    const hunt = classify(a as PadAttrs);
-    const state = a.State_Nm ? String(a.State_Nm) : null;
-    const agency = state ? ALL_STATES[state]?.agency : undefined;
-    const specific = MANAGER_NOTE[String(a.Mang_Name)];
-    const advice =
-      hunt === 'wma'
-        ? `${HUNT_CLASS.wma.note}${agency ? ` See ${agency}’s regulations for this area.` : ''}`
-        : hunt === 'check' && specific
-          ? specific
-          : HUNT_CLASS[hunt].note;
-    return {
-      name: String(a.Loc_Nm || a.Unit_Nm || 'Public land'),
-      manager: String(a.Loc_Mang || a.Mang_Name || ''),
-      managerType: MANAGER_TYPE[String(a.Mang_Type)] ?? '',
-      designation: String(a.Loc_Ds || a.Des_Tp || ''),
-      hunt,
-      acres: typeof a.GIS_Acres === 'number' ? a.GIS_Acres : null,
-      state,
-      advice,
-    };
-  });
-  // Same unit can come back more than once (split parcels); keep the best of each name.
-  const seen = new Set<string>();
-  return units
-    .sort((x, y) => ORDER.indexOf(x.hunt) - ORDER.indexOf(y.hunt) || (y.acres ?? 0) - (x.acres ?? 0))
-    .filter((u) => (seen.has(u.name) ? false : (seen.add(u.name), true)));
-}

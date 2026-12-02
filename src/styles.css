@@ -3749,3 +3749,101 @@ details.sit .sit-rank {
   font-size: 12px;
   font-weight: 700;
 }
+
+/* Public land popup on the map */
+.leaflet-container .land-popup .leaflet-popup-content-wrapper {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+.leaflet-container .land-popup .leaflet-popup-tip {
+  background: var(--surface);
+}
+.leaflet-container .land-popup .leaflet-popup-content {
+  margin: 12px 14px;
+  font: 14px/1.4 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+.land-popup a.leaflet-popup-close-button {
+  color: var(--muted);
+}
+.land-pop + .land-pop {
+  border-top: 1px solid var(--border);
+  margin-top: 10px;
+  padding-top: 10px;
+}
+.land-pop-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 14px;
+}
+.land-pop-head i {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  flex: none;
+}
+.land-pop-head strong {
+  font-size: 1.02rem;
+}
+.land-pop-type {
+  margin-top: 4px;
+  font-weight: 600;
+}
+.land-pop-meta,
+.land-pop-src {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.land-pop-status {
+  margin-top: 6px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-size: 0.8rem;
+  color: #34c759;
+}
+.land-pop-status.no {
+  color: var(--score-poor);
+}
+.land-pop p {
+  margin: 4px 0 6px;
+  font-size: 0.86rem;
+}
+.land-pop-links {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+.leaflet-container .land-popup .land-pop-links a {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+.leaflet-container .land-popup .leaflet-popup-content {
+  max-height: min(60vh, 420px);
+  overflow-y: auto;
+}
+.wma-badge {
+  display: inline-block;
+  padding: 0 5px;
+  margin-left: 6px;
+  border-radius: 2px;
+  background: #34c759;
+  color: #06210f;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  vertical-align: 1px;
+}
+.land-pop-type .wma-badge {
+  margin-left: 0;
+}
+.land-unit.no-hunt strong {
+  color: var(--score-poor);
+}
