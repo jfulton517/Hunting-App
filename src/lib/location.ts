@@ -106,3 +106,51 @@ export function getPrecisePosition(): Promise<{ lat: number; lon: number; accura
     );
   });
 }
+
+export interface LiveFix {
+  lat: number;
+  lon: number;
+  accuracy: number;
+}
+
+/**
+ * Follow the device's position (native GPS in the iPhone app). Calls onFix on every update;
+ * returns a function that stops watching.
+ */
+export function watchDevicePosition(onFix: (f: LiveFix) => void, onError: (message: string) => void): () => void {
+  const denied = 'Location is off for HuntCoach. Turn it on in your phone’s settings to see where you are on the map.';
+  if (isNative()) {
+    let id: string | null = null;
+    let stopped = false;
+    (async () => {
+      try {
+        const { Geolocation } = await import('@capacitor/geolocation');
+        let perm = await Geolocation.checkPermissions();
+        if (perm.location !== 'granted') perm = await Geolocation.requestPermissions({ permissions: ['location'] });
+        if (perm.location === 'denied') return onError(denied);
+        const w = await Geolocation.watchPosition({ enableHighAccuracy: true, timeout: 20000, maximumAge: 5000 }, (p, err) => {
+          if (err || !p) return onError('No GPS fix yet. Step into the open and try again.');
+          onFix({ lat: p.coords.latitude, lon: p.coords.longitude, accuracy: p.coords.accuracy });
+        });
+        if (stopped) await Geolocation.clearWatch({ id: w });
+        else id = w;
+      } catch {
+        onError('Couldn’t get your location.');
+      }
+    })();
+    return () => {
+      stopped = true;
+      if (id) void import('@capacitor/geolocation').then(({ Geolocation }) => Geolocation.clearWatch({ id: id! }));
+    };
+  }
+  if (!('geolocation' in navigator)) {
+    onError('Location is not available on this device.');
+    return () => {};
+  }
+  const id = navigator.geolocation.watchPosition(
+    (p) => onFix({ lat: p.coords.latitude, lon: p.coords.longitude, accuracy: p.coords.accuracy }),
+    (e) => onError(e.code === e.PERMISSION_DENIED ? denied : 'No GPS fix yet. Step into the open and try again.'),
+    { enableHighAccuracy: true, timeout: 20000, maximumAge: 5000 },
+  );
+  return () => navigator.geolocation.clearWatch(id);
+}

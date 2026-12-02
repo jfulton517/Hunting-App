@@ -3847,3 +3847,27 @@ details.sit .sit-rank {
 .land-unit.no-hunt strong {
   color: var(--score-poor);
 }
+
+/* Go to my location button (under the zoom buttons) */
+.leaflet-bar.locate-control a.locate-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  color: #333;
+  cursor: pointer;
+}
+.leaflet-bar.locate-control a.locate-btn.on {
+  color: #2f80ed;
+}
+.leaflet-bar.locate-control a.locate-btn.waiting svg {
+  animation: spin 1.4s linear infinite;
+}
+.map-hint.warn {
+  background: rgba(120, 30, 20, 0.92);
+  pointer-events: auto;
+  cursor: pointer;
+  max-width: 86%;
+  text-align: center;
+}

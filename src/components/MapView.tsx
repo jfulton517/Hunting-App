@@ -1,6 +1,7 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { fromPadus, fromTwra, landPopupHtml, type LandInfo } from '../lib/landInfo';
+import { addLocateControl, whenLoaded } from '../lib/locateControl';
 import { padusAt, padusLayer, type PadusHandle } from '../lib/padusVector';
 import { inTnBounds, unitsAt } from '../lib/twraLands';
 import { twraLayer, type TwraLayerHandle } from '../lib/twraLayer';
@@ -14,7 +15,7 @@ import { saveTopoArea, savedArea } from '../lib/offlineTiles';
 import { topoTileLayer } from '../lib/topoLayer';
 import { occupiedStands } from '../lib/sharing';
 import { celebrateHarvest } from '../lib/celebrate';
-import { getDevicePosition, getPrecisePosition, type Place } from '../lib/location';
+import { getPrecisePosition, type Place } from '../lib/location';
 import { placeKey } from '../lib/placeWeather';
 import { scentCone } from '../lib/scentCoach';
 import { huntability } from '../lib/scoring';
@@ -91,7 +92,6 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
   const map = useRef<L.Map | null>(null);
   const tiles = useRef<L.TileLayer | null>(null);
   const layer = useRef<L.LayerGroup | null>(null);
-  const meLayer = useRef<L.LayerGroup | null>(null);
   const onTapRef = useRef<((lat: number, lon: number) => void) | null>(null);
   // With no signal, start on the topo map (it can be saved for offline use).
   const [showLand, setShowLand] = useState(false);
@@ -136,10 +136,21 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
     const m = L.map(el.current, { zoomControl: true, attributionControl: true }).setView([place.lat, place.lon], 16);
     map.current = m;
     layer.current = L.layerGroup().addTo(m);
-    meLayer.current = L.layerGroup().addTo(m);
     m.on('click', (e: L.LeafletMouseEvent) => onTapRef.current?.(e.latlng.lat, e.latlng.lng));
+    // Go to my location: blue dot that follows you while you walk the property.
+    const removeLocate = addLocateControl(m, {
+      zoom: 17,
+      onFirstFix: async (f) => {
+        setGpsErr(null);
+        // With Public land on, show the land you're standing on (once its map has loaded).
+        await whenLoaded([() => twraLand.current?.status(), () => landLayer.current?.status()]);
+        onTapRef.current?.(f.lat, f.lon);
+      },
+      onError: setGpsErr,
+    });
     setTimeout(() => m.invalidateSize(), 50);
     return () => {
+      removeLocate();
       m.remove();
       map.current = null;
     };
@@ -292,7 +303,7 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
       const m = map.current;
       if (!showLand || !m) return;
       let info: LandInfo[] = [];
-      if (inTnBounds(lat, lon) && twraLand.current) info = unitsAt(twraLand.current.data(), lat, lon).map((u) => fromTwra(u));
+      if (inTnBounds(lat, lon) && twraLand.current) info = unitsAt(twraLand.current.dataAt(lat, lon), lat, lon).map((u) => fromTwra(u));
       if (!info.length && landLayer.current) info = padusAt(landLayer.current.data(), lat, lon).map((a) => fromPadus(a));
       L.popup({ maxWidth: 300, className: 'land-popup', autoPanPadding: [24, 24] }).setLatLng([lat, lon]).setContent(landPopupHtml(info)).openOn(m);
       return;
@@ -395,18 +406,6 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
     save('stands', { ...s, lat: Number(c.lat.toFixed(6)), lon: Number(c.lng.toFixed(6)) });
   };
 
-  const locate = async () => {
-    setGpsErr(null);
-    try {
-      const p = await getDevicePosition();
-      map.current?.setView([p.lat, p.lon], Math.max(map.current.getZoom(), 17));
-      meLayer.current?.clearLayers();
-      if (meLayer.current) L.circleMarker([p.lat, p.lon], { radius: 8, color: '#fff', weight: 2, fillColor: '#2f80ed', fillOpacity: 1 }).addTo(meLayer.current);
-    } catch (e) {
-      setGpsErr((e as Error).message);
-    }
-  };
-
   return (
     <section className="map-view">
       <div className="map-toolbar">
@@ -419,9 +418,6 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
         </div>
         <button className={`btn small ${showLand ? 'primary' : 'ghost'}`} onClick={() => setShowLand(!showLand)} title="Show public hunting land">
           Public land
-        </button>
-        <button className="btn small ghost" onClick={locate} title="Show my location">
-          📍
         </button>
         <button className={`btn small ${rings ? 'primary' : 'ghost'}`} onClick={() => {
             const on = !rings;
