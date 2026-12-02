@@ -16,6 +16,8 @@ describe('public hunting land classes', () => {
     expect(classify({ ...fee, Mang_Name: 'FWS', Mang_Type: 'FED', Des_Tp: 'NWR', Loc_Nm: 'Reelfoot National Wildlife Refuge' })).toBe('check');
     expect(classify({ ...fee, Mang_Name: 'SFW', Mang_Type: 'STAT', Loc_Ds: 'Wildlife Refuge Area', Loc_Nm: 'Smith State Game Refuge' })).toBe('check');
     expect(classify({ ...fee, Mang_Name: 'SFW', Mang_Type: 'STAT', Loc_Ds: 'Fish Hatchery', Loc_Nm: 'Erwin Hatchery' })).toBe('nohunt');
+    // State nature preserves and sanctuaries aren't hunting land
+    expect(classify({ ...fee, Mang_Name: 'SDNR', Mang_Type: 'STAT', Des_Tp: 'SCA', Loc_Nm: 'Bouteloua Barrens State Nature Preserve' })).toBe('nohunt');
   });
 
   it('map tile URLs stay under the server limit', () => {

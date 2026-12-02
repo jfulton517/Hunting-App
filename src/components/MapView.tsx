@@ -1,6 +1,8 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { publicLandLayer } from '../lib/publicLandLayer';
+import { fromPadus, fromTwra, landPopupHtml, type LandInfo } from '../lib/landInfo';
+import { padusAt, padusLayer, type PadusHandle } from '../lib/padusVector';
+import { inTnBounds, unitsAt } from '../lib/twraLands';
 import { twraLayer, type TwraLayerHandle } from '../lib/twraLayer';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useData } from '../lib/data/store';
@@ -93,7 +95,7 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
   const onTapRef = useRef<((lat: number, lon: number) => void) | null>(null);
   // With no signal, start on the topo map (it can be saved for offline use).
   const [showLand, setShowLand] = useState(false);
-  const landLayer = useRef<L.TileLayer | null>(null);
+  const landLayer = useRef<PadusHandle | null>(null);
   const twraLand = useRef<TwraLayerHandle | null>(null);
   const [basemap, setBasemap] = useState<Basemap>(() => (typeof navigator !== 'undefined' && !navigator.onLine ? 'topo' : 'satellite'));
   const [topoSaved, setTopoSaved] = useState(() => savedArea(place.lat, place.lon));
@@ -164,13 +166,14 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
     const m = map.current;
     if (!m) return;
     if (showLand && !landLayer.current) {
-      landLayer.current = publicLandLayer().addTo(m);
+      landLayer.current = padusLayer(m);
+      landLayer.current.layer.addTo(m);
       // Tennessee: TWRA's own map of lands open to hunting.
       twraLand.current = twraLayer(m);
       twraLand.current.layer.addTo(m);
     }
     if (!showLand && landLayer.current) {
-      landLayer.current.remove();
+      landLayer.current.layer.remove();
       landLayer.current = null;
       twraLand.current?.layer.remove();
       twraLand.current = null;
@@ -284,7 +287,16 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
 
   onTapRef.current = (lat: number, lon: number) => {
     const p = pick;
-    if (!p) return;
+    if (!p) {
+      // Public land on: tap a spot to see what it is and where its rules are.
+      const m = map.current;
+      if (!showLand || !m) return;
+      let info: LandInfo[] = [];
+      if (inTnBounds(lat, lon) && twraLand.current) info = unitsAt(twraLand.current.data(), lat, lon).map((u) => fromTwra(u));
+      if (!info.length && landLayer.current) info = padusAt(landLayer.current.data(), lat, lon).map((a) => fromPadus(a));
+      L.popup({ maxWidth: 300, className: 'land-popup', autoPanPadding: [24, 24] }).setLatLng([lat, lon]).setContent(landPopupHtml(info)).openOn(m);
+      return;
+    }
     if (p.type === 'measure') {
       // First tap starts a new measurement; second tap finishes it (stays in measure mode).
       setMeasure((m) => (m.length === 1 ? [m[0], [lat, lon]] : [[lat, lon]]));
