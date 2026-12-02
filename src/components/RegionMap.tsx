@@ -4,7 +4,8 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import statesUrl from '../assets/us-states.json?url';
-import { ACCESS, publicLandAt, publicLandLayer, type PublicUnit } from '../lib/publicLand';
+import { HUNT_CLASS, publicLandAt, type PublicUnit } from '../lib/publicLand';
+import { publicLandLayer } from '../lib/publicLandLayer';
 import { rutCalendar, rutForLocation } from '../lib/rut';
 import { buildGrid, GOBBLE_PHASES, GRID_BOUNDS, indexStates, mmddToDoy, paintGrid, phaseFor, RUT_PHASES, seasonRange, stateAt, type ActivityGrid, type StatesGeo } from '../lib/rutMap';
 import { peakGobbleDayOfYear } from '../lib/season';
@@ -256,16 +257,20 @@ export function RegionMap({ place, species }: { place: { lat: number; lon: numbe
 
       {showLand && (
         <div className="legend land-legend">
-          {(['OA', 'RA', 'UK'] as const).map((k) => (
+          {(['wma', 'open', 'check'] as const).map((k) => (
             <span key={k} className="legend-item small">
-              <i style={{ background: css(ACCESS[k].color) }} /> {ACCESS[k].label}
+              <i className={k === 'check' ? 'dashed' : ''} style={{ background: css(HUNT_CLASS[k].color) }} /> {HUNT_CLASS[k].label}
             </span>
           ))}
         </div>
       )}
 
       {tapped ? <TapCard t={tapped} species={species} date={date} onClose={() => setTapped(null)} /> : <p className="small muted">Tap anywhere on the map for its rut timing{showLand ? ' and the public land there' : ''}.</p>}
-      {showLand && <p className="small muted">Public land from the USGS Protected Areas Database (PAD-US 4.1). Boundaries and access can change. Always confirm with the managing agency and your state regulations before you hunt.</p>}
+      {showLand && (
+        <p className="small muted">
+          Only public land where hunting is allowed is shown: state WMAs and game lands, national forests and BLM land, and land open to hunting on some areas (refuges, Corps of Engineers, TVA, military, state forests). Parks, preserves, private land and closed areas are left off. From the USGS Protected Areas Database (PAD-US 4.1). Boundaries, seasons and rules change, so always confirm with the managing agency and your state regulations before you hunt.
+        </p>
+      )}
     </section>
   );
 }
@@ -311,16 +316,16 @@ function TapCard({ t, species, date, onClose }: { t: Tapped; species: 'deer' | '
       {rut?.note && <p className="small muted">{rut.note}</p>}
       {t.loadingLand && <p className="small muted">Checking public land…</p>}
       {t.landError && <p className="small warn-text">{t.landError}</p>}
-      {t.land && t.land.length === 0 && <p className="small muted">No public land recorded here. Treat it as private unless you have permission.</p>}
+      {t.land && t.land.length === 0 && <p className="small muted">No public land recorded here. Treat it as private: hunt only with the landowner’s permission.</p>}
       {t.land?.map((u) => (
-        <div key={u.name} className="land-unit">
+        <div key={u.name} className={`land-unit hunt-${u.hunt}`}>
           <div>
-            <i className="swatch" style={{ background: css(ACCESS[u.access].color) }} />
+            <i className="swatch" style={{ background: css(HUNT_CLASS[u.hunt].color) }} />
             <strong>{u.name}</strong>
           </div>
           <div className="small muted">{[u.designation, u.manager || u.managerType, u.acres ? `${u.acres.toLocaleString()} acres` : null].filter(Boolean).join(' · ')}</div>
           <div className="small">
-            {ACCESS[u.access].label}. {ACCESS[u.access].note}
+            <strong>{HUNT_CLASS[u.hunt].label}.</strong> {u.advice}
           </div>
         </div>
       ))}

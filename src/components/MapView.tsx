@@ -1,6 +1,6 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { publicLandLayer } from '../lib/publicLand';
+import { publicLandLayer } from '../lib/publicLandLayer';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useData } from '../lib/data/store';
 import { newId, type Mark, type MarkKind, type Stand, type Track } from '../lib/data/types';
