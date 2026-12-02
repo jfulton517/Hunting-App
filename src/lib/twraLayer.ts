@@ -19,8 +19,8 @@ const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '
 
 export interface TwraLayerHandle {
   layer: L.LayerGroup;
-  /** The polygons currently loaded (for "what's at this spot") */
-  data: () => Partial<Record<TwraKind, TwraCollection>>;
+  /** The polygons to check for a spot: exact boundaries if loaded there, else the statewide map */
+  dataAt: (lat: number, lon: number) => Partial<Record<TwraKind, TwraCollection>>;
   status: () => 'loading' | 'ready' | 'error';
 }
 
@@ -38,6 +38,7 @@ export function twraLayer(map: L.Map, opts: { pane?: string; onStatus?: (s: 'loa
     geo[k] = L.geoJSON(undefined, { style: () => STYLE[k], interactive: false, ...(opts.pane ? { pane: opts.pane } : {}) } as L.GeoJSONOptions);
     group.addLayer(geo[k]!);
   }
+  let detailBox: L.LatLngBounds | null = null;
   const show = (k: TwraKind, data: TwraCollection) => {
     state[k] = data;
     geo[k]!.clearLayers();
@@ -58,22 +59,35 @@ export function twraLayer(map: L.Map, opts: { pane?: string; onStatus?: (s: 'loa
     const b = map.getBounds();
     const tn = L.latLngBounds([TN_BOUNDS.south, TN_BOUNDS.west], [TN_BOUNDS.north, TN_BOUNDS.east]);
     if (z < DETAIL_ZOOM || !tn.intersects(b)) {
+      detailBox = null;
       for (const k of DRAW_ORDER) if (overview[k] && state[k] !== overview[k]) show(k, overview[k]!);
+      if (status === 'loading' && Object.keys(overview).length) setStatus('ready');
       return;
     }
     ctrl.abort();
     ctrl = new AbortController();
+    const signal = ctrl.signal;
     const bbox: [number, number, number, number] = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
     const degPerPixel = (b.getEast() - b.getWest()) / map.getSize().x;
-    for (const k of DRAW_ORDER)
-      detailed(k, bbox, degPerPixel, ctrl.signal)
-        .then((d) => show(k, d))
-        .catch(() => {
-          /* keep the overview (offline or slow) */
-        });
+    setStatus('loading');
+    Promise.allSettled(
+      DRAW_ORDER.map((k) =>
+        detailed(k, bbox, degPerPixel, signal).then((d) => {
+          if (!signal.aborted) show(k, d);
+        }),
+      ),
+    ).then((r) => {
+      if (signal.aborted) return;
+      // Exact boundaries only count for this box if every layer arrived.
+      detailBox = r.every((x) => x.status === 'fulfilled') ? L.latLngBounds([bbox[1], bbox[0]], [bbox[3], bbox[2]]) : null;
+      if (!detailBox) for (const k of DRAW_ORDER) if (overview[k]) show(k, overview[k]!);
+      setStatus('ready');
+    });
   };
   const onMove = () => {
     clearTimeout(timer);
+    // Moving into detail range: answers wait for the exact boundaries.
+    if (map.getZoom() >= DETAIL_ZOOM && status !== 'error') setStatus('loading');
     timer = setTimeout(refine, 350);
   };
   map.on('moveend', onMove);
@@ -117,5 +131,9 @@ export function twraLayer(map: L.Map, opts: { pane?: string; onStatus?: (s: 'loa
     map.off('zoomend moveend', drawEntrances);
   });
 
-  return { layer: group, data: () => state, status: () => status };
+  return {
+    layer: group,
+    dataAt: (lat, lon) => (detailBox && detailBox.contains([lat, lon]) ? state : Object.keys(overview).length ? overview : state),
+    status: () => status,
+  };
 }

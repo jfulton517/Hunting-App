@@ -86,6 +86,7 @@ export function padusLayer(map: L.Map, opts: { pane?: string; onStatus?: (s: 'id
   };
   const onMove = () => {
     clearTimeout(timer);
+    if (map.getZoom() >= MIN_ZOOM) setStatus('loading');
     timer = setTimeout(refresh, 300);
   };
   map.on('moveend', onMove);

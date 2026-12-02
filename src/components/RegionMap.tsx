@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import statesUrl from '../assets/us-states.json?url';
 import { HUNT_CLASS } from '../lib/publicLand';
 import { fromPadus, fromTwra, landPopupHtml, type LandInfo } from '../lib/landInfo';
+import { addLocateControl, whenLoaded } from '../lib/locateControl';
 import { MIN_ZOOM, padusAt, padusLayer, type PadusHandle } from '../lib/padusVector';
 import { inTnBounds, TWRA_LAYERS, TWRA_LICENSE_URL, TWRA_MAP_URL, unitsAt } from '../lib/twraLands';
 import { twraLayer, type TwraLayerHandle } from '../lib/twraLayer';
@@ -60,6 +61,7 @@ export function RegionMap({ place, species }: { place: { lat: number; lon: numbe
   const [playing, setPlaying] = useState(false);
   const [geo, setGeo] = useState<ReturnType<typeof indexStates> | null>(null);
   const [tapped, setTapped] = useState<Tapped | null>(null);
+  const [gpsErr, setGpsErr] = useState<string | null>(null);
   const grid = useMemo<ActivityGrid | null>(() => (geo ? buildGrid(geo, species) : null), [geo, species]);
   const phases = species === 'deer' ? RUT_PHASES : GOBBLE_PHASES;
 
@@ -97,8 +99,19 @@ export function RegionMap({ place, species }: { place: { lat: number; lon: numbe
     L.circleMarker([place.lat, place.lon], { radius: 7, color: '#fff', weight: 2, fillColor: '#e8662a', fillOpacity: 1 }).bindTooltip(place.name).addTo(m);
     m.on('zoomend', () => setZoom(m.getZoom()));
     m.on('click', (e: L.LeafletMouseEvent) => onTap.current(e.latlng.lat, e.latlng.lng));
+    // Go to my location: blue dot that follows you; the first fix also shows the land you're on.
+    const removeLocate = addLocateControl(m, {
+      zoom: 13,
+      onFirstFix: async (f) => {
+        setGpsErr(null);
+        await whenLoaded([() => twra.current?.status(), () => land.current?.status()]);
+        onTap.current(f.lat, f.lon);
+      },
+      onError: setGpsErr,
+    });
     setTimeout(() => m.invalidateSize(), 50);
     return () => {
+      removeLocate();
       m.remove();
       map.current = null;
     };
@@ -193,7 +206,7 @@ export function RegionMap({ place, species }: { place: { lat: number; lon: numbe
     let info: LandInfo[] = [];
     let err: string | null = null;
     if (tn) {
-      info = twra.current ? unitsAt(twra.current.data(), lat, lon).map((u) => fromTwra(u)) : [];
+      info = twra.current ? unitsAt(twra.current.dataAt(lat, lon), lat, lon).map((u) => fromTwra(u)) : [];
       if (!info.length && twra.current?.status() !== 'ready') err = 'TWRA’s map is still loading. Tap again in a moment.';
     } else if ((map.current?.getZoom() ?? 0) < MIN_ZOOM) {
       err = 'Zoom in to see public land here.';
@@ -202,7 +215,7 @@ export function RegionMap({ place, species }: { place: { lat: number; lon: numbe
       if (!info.length && land.current?.status() === 'loading') err = 'Public land is still loading. Tap again in a moment.';
     }
     setTapped({ lat, lon, state, land: info, landError: err });
-    if (map.current && !err) L.popup({ maxWidth: 300, className: 'land-popup', autoPanPadding: [24, 24] }).setLatLng([lat, lon]).setContent(landPopupHtml(info)).openOn(map.current);
+    if (map.current && !err) L.popup({ maxWidth: Math.min(300, map.current.getSize().x - 96), minWidth: Math.min(240, map.current.getSize().x - 96), className: 'land-popup', autoPanPaddingTopLeft: [54, 96], autoPanPaddingBottomRight: [16, 24] }).setLatLng([lat, lon]).setContent(landPopupHtml(info)).openOn(map.current);
   };
 
   const days = Math.round((range.end - range.start) / DAY);
@@ -231,6 +244,11 @@ export function RegionMap({ place, species }: { place: { lat: number; lon: numbe
       <div className="map-wrap">
         <div ref={el} className="map region" />
         {showLand && zoom < 7 && <div className="map-hint">Zoom in to see public land</div>}
+        {gpsErr && (
+          <div className="map-hint warn" onClick={() => setGpsErr(null)}>
+            {gpsErr}
+          </div>
+        )}
       </div>
 
       {showActivity && (
