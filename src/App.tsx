@@ -1,3 +1,4 @@
+import { useDesktop } from './lib/useDesktop';
 import { IconAccount, IconBuck, IconChevron, IconForecast, IconHunt, IconRefresh, IconTrailCam, IconTurkey, IconWaypoint } from './components/Icons';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { AlertScheduler } from './components/AlertScheduler';
@@ -115,6 +116,7 @@ function Main() {
   const [tab, setTab] = useState<Tab>('forecast');
   const [view, setView] = useState<ForecastView>('sits');
   const [mapScope, setMapScope] = useState<'land' | 'region'>('land');
+  const desktop = useDesktop();
   const [selected, setSelected] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const [openDeer, setOpenDeer] = useState<string | null>(null);
@@ -240,9 +242,10 @@ function Main() {
   }
 
   return (
-    <div className={`app with-nav mode-${species}`}>
+    <div className={`app with-nav mode-${species}${desktop ? ' desktop' : ''}`}>
       <div className="camo-bg" aria-hidden />
       <div className="status-shield" aria-hidden />
+      <aside className="side">
       <header className="app-header">
         <button
           className="place-btn"
@@ -311,7 +314,9 @@ function Main() {
           </button>
         ))}
       </nav>
+      </aside>
 
+      <main className="main">
       <HarvestCelebration tempF={wxMap.get(Math.floor(now / 3600e3) * 3600e3)?.tempF ?? null} />
       {joinMsg && (
         <div className="banner" onClick={() => setJoinMsg(null)}>
@@ -343,7 +348,7 @@ function Main() {
                 topKeys={topKeys}
                 onSelect={(k) => {
                   setSelected(k);
-                  setView('day');
+                  if (!(desktop && view === 'sits')) setView('day');
                 }}
               />
               <div className="seg tabs">
@@ -374,19 +379,27 @@ function Main() {
                 </Suspense>
               )}
               {view === 'sits' && (
-                <TopSits
-                  species={species}
-                  days={forecast.days}
-                  wx={wxMap}
-                  tz={tz}
-                  place={place}
-                  prefs={prefs}
-                  onOpenDay={(k) => {
-                    setSelected(k);
-                    setView('day');
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                />
+                <div className={desktop ? 'forecast-split' : undefined}>
+                  <TopSits
+                    species={species}
+                    days={forecast.days}
+                    wx={wxMap}
+                    tz={tz}
+                    place={place}
+                    prefs={prefs}
+                    onOpenDay={(k) => {
+                      setSelected(k);
+                      if (desktop) return; // the day shows in the side panel
+                      setView('day');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                  />
+                  {desktop && selectedDay && (
+                    <div className="day-pane">
+                      <DayDetail day={selectedDay} tz={tz} species={species} wx={wxMap} now={now} stands={rows.stands} />
+                    </div>
+                  )}
+                </div>
               )}
               {view === 'map' && (
                 <>
@@ -454,7 +467,7 @@ function Main() {
       {tab === 'cam' && <TrailCam tz={tz} fc={deerForecast ? { days: deerForecast.days, wx: wxMap, tz, place } : null} />}
       {tab === 'account' && <Account lat={place.lat} lon={place.lon} />}
       </Suspense>
-
+      </main>
     </div>
   );
 }
