@@ -305,7 +305,7 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
       let info: LandInfo[] = [];
       if (inTnBounds(lat, lon) && twraLand.current) info = unitsAt(twraLand.current.dataAt(lat, lon), lat, lon).map((u) => fromTwra(u));
       if (!info.length && landLayer.current) info = padusAt(landLayer.current.data(), lat, lon).map((a) => fromPadus(a));
-      L.popup({ maxWidth: 300, className: 'land-popup', autoPanPadding: [24, 24] }).setLatLng([lat, lon]).setContent(landPopupHtml(info)).openOn(m);
+      L.popup({ maxWidth: Math.min(300, m.getSize().x - 96), minWidth: Math.min(240, m.getSize().x - 96), className: 'land-popup', autoPanPaddingTopLeft: [54, 96], autoPanPaddingBottomRight: [16, 24] }).setLatLng([lat, lon]).setContent(landPopupHtml(info)).openOn(m);
       return;
     }
     if (p.type === 'measure') {

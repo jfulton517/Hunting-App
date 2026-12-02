@@ -215,7 +215,7 @@ export function RegionMap({ place, species }: { place: { lat: number; lon: numbe
       if (!info.length && land.current?.status() === 'loading') err = 'Public land is still loading. Tap again in a moment.';
     }
     setTapped({ lat, lon, state, land: info, landError: err });
-    if (map.current && !err) L.popup({ maxWidth: 300, className: 'land-popup', autoPanPadding: [24, 24] }).setLatLng([lat, lon]).setContent(landPopupHtml(info)).openOn(map.current);
+    if (map.current && !err) L.popup({ maxWidth: Math.min(300, map.current.getSize().x - 96), minWidth: Math.min(240, map.current.getSize().x - 96), className: 'land-popup', autoPanPaddingTopLeft: [54, 96], autoPanPaddingBottomRight: [16, 24] }).setLatLng([lat, lon]).setContent(landPopupHtml(info)).openOn(map.current);
   };
 
   const days = Math.round((range.end - range.start) / DAY);

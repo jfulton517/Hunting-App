@@ -3871,3 +3871,15 @@ details.sit .sit-rank {
   max-width: 86%;
   text-align: center;
 }
+/* A bigger close button that's easy to hit with a thumb */
+.leaflet-container .land-popup a.leaflet-popup-close-button {
+  width: 36px;
+  height: 36px;
+  font: 400 26px/34px system-ui, sans-serif;
+  color: var(--text);
+  top: 2px;
+  right: 2px;
+}
+.land-pop-head {
+  padding-right: 30px;
+}
