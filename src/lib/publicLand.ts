@@ -53,7 +53,8 @@ const WMA_WORDS = ['WILDLIFE', 'WMA', 'GAME LAND', 'GAME AREA', 'GAME MANAGEMENT
 const NOT_WORDS = ['REFUGE', 'SANCTUARY', 'PRESERVE', 'HATCHERY'];
 const likeAny = (field: string) => `(${WMA_WORDS.map((w) => `UPPER(${field}) LIKE '%${w}%'`).join(' OR ')})`;
 const likeNone = (field: string) => NOT_WORDS.map((w) => `UPPER(${field}) NOT LIKE '%${w}%'`).join(' AND ');
-const BASE = "Category = 'Fee' AND Pub_Access IN ('OA','RA','UK')";
+// Tennessee is drawn from TWRA's own hunting-lands map instead (twraLands.ts).
+const BASE = "Category = 'Fee' AND Pub_Access IN ('OA','RA','UK') AND State_Nm <> 'TN'";
 const NOT_PARKS = "Mang_Type NOT IN ('NGO','PVT') AND Mang_Name NOT IN ('NPS','SPR','CITY','CNTY')";
 
 /** WMA-type land (by manager and name), regardless of access. */

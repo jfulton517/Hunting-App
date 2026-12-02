@@ -1,6 +1,7 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { publicLandLayer } from '../lib/publicLandLayer';
+import { twraLayer, type TwraLayerHandle } from '../lib/twraLayer';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useData } from '../lib/data/store';
 import { newId, type Mark, type MarkKind, type Stand, type Track } from '../lib/data/types';
@@ -93,6 +94,7 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
   // With no signal, start on the topo map (it can be saved for offline use).
   const [showLand, setShowLand] = useState(false);
   const landLayer = useRef<L.TileLayer | null>(null);
+  const twraLand = useRef<TwraLayerHandle | null>(null);
   const [basemap, setBasemap] = useState<Basemap>(() => (typeof navigator !== 'undefined' && !navigator.onLine ? 'topo' : 'satellite'));
   const [topoSaved, setTopoSaved] = useState(() => savedArea(place.lat, place.lon));
   const [topoProgress, setTopoProgress] = useState<string | null>(null);
@@ -161,10 +163,17 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
   useEffect(() => {
     const m = map.current;
     if (!m) return;
-    if (showLand && !landLayer.current) landLayer.current = publicLandLayer().addTo(m);
+    if (showLand && !landLayer.current) {
+      landLayer.current = publicLandLayer().addTo(m);
+      // Tennessee: TWRA's own map of lands open to hunting.
+      twraLand.current = twraLayer(m);
+      twraLand.current.layer.addTo(m);
+    }
     if (!showLand && landLayer.current) {
       landLayer.current.remove();
       landLayer.current = null;
+      twraLand.current?.layer.remove();
+      twraLand.current = null;
     }
   }, [showLand]);
 
