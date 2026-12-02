@@ -3530,3 +3530,12 @@ details.sit .sit-rank {
 .legal-links a {
   color: var(--muted);
 }
+.legend-item i.dashed {
+  background-clip: padding-box;
+  outline: 1px dashed currentColor;
+  outline-offset: 1px;
+}
+.land-unit.hunt-nohunt strong,
+.land-unit.hunt-private strong {
+  color: var(--muted);
+}
