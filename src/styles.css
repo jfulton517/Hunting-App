@@ -3539,3 +3539,189 @@ details.sit .sit-rank {
 .land-unit.hunt-private strong {
   color: var(--muted);
 }
+
+/* ================= Desktop / PC layout ================= */
+/* On phones the sidebar and main wrappers don't change the layout at all. */
+.side,
+.main {
+  display: contents;
+}
+
+@media (min-width: 1024px) {
+  .app.with-nav {
+    max-width: 1520px;
+    display: grid;
+    grid-template-columns: 260px minmax(0, 1fr);
+    column-gap: 32px;
+    padding: 0 28px 0 0;
+  }
+  .status-shield {
+    display: none;
+  }
+
+  /* Sidebar: place, deer/turkey switch and the menu, always in view */
+  .side {
+    display: flex;
+    flex-direction: column;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+    border-right: 1px solid var(--border);
+    background: linear-gradient(180deg, rgba(11, 12, 11, 0.55), rgba(11, 12, 11, 0.92));
+  }
+  .side .app-header {
+    margin: 0;
+    padding: 22px 18px 18px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .side .app-header::after {
+    left: 18px;
+  }
+  .side .place-btn {
+    width: 100%;
+  }
+  .side .place-name {
+    font-size: 1.6rem;
+  }
+  .side .header-actions {
+    justify-content: space-between;
+  }
+  .side .mode-switch {
+    flex: 1;
+  }
+  .side .mode-switch button {
+    flex: 1;
+    flex-direction: row;
+    justify-content: center;
+    gap: 8px;
+    font-size: 0.72rem;
+    padding: 8px 10px;
+  }
+  .side .top-nav {
+    position: static;
+    flex-direction: column;
+    align-items: stretch;
+    margin: 0;
+    padding: 12px 10px;
+    border-bottom: 0;
+    background: transparent;
+    gap: 2px;
+  }
+  .side .top-nav button {
+    flex: none;
+    max-width: none;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 14px;
+    padding: 12px 14px;
+    min-height: 48px;
+    border-bottom: 0;
+    border-left: 3px solid transparent;
+    border-radius: 2px;
+    font-size: 0.82rem;
+  }
+  .side .top-nav button:hover {
+    background: var(--surface-2);
+    color: var(--text);
+  }
+  .side .top-nav button.active {
+    border-left-color: var(--accent);
+    background: var(--surface-2);
+  }
+  .side .badge {
+    position: static;
+    margin-left: auto;
+  }
+
+  /* Main work area */
+  .main {
+    display: block;
+    min-width: 0;
+    padding: 24px 0 48px;
+  }
+  .main > .banner {
+    margin-top: 0;
+  }
+  .coach-tabs {
+    top: 0;
+  }
+
+  /* Forecast: all days visible, Top sits beside the selected day's detail */
+  .day-strip {
+    margin: 0 0 12px;
+    padding-left: 2px;
+    scrollbar-width: thin;
+  }
+  .day-strip::-webkit-scrollbar {
+    display: block;
+    height: 6px;
+  }
+  .day-strip::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 3px;
+  }
+  .forecast-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+  }
+  .forecast-split > .day-pane {
+    position: sticky;
+    top: 16px;
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+
+  /* Maps fill the window */
+  .map {
+    height: calc(100vh - 320px);
+    min-height: 520px;
+  }
+  .map.region {
+    height: calc(100vh - 300px);
+    min-height: 520px;
+  }
+
+  /* Card screens flow into columns */
+  .account {
+    columns: 2 420px;
+    column-gap: 20px;
+  }
+  .account > * {
+    break-inside: avoid;
+  }
+  .land-plan {
+    columns: 2 440px;
+    column-gap: 20px;
+  }
+  .land-plan > * {
+    break-inside: avoid;
+  }
+
+  /* Text-heavy screens read best at a comfortable width */
+  .coach,
+  .gobblers,
+  .trailcam,
+  .bucks {
+    max-width: 1040px;
+  }
+
+  /* Mouse niceties */
+  .btn:hover:not(:disabled),
+  .chip-toggle:hover,
+  .seg button:hover:not(.active) {
+    filter: brightness(1.12);
+  }
+}
+
+@media (min-width: 1440px) {
+  .account {
+    columns: 3 380px;
+  }
+}
