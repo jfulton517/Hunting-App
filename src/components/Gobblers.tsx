@@ -1,3 +1,4 @@
+import { usePlaceData } from '../lib/usePlaceData';
 import { useMemo, useState } from 'react';
 import { useData } from '../lib/data/store';
 import { newId, type Deer } from '../lib/data/types';
@@ -87,11 +88,13 @@ export function Gobblers({ tz, place, onOpenMap }: { tz: string; place: { lat: n
     const d = new Date();
     return Math.round((new Date(d.toLocaleString('en-US', { timeZone: tz })).getTime() - new Date(d.toLocaleString('en-US', { timeZone: 'UTC' })).getTime()) / 60000);
   }, [tz]);
-  const birds = rows.deer.filter((d) => d.sex === 'tom');
+  // Gobblers seen on this property's cameras.
+  const here = usePlaceData(place);
+  const birds = here.deer.filter((d) => d.sex === 'tom');
   const roostList = roosts(rows.marks);
   const gobbles = recentGobbles(rows.marks);
   const struts = rows.marks.filter((m) => m.kind === 'strut' && Date.now() - Date.parse(m.t) < 30 * 86400e3);
-  const cams = turkeyCamStats(rows.sightings, Date.now(), 30, tzOffsetMin);
+  const cams = turkeyCamStats(here.sightings, Date.now(), 30, tzOffsetMin);
   const camName = (id: string) => rows.cameras.find((c) => c.id === id)?.name ?? 'Camera';
   if (editing) return <GobblerEditor bird={editing} onDone={() => setEditing(null)} />;
 

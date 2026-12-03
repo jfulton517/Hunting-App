@@ -33,3 +33,29 @@ export function homeFor(stand: Pick<Stand, 'place_id' | 'lat' | 'lon'>, places: 
   }
   return best?.id ?? null;
 }
+
+// ---------------------------------------------------------------- cameras and deer
+
+/** Trail cameras at the property you're hunting (same rule as stands). */
+export const camerasForPlace = standsForPlace;
+
+/**
+ * Deer at the property: ones photographed by its trail cameras. A deer with no photos from any
+ * camera yet (added by hand) can't be placed, so it shows everywhere.
+ */
+export function deerForPlace<D extends { id: string }>(
+  deer: D[],
+  sightings: { deer_id: string | null; camera_id: string | null }[],
+  placeCameraIds: Set<string>,
+): D[] {
+  const where = new Map<string, Set<string>>();
+  for (const s of sightings) {
+    if (!s.deer_id || !s.camera_id) continue;
+    if (!where.has(s.deer_id)) where.set(s.deer_id, new Set());
+    where.get(s.deer_id)!.add(s.camera_id);
+  }
+  return deer.filter((d) => {
+    const cams = where.get(d.id);
+    return !cams || [...cams].some((c) => placeCameraIds.has(c));
+  });
+}

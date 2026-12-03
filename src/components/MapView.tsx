@@ -12,7 +12,7 @@ import type { DayForecast } from '../lib/forecast';
 import { bearingDeg, destination, distanceM, wedge } from '../lib/geo';
 import { ringYards, WEAPONS } from '../lib/weapons';
 import { saveTopoArea, savedArea } from '../lib/offlineTiles';
-import { standsForPlace } from '../lib/placeStands';
+import { camerasForPlace, standsForPlace } from '../lib/placeStands';
 import { topoTileLayer } from '../lib/topoLayer';
 import { occupiedStands } from '../lib/sharing';
 import { celebrateHarvest } from '../lib/celebrate';
@@ -131,7 +131,7 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
   const myStands = standsForPlace(rows.stands, saved, place);
   const stands = myStands.filter((s) => s.lat != null && s.lon != null);
   const unplaced = myStands.filter((s) => s.lat == null || s.lon == null);
-  const cameras = rows.cameras.filter((c) => c.lat != null && c.lon != null);
+  const cameras = camerasForPlace(rows.cameras, saved, place).filter((c) => c.lat != null && c.lon != null);
 
   // Create the map once.
   useEffect(() => {

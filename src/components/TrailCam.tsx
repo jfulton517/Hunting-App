@@ -1,3 +1,4 @@
+import { usePlaceData } from '../lib/usePlaceData';
 import { brandById, CAMERA_BRANDS } from '../lib/cameraBrands';
 import { useMemo, useState } from 'react';
 import { useData } from '../lib/data/store';
@@ -227,10 +228,14 @@ function ImportStatus({ progress, summary }: { progress: ImportProgress[]; summa
   );
 }
 
-export function TrailCam({ tz, fc }: { tz: string; fc: ForecastCtx | null }) {
+export function TrailCam({ tz, fc, place }: { tz: string; fc: ForecastCtx | null; place: { lat: number; lon: number; name: string } }) {
   const { rows, repo, save, saveMany, remove, auth, settings } = useData();
   const aiOn = auth === 'signed-in' && settings.aiTier !== 'off';
-  const [cameraId, setCameraId] = useState<string>(() => rows.cameras[0]?.id ?? '');
+  // Cameras and photos at the property you're hunting.
+  const here = usePlaceData(place);
+  const cams = here.cameras;
+  const [cameraPick, setCameraId] = useState<string>(() => cams[0]?.id ?? '');
+  const cameraId = cams.some((c) => c.id === cameraPick) ? cameraPick : cams[0]?.id ?? '';
   const [progress, setProgress] = useState<ImportProgress[]>([]);
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState<string>('all');
@@ -244,10 +249,10 @@ export function TrailCam({ tz, fc }: { tz: string; fc: ForecastCtx | null }) {
   const pending = useMemo(() => rows.sightings.filter((s) => s.status === 'pending').sort((a, b) => Date.parse(b.taken_at) - Date.parse(a.taken_at)), [rows.sightings]);
   const confirmed = useMemo(
     () =>
-      rows.sightings
+      here.sightings
         .filter((s) => s.status === 'confirmed' && s.kind !== 'none' && (filter === 'all' || s.camera_id === filter))
         .sort((a, b) => Date.parse(b.taken_at) - Date.parse(a.taken_at)),
-    [rows.sightings, filter],
+    [here.sightings, filter],
   );
   const empties = pending.filter((s) => s.ai?.primary_kind === 'none');
   const confident = pending.filter(
@@ -308,14 +313,21 @@ export function TrailCam({ tz, fc }: { tz: string; fc: ForecastCtx | null }) {
   const selectedCam = rows.cameras.find((c) => c.id === cameraId) ?? null;
   const brand = brandById(selectedCam?.brand);
 
-  if (!rows.cameras.length)
+  if (!cams.length)
     return (
       <div>
         <div className="intro">
           <h2>Trail cameras</h2>
+          {rows.cameras.length > 0 ? (
+            <p>
+              No trail cameras saved at <strong>{here.saved?.name ?? place.name}</strong> yet. Add the cameras you run here (they're saved to this property), or edit a camera
+              below and change its property.
+            </p>
+          ) : (
           <p>Add your trail cameras first and pick each one's brand (Browning, Bushnell, Moultrie, SPYPOINT, Tactacam, Stealth Cam and more). Then you can bring in photos and track individual bucks.</p>
+          )}
         </div>
-        <CamerasSection />
+        <CamerasSection open currentPlaceId={here.saved?.id ?? null} />
       </div>
     );
 
@@ -338,7 +350,7 @@ export function TrailCam({ tz, fc }: { tz: string; fc: ForecastCtx | null }) {
         <label className="field">
           <span>Camera these photos are from</span>
           <select className="input" value={cameraId} onChange={(e) => setCameraId(e.target.value)}>
-            {rows.cameras.map((c) => (
+            {cams.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
               </option>
@@ -514,16 +526,16 @@ export function TrailCam({ tz, fc }: { tz: string; fc: ForecastCtx | null }) {
       )}
       <div className="chips">
         <button className={filter === 'all' ? 'active' : ''} onClick={() => setFilter('all')}>
-          All cameras
+          All cameras at {here.saved?.name ?? place.name}
         </button>
-        {rows.cameras.map((c) => (
+        {cams.map((c) => (
           <button key={c.id} className={filter === c.id ? 'active' : ''} onClick={() => setFilter(c.id)}>
             {c.name}
           </button>
         ))}
       </div>
       {fc && filter !== 'all' && rows.cameras.find((c) => c.id === filter) && <CameraInsights camera={rows.cameras.find((c) => c.id === filter)!} fc={fc} />}
-      {filter === 'all' && rows.cameras.length > 0 && confirmed.length > 0 && <p className="small muted">Tap a camera above to see when bucks move there and the best upcoming times to hunt it.</p>}
+      {filter === 'all' && cams.length > 0 && confirmed.length > 0 && <p className="small muted">Tap a camera above to see when bucks move there and the best upcoming times to hunt it.</p>}
       {confirmed.length === 0 ? (
         <p className="muted small">No confirmed photos yet.</p>
       ) : (

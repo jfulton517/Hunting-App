@@ -409,12 +409,24 @@ function StandsSection({ currentPlaceId }: { currentPlaceId: string | null }) {
   );
 }
 
-export function CamerasSection() {
+export function CamerasSection({ currentPlaceId = null, open }: { currentPlaceId?: string | null; open?: boolean }) {
   const { rows, save, remove } = useData();
   const [draft, setDraft] = useState<Camera | null>(null);
+  // Grouped by property: a camera's photos and deer show when you hunt that property.
+  const groups = [
+    ...rows.places.map((p) => ({ id: p.id as string | null, name: p.name, cams: rows.cameras.filter((c) => c.place_id === p.id) })),
+    { id: null, name: 'Not saved to a property', cams: rows.cameras.filter((c) => !c.place_id || !rows.places.some((p) => p.id === c.place_id)) },
+  ].filter((g) => g.cams.length);
   return (
-    <Section title="Trail cameras" summary={rows.cameras.length ? `${rows.cameras.length}` : 'None yet'} hint="Add each trail camera, pick its brand so the app reads its photos correctly, and set its location by standing at it and tapping Use my current location.">
-      {rows.cameras.map((c) => (
+    <Section open={open} title="Trail cameras" summary={rows.cameras.length ? `${rows.cameras.length}` : 'None yet'} hint="Each camera is saved to a property: its photos and the deer it catches show when you hunt there. Pick its brand so the app reads its photos correctly, and set its location by standing at it and tapping Use my current location.">
+      {groups.map((g) => (
+        <div key={g.id ?? 'none'}>
+          <h4 className="stand-group">
+            {g.name}
+            {g.id === currentPlaceId && <span className="pill phase">Hunting here</span>}
+          </h4>
+          {!g.id && <p className="small warn-text">Edit these and pick a property so their photos and deer show up when you hunt there.</p>}
+      {g.cams.map((c) => (
         <div key={c.id} className="list-row">
           <div>
             <strong>{c.name}</strong>
@@ -428,6 +440,8 @@ export function CamerasSection() {
           <button className="btn small" onClick={() => setDraft(c)}>
             Edit
           </button>
+        </div>
+      ))}
         </div>
       ))}
       {draft ? (
@@ -466,14 +480,17 @@ export function CamerasSection() {
             <span>Hunting spot (stand or blind) this camera watches</span>
             <select className="input" value={draft.stand_id ?? ''} onChange={(e) => setDraft({ ...draft, stand_id: e.target.value || null })}>
               <option value="">Not assigned</option>
-              {rows.stands.map((s) => (
+              {rows.stands.filter((s) => !draft.place_id || s.place_id === draft.place_id).map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
                 </option>
               ))}
             </select>
           </label>
-          <PlaceSelect value={draft.place_id} onChange={(place_id) => setDraft({ ...draft, place_id })} />
+          <label className="field">
+            <span>Property (its photos and deer show when you hunt here)</span>
+            <PlaceSelect value={draft.place_id} onChange={(place_id) => setDraft({ ...draft, place_id })} />
+          </label>
           <CoordsField lat={draft.lat} lon={draft.lon} onChange={(lat, lon) => setDraft({ ...draft, lat, lon })} />
           <input className="input" placeholder="Notes, e.g. over mock scrape" value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} />
           <div className="row">
@@ -489,7 +506,7 @@ export function CamerasSection() {
           </div>
         </form>
       ) : (
-        <button className="btn block" onClick={() => setDraft({ id: newId(), name: '', place_id: rows.places.find((p) => p.is_primary)?.id ?? null, lat: null, lon: null, notes: '', brand: rows.cameras[rows.cameras.length - 1]?.brand ?? 'other', date_order: 'auto' })}>
+        <button className="btn block" onClick={() => setDraft({ id: newId(), name: '', place_id: currentPlaceId ?? rows.places.find((p) => p.is_primary)?.id ?? null, lat: null, lon: null, notes: '', brand: rows.cameras[rows.cameras.length - 1]?.brand ?? 'other', date_order: 'auto' })}>
           + Add trail camera
         </button>
       )}
@@ -929,7 +946,7 @@ export function Account({ lat, lon }: { lat: number | null; lon?: number | null 
       <SeasonSection lat={lat} lon={lon ?? null} />
       <PlacesSection />
       <StandsSection currentPlaceId={savedPlaceFor(rows.places, lat != null && lon != null ? { lat, lon } : null)?.id ?? null} />
-      <CamerasSection />
+      <CamerasSection currentPlaceId={savedPlaceFor(rows.places, lat != null && lon != null ? { lat, lon } : null)?.id ?? null} />
       <AlertsSection />
       <AiUpgradeSection />
 

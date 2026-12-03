@@ -36,8 +36,8 @@ export function CameraInsights({ camera, fc }: { camera: Camera; fc: ForecastCtx
   const set = useBucks ? bucks : deer;
   const { pattern, status } = useSightingPattern(set, fc.place);
   const recs = useMemo(
-    () => recommendForDeer({ pattern, days: fc.days, wx: fc.wx, cameras: rows.cameras, stands: rows.stands, limit: 3 }),
-    [pattern, fc.days, fc.wx, rows.cameras, rows.stands],
+    () => recommendForDeer({ pattern, days: fc.days, wx: fc.wx, cameras: rows.cameras, stands: rows.stands.filter((x) => !camera.place_id || !x.place_id || x.place_id === camera.place_id), limit: 3 }),
+    [pattern, fc.days, fc.wx, rows.cameras, rows.stands, camera.place_id],
   );
   const subject = useBucks ? 'buck' : 'deer';
 
