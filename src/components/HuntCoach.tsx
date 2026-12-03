@@ -1,3 +1,4 @@
+import { savedPlaceFor, standsForPlace } from '../lib/placeStands';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { coach, scentTips, type CoachAdvice, type CoachInput, type Tip, type TipCategory } from '../lib/coach';
 import { HuntPhotoPicker } from './HuntPhotos';
@@ -272,6 +273,8 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
   const occupied = useMemo(() => occupiedStands(partnerHunts, now), [partnerHunts, now]);
   const huntSpecies = active?.species ?? species;
   const stand = rows.stands.find((s) => s.id === (active?.stand_id ?? standId)) ?? null;
+  // Only the stands and blinds at the property you're hunting.
+  const placeStands = useMemo(() => standsForPlace(rows.stands, savedPlaceFor(rows.places, fc?.place), fc?.place), [rows.stands, rows.places, fc?.place]);
   const targetDeer = rows.deer.find((d) => d.id === (active?.target_deer_id ?? targetId)) ?? null;
   const { pattern } = useDeerAnalysis(huntSpecies === 'deer' ? targetDeer : null, fc?.place ?? null);
 
@@ -289,7 +292,7 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
             day,
             wx: fc.wx,
             stand,
-            stands: rows.stands,
+            stands: placeStands,
             cameras: rows.cameras,
             target: huntSpecies === 'deer' && targetDeer && pattern && pattern.confidence !== 'none' ? { deer: targetDeer, pattern } : null,
             events: active?.events ?? [],
@@ -315,7 +318,7 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
             pressureNote: huntSpecies === 'deer' ? huntingPressure(now, { ...prefsFromSettings(settings, rows.places.find((p) => placeKey(p) === placeKey(fc.place))?.land), tz: fc.tz }).label : null,
           }
         : null,
-    [fc, day, huntSpecies, now, active, stand, rows.stands, rows.cameras, rows.hunts, rows.sightings, rows.places, rows.marks, settings, targetDeer, pattern, standStats],
+    [fc, day, huntSpecies, now, active, stand, placeStands, rows.cameras, rows.hunts, rows.sightings, rows.places, rows.marks, settings, targetDeer, pattern, standStats],
   );
   const advice = useMemo(() => (input ? coach(input) : null), [input]);
 
@@ -379,10 +382,10 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
               {advice.approach && <p className="small muted">🚶 {advice.approach}</p>}
             </section>
 
-            {(species === 'deer' || rows.stands.length > 0) && (
+            {(species === 'deer' || placeStands.length > 0) && (
               <section className="card compact-card">
                 <h3>{species === 'turkey' ? 'Blind or setup (optional)' : 'Choose your stand'}</h3>
-                {rows.stands.length === 0 && <p className="small muted">Add stands on the Forecast → Map, or under Account → Stands & blinds.</p>}
+                {placeStands.length === 0 && <p className="small muted">No stands or blinds saved at {fc?.place.name ?? 'this property'} yet. Add them on Forecast → Map (they're saved to this property) or in the Scout tab.</p>}
                 {advice.stands.map((o, i) => (
                   <label key={o.stand.id} className={`stand-pick compact ${standId === o.stand.id ? 'active' : ''}`}>
                     <input type="radio" name="stand" checked={standId === o.stand.id} onChange={() => setStandId(o.stand.id)} />
@@ -530,7 +533,7 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
                   {occupied.has(o.stand.id) ? ' · partner here' : ''}
                 </option>
               ))}
-              {rows.stands
+              {placeStands
                 .filter((x) => !advice.stands.some((o) => o.stand.id === x.id))
                 .map((x) => (
                   <option key={x.id} value={x.id}>

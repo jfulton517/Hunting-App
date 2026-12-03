@@ -129,9 +129,16 @@ export function Scout({ place, savedPlace, species }: { place: Place; savedPlace
   };
 
   const saveStand = async (p: ScoutPick, i: number) => {
+    // Stands belong to a property: save this one first if it isn't saved yet.
+    let standPlace = placeId;
+    if (!standPlace) {
+      const np = { id: newId(), name: place.name, lat: place.lat, lon: place.lon, is_primary: rows.places.length === 0 };
+      await save('places', np);
+      standPlace = np.id;
+    }
     const stand: Stand = {
       id: newId(),
-      place_id: placeId,
+      place_id: standPlace,
       name: `Scouted ${species === 'turkey' ? 'setup' : 'stand'} ${i + 1}`,
       kind: species === 'turkey' ? 'blind' : 'stand',
       lat: Number(p.lat.toFixed(6)),
@@ -266,7 +273,7 @@ export function Scout({ place, savedPlace, species }: { place: Place; savedPlace
             </div>
           );
         })}
-        {savedStand && <p className="small">Saved. It's on the Forecast map and in your stand rankings with its best winds.</p>}
+        {savedStand && <p className="small">Saved. It's saved to {savedPlace?.name ?? place.name} and shows on the Forecast map and in your stand rankings there, with its best winds.</p>}
       </section>
 
       {finds.length > 0 && (

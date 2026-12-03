@@ -1,7 +1,7 @@
+import { standsForPlace } from '../lib/placeStands';
 import { useMemo } from 'react';
 import { useData } from '../lib/data/store';
 import type { DayForecast } from '../lib/forecast';
-import { distanceM } from '../lib/geo';
 import type { Place } from '../lib/location';
 import { placeKey } from '../lib/placeWeather';
 import { seasonOpen, stateLabel } from '../lib/regs';
@@ -24,14 +24,8 @@ const WINDOW_NAME = { am: 'Morning', midday: 'Midday (all-day sit)', pm: 'Evenin
 export function useTopSits(species: Species, days: DayForecast[], wx: Map<number, HourWeather>, tz: string, place: Place, prefs: ForecastPrefs, limit = 3, horizon = 7) {
   const { rows, settings } = useData();
   const saved = rows.places.find((p) => placeKey(p) === placeKey(place));
-  // Stands at this place: linked to it, unassigned, or within 5 km.
-  const stands = useMemo(
-    () =>
-      rows.stands.filter((s) =>
-        saved && s.place_id ? s.place_id === saved.id : s.lat != null && s.lon != null ? distanceM(s.lat, s.lon, place.lat, place.lon) < 5000 : !s.place_id,
-      ),
-    [rows.stands, saved, place.lat, place.lon],
-  );
+  // Stands at this property only.
+  const stands = useMemo(() => standsForPlace(rows.stands, saved, place), [rows.stands, saved, place]);
   const target = rows.deer.find((d) => d.is_target && d.status === 'active' && d.sex === 'buck') ?? null;
   const { pattern } = useDeerAnalysis(species === 'deer' ? target : null, place);
   const { summary } = useHuntSummary({ days, wx, tz, place });

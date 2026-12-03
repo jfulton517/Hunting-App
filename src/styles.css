@@ -4039,3 +4039,13 @@ details.sit .sit-rank {
 .modal-backdrop:has(.field-guide) {
   z-index: 1000;
 }
+.stand-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0 2px;
+  font-size: 0.85rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}

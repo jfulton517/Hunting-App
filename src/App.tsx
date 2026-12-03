@@ -1,3 +1,4 @@
+import { homeFor, standsForPlace } from './lib/placeStands';
 import { useDesktop } from './lib/useDesktop';
 import { IconAccount, IconBuck, IconChevron, IconForecast, IconHunt, IconRefresh, IconScout, IconTrailCam, IconTurkey, IconWaypoint } from './components/Icons';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
@@ -139,6 +140,15 @@ function Main() {
 
   const { weather, normals, loading, error } = useWeather(place, reloadTick);
   const savedPlace = place ? rows.places.find((p) => placeKey(p) === placeKey(place)) : undefined;
+  const placeStands = useMemo(() => standsForPlace(rows.stands, savedPlace, place), [rows.stands, savedPlace, place]);
+  // File older stands saved without a property under the property they sit on.
+  useEffect(() => {
+    if (!loaded || !rows.places.length) return;
+    for (const s of rows.stands) {
+      const home = homeFor(s, rows.places);
+      if (home) void saveRow('stands', { ...s, place_id: home });
+    }
+  }, [loaded, rows.places, rows.stands, saveRow]);
   // Leave the Land tab when switching to a place you don't manage.
   useEffect(() => {
     if (view === 'land' && !savedPlace?.manager) setView('sits');
@@ -398,7 +408,7 @@ function Main() {
                   />
                   {desktop && selectedDay && (
                     <div className="day-pane">
-                      <DayDetail day={selectedDay} tz={tz} species={species} wx={wxMap} now={now} stands={rows.stands} />
+                      <DayDetail day={selectedDay} tz={tz} species={species} wx={wxMap} now={now} stands={placeStands} />
                     </div>
                   )}
                 </div>
@@ -418,7 +428,7 @@ function Main() {
                   </Suspense>
                 </>
               )}
-              {view === 'day' && selectedDay && <DayDetail day={selectedDay} tz={tz} species={species} wx={wxMap} now={now} stands={rows.stands} />}
+              {view === 'day' && selectedDay && <DayDetail day={selectedDay} tz={tz} species={species} wx={wxMap} now={now} stands={placeStands} />}
               <Suspense fallback={<Loading />}>
               {view === 'compare' && (
                 <CompareSpots
