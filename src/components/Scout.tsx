@@ -10,6 +10,8 @@ import { addLocateControl } from '../lib/locateControl';
 import { getPrecisePosition, type Place } from '../lib/location';
 import { DETAILS, GROUP_LABEL, recommend, SCOUT_KINDS, SCOUT_TIPS, scoutGroupOf, setScoutLabels, type ScoutGroup, type ScoutPick, type Species } from '../lib/scouting';
 import { MARK_INFO } from '../lib/tracking';
+import { FIELD_KEYS } from '../lib/fieldGuide';
+import { FieldGuide } from './FieldGuide';
 import { compass8 } from '../lib/weather';
 
 setScoutLabels(Object.fromEntries(Object.entries(MARK_INFO).map(([k, v]) => [k, v.label])));
@@ -34,6 +36,8 @@ export function Scout({ place, savedPlace, species }: { place: Place; savedPlace
   const [tapKind, setTapKind] = useState<MarkKind | null>(null);
   const [me, setMe] = useState<{ lat: number; lon: number } | null>(null);
   const [savedStand, setSavedStand] = useState<string | null>(null);
+  const [guide, setGuide] = useState<{ group?: ScoutGroup } | null>(null);
+  const tapDetail = useRef<string | null>(null);
   const placeId = savedPlace?.id ?? null;
 
   // This property's finds: marks on the saved place, or (unsaved spot) unattached marks nearby.
@@ -47,22 +51,23 @@ export function Scout({ place, savedPlace, species }: { place: Place; savedPlace
   );
   const picks = useMemo(() => recommend(species, finds), [species, finds]);
 
-  const addAt = async (kind: MarkKind, lat: number, lon: number) => {
-    const m: Mark = { id: newId(), place_id: placeId, track_id: null, kind, lat: Number(lat.toFixed(6)), lon: Number(lon.toFixed(6)), bearing: null, detail: null, note: '', t: new Date().toISOString() };
+  const addAt = async (kind: MarkKind, lat: number, lon: number, detail: string | null = null) => {
+    const m: Mark = { id: newId(), place_id: placeId, track_id: null, kind, lat: Number(lat.toFixed(6)), lon: Number(lon.toFixed(6)), bearing: null, detail, note: '', t: new Date().toISOString() };
     await save('marks', m);
     setLast(m);
   };
 
-  const log = async (kind: MarkKind) => {
+  const log = async (kind: MarkKind, detail: string | null = null) => {
     setErr(null);
     setBusy(kind);
     try {
       const p = await getPrecisePosition();
       setMe({ lat: p.lat, lon: p.lon });
-      await addAt(kind, p.lat, p.lon);
+      await addAt(kind, p.lat, p.lon, detail);
       if (p.accuracy > 60) setErr(`GPS is rough here (±${Math.round(p.accuracy)} m). If the mark looks off, delete it below and tap the map instead.`);
     } catch (e) {
       setErr(`${(e as Error).message} Tap the map to place it.`);
+      tapDetail.current = detail;
       setTapKind(kind);
     } finally {
       setBusy(null);
@@ -76,7 +81,8 @@ export function Scout({ place, savedPlace, species }: { place: Place; savedPlace
   const tapRef = useRef<(lat: number, lon: number) => void>(() => {});
   tapRef.current = (lat, lon) => {
     if (!tapKind) return;
-    void addAt(tapKind, lat, lon);
+    void addAt(tapKind, lat, lon, tapDetail.current);
+    tapDetail.current = null;
     setTapKind(null);
     setErr(null);
   };
@@ -157,6 +163,11 @@ export function Scout({ place, savedPlace, species }: { place: Place; savedPlace
         {!savedPlace && <p className="small" style={{ marginBottom: 0 }}>Tip: save this place first (Forecast → place menu) to keep scouting for each property separate.</p>}
       </section>
 
+      <button className="btn guide-open" onClick={() => setGuide({})}>
+        🔎 Not sure what it is? <span className="muted small">Oaks, trees, rubs, tracks, droppings…</span>
+      </button>
+      {guide && <FieldGuide species={species} group={guide.group} onLog={(k, d) => void log(k, d)} onClose={() => setGuide(null)} />}
+
       {err && <div className="banner warn">{err}</div>}
       {tapKind && (
         <div className="banner">
@@ -197,6 +208,11 @@ export function Scout({ place, savedPlace, species }: { place: Place; savedPlace
         return (
           <section className="card" key={g}>
             <h3 className="scout-group">
+              {FIELD_KEYS.some((k) => k.group === g && k.species.includes(species)) && (
+                <button className="guide-link" onClick={() => setGuide({ group: g })}>
+                  How to tell ›
+                </button>
+              )}
               {GROUP_LABEL[g]}
               {counts.get(g) ? <span className="muted small"> · {counts.get(g)} logged</span> : null}
             </h3>
