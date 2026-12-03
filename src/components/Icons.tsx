@@ -94,3 +94,12 @@ export const IconChevron = (p: IconProps) => (
     <path d="M7 10l5 5 5-5" />
   </Svg>
 );
+
+/** Scout: binoculars. */
+export const IconScout = (p: IconProps) => (
+  <Svg {...p} strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="6.5" cy="15.5" r="3.6" />
+    <circle cx="17.5" cy="15.5" r="3.6" />
+    <path d="M3.2 14 5.5 6.5h3L10 12M20.8 14 18.5 6.5h-3L14 12M10 13.5h4" />
+  </Svg>
+);

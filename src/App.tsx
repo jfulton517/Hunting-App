@@ -1,5 +1,5 @@
 import { useDesktop } from './lib/useDesktop';
-import { IconAccount, IconBuck, IconChevron, IconForecast, IconHunt, IconRefresh, IconTrailCam, IconTurkey, IconWaypoint } from './components/Icons';
+import { IconAccount, IconBuck, IconChevron, IconForecast, IconHunt, IconRefresh, IconScout, IconTrailCam, IconTurkey, IconWaypoint } from './components/Icons';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { AlertScheduler } from './components/AlertScheduler';
 import { HarvestCelebration } from './components/HarvestCelebration';
@@ -33,10 +33,11 @@ const HuntCoach = lazy(() => import('./components/HuntCoach').then((m) => ({ def
 const MapView = lazy(() => import('./components/MapView').then((m) => ({ default: m.MapView })));
 const LandPlan = lazy(() => import('./components/LandPlan').then((m) => ({ default: m.LandPlan })));
 const RegionMap = lazy(() => import('./components/RegionMap').then((m) => ({ default: m.RegionMap })));
+const Scout = lazy(() => import('./components/Scout').then((m) => ({ default: m.Scout })));
 const TrailCam = lazy(() => import('./components/TrailCam').then((m) => ({ default: m.TrailCam })));
 const Loading = () => <div className="banner">Loading…</div>;
 
-type Tab = 'forecast' | 'hunt' | 'bucks' | 'cam' | 'account';
+type Tab = 'forecast' | 'scout' | 'hunt' | 'bucks' | 'cam' | 'account';
 type ForecastView = 'sits' | 'day' | 'best' | 'compare' | 'map' | 'land';
 
 
@@ -293,6 +294,7 @@ function Main() {
         {(
           [
             ['forecast', <IconForecast />, 'Forecast'],
+            ['scout', <IconScout />, 'Scout'],
             ['hunt', <IconHunt />, 'Hunt'],
             ['bucks', species === 'turkey' ? <IconTurkey /> : <IconBuck />, species === 'turkey' ? 'Gobblers' : 'Bucks'],
             ['cam', <IconTrailCam />, 'Trail Cam'],
@@ -463,6 +465,7 @@ function Main() {
         />
       )}
       {tab === 'bucks' && species === 'deer' && deerForecast && <Bucks fc={{ days: deerForecast.days, wx: wxMap, tz, place }} openId={openDeer} onOpen={setOpenDeer} />}
+      {tab === 'scout' && <Scout place={place} savedPlace={savedPlace} species={species} />}
       {tab === 'hunt' && <HuntCoach fc={forecast ? { days: forecast.days, wx: wxMap, tz, place, fetchedAt: weather?.fetchedAt ?? null } : null} />}
       {tab === 'cam' && <TrailCam tz={tz} fc={deerForecast ? { days: deerForecast.days, wx: wxMap, tz, place } : null} />}
       {tab === 'account' && <Account lat={place.lat} lon={place.lon} />}

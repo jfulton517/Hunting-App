@@ -3883,3 +3883,92 @@ details.sit .sit-rank {
 .land-pop-head {
   padding-right: 30px;
 }
+
+/* ---------------------------------------------------------------- Scout */
+.scout-group {
+  margin: 0 0 8px;
+  font-size: 0.95rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.scout-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 6px;
+}
+.scout-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 64px;
+  padding: 6px 4px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.74rem;
+  line-height: 1.15;
+  text-align: center;
+  cursor: pointer;
+}
+.scout-btn:active {
+  border-color: var(--accent);
+  transform: scale(0.97);
+}
+.scout-btn:disabled {
+  opacity: 0.6;
+}
+.scout-ico {
+  font-size: 1.35rem;
+  line-height: 1;
+}
+.scout-count {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 0.62rem;
+  font-weight: 800;
+}
+.scout-last {
+  border-color: var(--accent);
+}
+.scout-map {
+  height: 300px;
+  border-radius: 4px;
+  margin-bottom: 10px;
+  z-index: 0;
+}
+.scout-pick {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #2b2b2b;
+  border: 2px solid #e0e0e0;
+  color: #fff;
+  font-weight: 800;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+}
+.scout-pick.best {
+  background: #ffb020;
+  border-color: #fff;
+  color: #1b1b1b;
+  font-size: 1.1rem;
+}
+.scout-pickcard {
+  border-top: 1px solid var(--border);
+  padding: 10px 0;
+}
+.scout-pickcard.best {
+  border-top: 2px solid #ffb020;
+}
