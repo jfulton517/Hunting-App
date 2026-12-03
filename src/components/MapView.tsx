@@ -12,6 +12,7 @@ import type { DayForecast } from '../lib/forecast';
 import { bearingDeg, destination, distanceM, wedge } from '../lib/geo';
 import { ringYards, WEAPONS } from '../lib/weapons';
 import { saveTopoArea, savedArea } from '../lib/offlineTiles';
+import { standsForPlace } from '../lib/placeStands';
 import { topoTileLayer } from '../lib/topoLayer';
 import { occupiedStands } from '../lib/sharing';
 import { celebrateHarvest } from '../lib/celebrate';
@@ -126,8 +127,10 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
   const windDeg = w && w.windMph >= 1 ? w.windDirDeg : null;
   const hourScore = t != null ? days.flatMap((d) => d.hours).find((h) => h.t === t) : undefined;
   const saved = rows.places.find((p) => placeKey(p) === placeKey(place));
-  const stands = rows.stands.filter((s) => s.lat != null && s.lon != null);
-  const unplaced = rows.stands.filter((s) => s.lat == null || s.lon == null);
+  // Only this property's stands and blinds.
+  const myStands = standsForPlace(rows.stands, saved, place);
+  const stands = myStands.filter((s) => s.lat != null && s.lon != null);
+  const unplaced = myStands.filter((s) => s.lat == null || s.lon == null);
   const cameras = rows.cameras.filter((c) => c.lat != null && c.lon != null);
 
   // Create the map once.
@@ -374,8 +377,15 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
     if (!draft) return;
     const existing = rows.stands.find((s) => s.id === draft.id);
     const facing = draft.facing;
+    // New stands are saved to this property (saving the property first if needed).
+    let placeIdForStand = saved?.id ?? null;
+    if (!existing && !saved) {
+      const np = { id: newId(), name: place.name, lat: place.lat, lon: place.lon, is_primary: rows.places.length === 0 };
+      await save('places', np);
+      placeIdForStand = np.id;
+    }
     const stand: Stand = {
-      ...(existing ?? { place_id: saved?.id ?? null, notes: '', winds: [] }),
+      ...(existing ?? { place_id: placeIdForStand, notes: '', winds: [] }),
       id: draft.id,
       name: draft.name.trim() || (draft.kind === 'blind' ? 'New blind' : 'New stand'),
       kind: draft.kind,
@@ -660,12 +670,12 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
       )}
 
       {stands.length === 0 && !draft && <p className="small muted">Tap <strong>+ Stand / blind</strong>, then tap the map where it is. Set the direction it faces to see when the wind works.</p>}
-      {rows.stands.length > 0 && (
+      {myStands.length > 0 && (
         <div className="card my-stands">
-          <h3>My stands & blinds</h3>
+          <h3>Stands & blinds at {saved?.name ?? place.name}</h3>
           {pick?.type === 'place' && <p className="small warn-text">Tap the map where {rows.stands.find((x) => x.id === pick.standId)?.name} is.</p>}
           {pick?.type === 'aim' && <p className="small warn-text">Tap the spot {rows.stands.find((x) => x.id === pick.standId)?.name} looks toward.</p>}
-          {rows.stands.map((st) => {
+          {myStands.map((st) => {
             const placed = st.lat != null && st.lon != null;
             const ok = placed && !turkeyMode ? standWindOk(st, windDeg) : null;
             return (

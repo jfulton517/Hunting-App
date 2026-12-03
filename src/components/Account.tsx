@@ -1,3 +1,4 @@
+import { savedPlaceFor } from '../lib/placeStands';
 import { deleteAccount, eraseThisPhone } from '../lib/deleteAccount';
 import { WEB_URL, isNative } from '../lib/native';
 import { HABITAT_LABEL, type Habitat } from '../lib/landManagement';
@@ -267,12 +268,24 @@ function PlacesSection() {
   );
 }
 
-function StandsSection() {
+function StandsSection({ currentPlaceId }: { currentPlaceId: string | null }) {
   const { rows, save, remove } = useData();
   const [draft, setDraft] = useState<Stand | null>(null);
+  // Grouped by property: each property's stands and blinds show only when you hunt there.
+  const groups = [
+    ...rows.places.map((p) => ({ id: p.id as string | null, name: p.name, stands: rows.stands.filter((s) => s.place_id === p.id) })),
+    { id: null, name: 'Not saved to a property', stands: rows.stands.filter((s) => !s.place_id || !rows.places.some((p) => p.id === s.place_id)) },
+  ].filter((g) => g.stands.length);
   return (
-    <Section title="Stands & blinds" summary={rows.stands.length ? `${rows.stands.length}` : 'None yet'} hint="Set the direction each stand faces. The app works out which winds suit it, so your scent blows behind you. With a location set, it also checks your scent won't drift toward the cameras your target buck uses.">
-      {rows.stands.map((s) => (
+    <Section title="Stands & blinds" summary={rows.stands.length ? `${rows.stands.length}` : 'None yet'} hint="Each stand or blind is saved to a property and only shows when you're hunting there. Set the direction each one faces: the app works out which winds suit it, so your scent blows behind you.">
+      {groups.map((g) => (
+        <div key={g.id ?? 'none'}>
+          <h4 className="stand-group">
+            {g.name}
+            {g.id === currentPlaceId && <span className="pill phase">Hunting here</span>}
+          </h4>
+          {!g.id && <p className="small warn-text">Edit these and pick a property so they show up when you hunt there.</p>}
+      {g.stands.map((s) => (
         <div key={s.id} className="list-row">
           <div>
             <strong>{s.name}</strong> <span className="muted small">{s.kind}</span>
@@ -284,6 +297,8 @@ function StandsSection() {
           <button className="btn small" onClick={() => setDraft(s)}>
             Edit
           </button>
+        </div>
+      ))}
         </div>
       ))}
       {draft ? (
@@ -303,7 +318,10 @@ function StandsSection() {
               </button>
             ))}
           </div>
-          <PlaceSelect value={draft.place_id} onChange={(place_id) => setDraft({ ...draft, place_id })} />
+          <label className="field">
+            <span>Property (it shows only when you hunt here)</span>
+            <PlaceSelect value={draft.place_id} onChange={(place_id) => setDraft({ ...draft, place_id })} />
+          </label>
           <span className="small">Which direction does it face? (the way you look toward the deer)</span>
           <div className="wind-picks">
             {COMPASS_8.map((w) => (
@@ -382,7 +400,7 @@ function StandsSection() {
       ) : (
         <button
           className="btn block"
-          onClick={() => setDraft({ id: newId(), name: '', place_id: rows.places.find((p) => p.is_primary)?.id ?? null, lat: null, lon: null, winds: [], facing: null, kind: 'stand', notes: '' })}
+          onClick={() => setDraft({ id: newId(), name: '', place_id: currentPlaceId ?? rows.places.find((p) => p.is_primary)?.id ?? null, lat: null, lon: null, winds: [], facing: null, kind: 'stand', notes: '' })}
         >
           + Add stand or blind
         </button>
@@ -854,7 +872,7 @@ function DeleteAccount({ localOnly = false }: { localOnly?: boolean }) {
 }
 
 export function Account({ lat, lon }: { lat: number | null; lon?: number | null }) {
-  const { auth, email, signOut, settings, setSettings, localCount, importLocal, pendingSync } = useData();
+  const { auth, email, signOut, settings, setSettings, localCount, importLocal, pendingSync, rows } = useData();
   const [importing, setImporting] = useState<string | null>(null);
   const rut = useRut(lat, lon ?? null);
   const auto = rut.info?.peak ?? null;
@@ -910,7 +928,7 @@ export function Account({ lat, lon }: { lat: number | null; lon?: number | null 
       <HowIHuntSection />
       <SeasonSection lat={lat} lon={lon ?? null} />
       <PlacesSection />
-      <StandsSection />
+      <StandsSection currentPlaceId={savedPlaceFor(rows.places, lat != null && lon != null ? { lat, lon } : null)?.id ?? null} />
       <CamerasSection />
       <AlertsSection />
       <AiUpgradeSection />

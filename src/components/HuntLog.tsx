@@ -171,11 +171,18 @@ function HuntForm({ hunt, tz, onDone }: { hunt: Hunt; tz: string; onDone: () => 
         <span>Stand or spot</span>
         <select className="input" value={h.stand_id ?? ''} onChange={(x) => setH({ ...h, stand_id: x.target.value || null })}>
           <option value="">Not listed</option>
-          {rows.stands.map((st) => (
-            <option key={st.id} value={st.id}>
-              {st.name}
-            </option>
-          ))}
+          {/* Grouped by property */}
+          {[...rows.places.map((p) => ({ key: p.id, name: p.name, list: rows.stands.filter((st) => st.place_id === p.id) })), { key: 'none', name: 'No property', list: rows.stands.filter((st) => !st.place_id || !rows.places.some((p) => p.id === st.place_id)) }]
+            .filter((g) => g.list.length)
+            .map((g) => (
+              <optgroup key={g.key} label={g.name}>
+                {g.list.map((st) => (
+                  <option key={st.id} value={st.id}>
+                    {st.name}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
         </select>
       </label>
       <div className="row wrap">
