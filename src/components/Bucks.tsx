@@ -1,3 +1,4 @@
+import { usePlaceData } from '../lib/usePlaceData';
 import { useMemo, useState } from 'react';
 import { useData } from '../lib/data/store';
 import { newId, type AgeClass, type Deer, type Sighting } from '../lib/data/types';
@@ -113,8 +114,8 @@ function DeerDetail({ deer, fc, onBack }: { deer: Deer; fc: ForecastCtx; onBack:
   const cams = rows.cameras.filter((c) => sightings.some((s) => s.camera_id === c.id));
   const far = cams.find((c) => c.lat != null && c.lon != null && distanceM(c.lat, c.lon, fc.place.lat, fc.place.lon) > 30000);
   const recs = useMemo(
-    () => (pattern ? recommendForDeer({ deer, pattern, days: fc.days, wx: fc.wx, cameras: rows.cameras, stands: rows.stands }) : []),
-    [deer, pattern, fc.days, fc.wx, rows.cameras, rows.stands],
+    () => (pattern ? recommendForDeer({ deer, pattern, days: fc.days, wx: fc.wx, cameras: rows.cameras, stands: rows.stands.filter((x) => !x.place_id || cams.some((c) => !c.place_id || c.place_id === x.place_id)) }) : []),
+    [deer, pattern, fc.days, fc.wx, rows.cameras, rows.stands, cams],
   );
   const ref = rows.sightings.find((s) => s.id === deer.reference_sighting_id) ?? sightings[sightings.length - 1];
 
@@ -256,6 +257,9 @@ export function Bucks({ fc, openId, onOpen }: { fc: ForecastCtx; openId: string 
   const { rows } = useData();
   const [adding, setAdding] = useState<Deer | null>(null);
   const [show, setShow] = useState<'buck' | 'doe'>('buck');
+  // Deer seen on this property's cameras (or every property).
+  const here = usePlaceData(fc.place);
+  const [everywhere, setEverywhere] = useState(false);
   const open = rows.deer.find((d) => d.id === openId);
   if (open) return <DeerDetail deer={open} fc={fc} onBack={() => onOpen(null)} />;
   if (adding) return <DeerEditor deer={adding} onDone={() => setAdding(null)} />;
@@ -265,7 +269,9 @@ export function Bucks({ fc, openId, onOpen }: { fc: ForecastCtx; openId: string 
     const last = s.reduce((m, x) => Math.max(m, Date.parse(x.taken_at)), 0);
     return { n: groupVisits(s).length, photos: s.length, last, ref: rows.sightings.find((x) => x.id === d.reference_sighting_id) ?? s[s.length - 1] };
   };
-  const list = rows.deer
+  const pool = everywhere ? rows.deer : here.deer;
+  const elsewhere = rows.deer.filter((d) => d.sex === show).length - here.deer.filter((d) => d.sex === show).length;
+  const list = pool
     .filter((d) => d.sex === show)
     .map((d) => ({ d, ...stats(d) }))
     .sort((a, b) => Number(b.d.is_target) - Number(a.d.is_target) || Number(a.d.status !== 'active') - Number(b.d.status !== 'active') || b.last - a.last);
@@ -287,6 +293,14 @@ export function Bucks({ fc, openId, onOpen }: { fc: ForecastCtx; openId: string 
           Does
         </button>
       </div>
+      {(elsewhere > 0 || everywhere) && (
+        <p className="small muted place-scope">
+          {everywhere ? 'Showing every property.' : `Showing ${show}s seen on ${here.saved?.name ?? fc.place.name} cameras. ${elsewhere} more at other properties.`}{' '}
+          <button className="btn ghost small" onClick={() => setEverywhere(!everywhere)}>
+            {everywhere ? `Just ${here.saved?.name ?? fc.place.name}` : 'Show all'}
+          </button>
+        </p>
+      )}
       {list.length === 0 && (
         <p className="muted small">No {show}s yet. Add trail-cam photos on the Trail Cam tab, and choose "+ New {show} from this photo" to start a profile.</p>
       )}

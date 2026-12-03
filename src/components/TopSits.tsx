@@ -1,9 +1,8 @@
-import { standsForPlace } from '../lib/placeStands';
+import { usePlaceData } from '../lib/usePlaceData';
 import { useMemo } from 'react';
 import { useData } from '../lib/data/store';
 import type { DayForecast } from '../lib/forecast';
 import type { Place } from '../lib/location';
-import { placeKey } from '../lib/placeWeather';
 import { seasonOpen, stateLabel } from '../lib/regs';
 import type { ForecastPrefs, Species } from '../lib/scoring';
 import { formatDay, formatTime } from '../lib/time';
@@ -23,10 +22,10 @@ const WINDOW_NAME = { am: 'Morning', midday: 'Midday (all-day sit)', pm: 'Evenin
 /** Rank the best upcoming sits at this place (shared by the Top sits view and the alert scheduler). */
 export function useTopSits(species: Species, days: DayForecast[], wx: Map<number, HourWeather>, tz: string, place: Place, prefs: ForecastPrefs, limit = 3, horizon = 7) {
   const { rows, settings } = useData();
-  const saved = rows.places.find((p) => placeKey(p) === placeKey(place));
-  // Stands at this property only.
-  const stands = useMemo(() => standsForPlace(rows.stands, saved, place), [rows.stands, saved, place]);
-  const target = rows.deer.find((d) => d.is_target && d.status === 'active' && d.sex === 'buck') ?? null;
+  // Stands, cameras, photos and deer at this property only.
+  const here = usePlaceData(place);
+  const stands = here.stands;
+  const target = here.deer.find((d) => d.is_target && d.status === 'active' && d.sex === 'buck') ?? null;
   const { pattern } = useDeerAnalysis(species === 'deer' ? target : null, place);
   const { summary } = useHuntSummary({ days, wx, tz, place });
   const standStats = useMemo(() => new Map((summary?.stands ?? []).map((x) => [x.standId, x])), [summary]);
@@ -39,9 +38,9 @@ export function useTopSits(species: Species, days: DayForecast[], wx: Map<number
         wx,
         tz,
         stands,
-        cameras: rows.cameras,
-        sightings: rows.sightings,
-        deer: rows.deer,
+        cameras: here.cameras,
+        sightings: here.sightings,
+        deer: here.deer,
         hunts: rows.hunts.filter((h) => h.ended_at),
         settings,
         prefs,
@@ -50,7 +49,7 @@ export function useTopSits(species: Species, days: DayForecast[], wx: Map<number
         horizon,
         marks: rows.marks,
       }, limit),
-    [species, days, wx, tz, stands, rows.cameras, rows.sightings, rows.deer, rows.hunts, rows.marks, settings, prefs, standStats, target, pattern, limit, horizon],
+    [species, days, wx, tz, stands, here.cameras, here.sightings, here.deer, rows.hunts, rows.marks, settings, prefs, standStats, target, pattern, limit, horizon],
   );
   return { result, stands };
 }

@@ -1,4 +1,4 @@
-import { savedPlaceFor, standsForPlace } from '../lib/placeStands';
+import { usePlaceData } from '../lib/usePlaceData';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { coach, scentTips, type CoachAdvice, type CoachInput, type Tip, type TipCategory } from '../lib/coach';
 import { HuntPhotoPicker } from './HuntPhotos';
@@ -254,9 +254,15 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
   const species = settings.species;
   const active = rows.hunts.filter((h) => !h.ended_at).sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at))[0] ?? null;
   const now = useNow(active ? 20_000 : 60_000);
-  const [standId, setStandId] = useState<string | null>(() => active?.stand_id ?? load<string | null>('coach:stand', null));
-  const targets = rows.deer.filter((d) => d.sex === 'buck' && d.status === 'active').sort((a, b) => Number(b.is_target) - Number(a.is_target));
-  const [targetId, setTargetId] = useState<string | null>(() => active?.target_deer_id ?? targets[0]?.id ?? null);
+  // Stands, cameras and deer at the property you're hunting.
+  const here = usePlaceData(fc?.place);
+  const placeStands = here.stands;
+  const [standPick, setStandId] = useState<string | null>(() => active?.stand_id ?? load<string | null>('coach:stand', null));
+  // A stand picked at another property doesn't carry over.
+  const standId = active ? active.stand_id : placeStands.some((s) => s.id === standPick) ? standPick : null;
+  const targets = here.deer.filter((d) => d.sex === 'buck' && d.status === 'active').sort((a, b) => Number(b.is_target) - Number(a.is_target));
+  const [targetPick, setTargetId] = useState<string | null>(() => active?.target_deer_id ?? targets[0]?.id ?? null);
+  const targetId = active ? active.target_deer_id : targets.some((d) => d.id === targetPick) ? targetPick : targets[0]?.id ?? null;
   const [keepOn, setKeepOn] = useState(() => load('coach:keepOn', true));
   const [red, setRed] = useState(() => load('coach:red', false));
   const [checked, setChecked] = useState<Record<string, boolean>>({});
@@ -273,8 +279,6 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
   const occupied = useMemo(() => occupiedStands(partnerHunts, now), [partnerHunts, now]);
   const huntSpecies = active?.species ?? species;
   const stand = rows.stands.find((s) => s.id === (active?.stand_id ?? standId)) ?? null;
-  // Only the stands and blinds at the property you're hunting.
-  const placeStands = useMemo(() => standsForPlace(rows.stands, savedPlaceFor(rows.places, fc?.place), fc?.place), [rows.stands, rows.places, fc?.place]);
   const targetDeer = rows.deer.find((d) => d.id === (active?.target_deer_id ?? targetId)) ?? null;
   const { pattern } = useDeerAnalysis(huntSpecies === 'deer' ? targetDeer : null, fc?.place ?? null);
 
@@ -293,7 +297,7 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
             wx: fc.wx,
             stand,
             stands: placeStands,
-            cameras: rows.cameras,
+            cameras: here.cameras,
             target: huntSpecies === 'deer' && targetDeer && pattern && pattern.confidence !== 'none' ? { deer: targetDeer, pattern } : null,
             events: active?.events ?? [],
             tz: fc.tz,
@@ -318,7 +322,7 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
             pressureNote: huntSpecies === 'deer' ? huntingPressure(now, { ...prefsFromSettings(settings, rows.places.find((p) => placeKey(p) === placeKey(fc.place))?.land), tz: fc.tz }).label : null,
           }
         : null,
-    [fc, day, huntSpecies, now, active, stand, placeStands, rows.cameras, rows.hunts, rows.sightings, rows.places, rows.marks, settings, targetDeer, pattern, standStats],
+    [fc, day, huntSpecies, now, active, stand, placeStands, here.cameras, rows.hunts, rows.sightings, rows.places, rows.marks, settings, targetDeer, pattern, standStats],
   );
   const advice = useMemo(() => (input ? coach(input) : null), [input]);
 

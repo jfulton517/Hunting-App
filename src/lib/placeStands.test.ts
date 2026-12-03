@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SavedPlace } from './data/types';
-import { homeFor, standsForPlace } from './placeStands';
+import { deerForPlace, homeFor, standsForPlace } from './placeStands';
 
 const brady: SavedPlace = { id: 'b', name: "Brady's", lat: 36.0, lon: -86.0, is_primary: true };
 const percy: SavedPlace = { id: 'p', name: 'Percy Priest', lat: 36.1, lon: -86.5, is_primary: false };
@@ -22,5 +22,18 @@ describe('stands by property', () => {
     expect(homeFor(s('a', null), [brady])).toBe('b');
     expect(homeFor(s('a', null), [brady, percy])).toBeNull();
     expect(homeFor(s('a', 'p', 36.0, -86.0), [brady, percy])).toBeNull();
+  });
+});
+
+describe('deer by property', () => {
+  it('a deer belongs where its photos were taken', () => {
+    const deer = [{ id: '4x4' }, { id: 'eight' }, { id: 'hand' }];
+    const sightings = [
+      { deer_id: '4x4', camera_id: 'bradyCam' },
+      { deer_id: 'eight', camera_id: 'percyCam' },
+      { deer_id: null, camera_id: 'percyCam' },
+    ];
+    expect(deerForPlace(deer, sightings, new Set(['percyCam'])).map((d) => d.id)).toEqual(['eight', 'hand']);
+    expect(deerForPlace(deer, sightings, new Set(['bradyCam'])).map((d) => d.id)).toEqual(['4x4', 'hand']);
   });
 });

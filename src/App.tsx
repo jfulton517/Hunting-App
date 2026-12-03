@@ -141,14 +141,18 @@ function Main() {
   const { weather, normals, loading, error } = useWeather(place, reloadTick);
   const savedPlace = place ? rows.places.find((p) => placeKey(p) === placeKey(place)) : undefined;
   const placeStands = useMemo(() => standsForPlace(rows.stands, savedPlace, place), [rows.stands, savedPlace, place]);
-  // File older stands saved without a property under the property they sit on.
+  // File older stands and cameras saved without a property under the property they sit on.
   useEffect(() => {
     if (!loaded || !rows.places.length) return;
     for (const s of rows.stands) {
       const home = homeFor(s, rows.places);
       if (home) void saveRow('stands', { ...s, place_id: home });
     }
-  }, [loaded, rows.places, rows.stands, saveRow]);
+    for (const c of rows.cameras) {
+      const home = homeFor(c, rows.places);
+      if (home) void saveRow('cameras', { ...c, place_id: home });
+    }
+  }, [loaded, rows.places, rows.stands, rows.cameras, saveRow]);
   // Leave the Land tab when switching to a place you don't manage.
   useEffect(() => {
     if (view === 'land' && !savedPlace?.manager) setView('sits');
@@ -477,7 +481,7 @@ function Main() {
       {tab === 'bucks' && species === 'deer' && deerForecast && <Bucks fc={{ days: deerForecast.days, wx: wxMap, tz, place }} openId={openDeer} onOpen={setOpenDeer} />}
       {tab === 'scout' && <Scout place={place} savedPlace={savedPlace} species={species} />}
       {tab === 'hunt' && <HuntCoach fc={forecast ? { days: forecast.days, wx: wxMap, tz, place, fetchedAt: weather?.fetchedAt ?? null } : null} />}
-      {tab === 'cam' && <TrailCam tz={tz} fc={deerForecast ? { days: deerForecast.days, wx: wxMap, tz, place } : null} />}
+      {tab === 'cam' && <TrailCam tz={tz} place={place} fc={deerForecast ? { days: deerForecast.days, wx: wxMap, tz, place } : null} />}
       {tab === 'account' && <Account lat={place.lat} lon={place.lon} />}
       </Suspense>
       </main>
