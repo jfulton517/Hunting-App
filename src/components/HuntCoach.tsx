@@ -426,7 +426,7 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
                 weapon,
                 species,
                 methods: species === 'deer' ? settings.deerMethods : settings.turkeyMethods,
-                gunSeason: species === 'deer' && !!huntingPressure(now, { ...prefsFromSettings(settings), tz: fc.tz }).label,
+                gunSeason: species === 'deer' && huntingPressure(now, { ...prefsFromSettings(settings), tz: fc.tz }).gun,
                 standKind: stand?.kind ?? null,
                 cold: (fc.wx.get(Math.floor(now / HOUR) * HOUR)?.tempF ?? 60) < 40,
               });

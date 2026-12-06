@@ -148,6 +148,16 @@ export function customSegments(list: CustomSeason[]): SeasonSegment[] {
     });
 }
 
+/**
+ * Open-season date ranges for a species (for hunting-pressure scoring): the hunter's own dates
+ * if entered, else the built-in state dates. Youth-only days are left out.
+ */
+export function seasonWindows(code: string | null, species: 'deer' | 'turkey', custom: CustomSeason[] = []): [string, string][] {
+  const own = customSegments(custom).filter((x) => x.species === species);
+  const segs = own.length ? own : (code ? STATES[code]?.segments ?? [] : []).filter((x) => x.species === species && !x.youthOnly);
+  return segs.map((x) => [x.start, x.end] as [string, string]).sort((a, b) => a[0].localeCompare(b[0]));
+}
+
 /** The gun-season dates (for hunting-pressure scoring) from the hunter's list. */
 export function gunWindow(list: CustomSeason[]): { start: string; end: string } | null {
   const g = list.filter((c) => c.kind === 'gun' && c.start && c.end).sort((a, b) => a.start.localeCompare(b.start));

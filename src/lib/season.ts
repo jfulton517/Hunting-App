@@ -78,9 +78,9 @@ export function turkeyPhase(date: number, lat: number, gobblePeak?: string | nul
   if (rel >= -28 && rel < -10)
     return { season: 'spring', key: 'breakup', name: 'Spring: flocks breaking up', multiplier: 1.0, middayBoost: 0, note: 'Toms are still with hens. Be patient. Gobbling builds every day.' };
   if (rel >= -10 && rel <= 10)
-    return { season: 'spring', key: 'peakgobble', name: 'Spring: peak gobbling', multiplier: 1.15, middayBoost: 0.05, note: 'Breeding is in full swing and gobbling is at its peak. Be set up before fly-down.' };
+    return { season: 'spring', key: 'peakgobble', name: 'Spring: peak gobbling', multiplier: 1.15, middayBoost: 0.05, note: 'Breeding is in full swing and hens are starting to lay, which is when studies found gobbling peaks. Be set up 30 minutes before sunrise.' };
   if (rel > 10 && rel <= 40)
-    return { season: 'spring', key: 'nesting', name: 'Spring: hens nesting', multiplier: 1.05, middayBoost: 0.25, note: 'Hens leave toms mid-morning, so lonely gobblers respond well from 9 AM to 1 PM.' };
+    return { season: 'spring', key: 'nesting', name: 'Spring: hens nesting', multiplier: 1.0, middayBoost: 0.22, note: 'Gobbling peaks about when hens start laying, then eases as they incubate. Hens leave toms mid-morning to lay and nest, so lonely gobblers can respond well from 9 AM to 1 PM.' };
   const month = d.getUTCMonth();
   if (month >= 8 && month <= 11)
     return { season: 'fall', key: 'fall', name: 'Fall: family flocks', multiplier: 0.9, middayBoost: 0.1, note: 'Birds are in flocks and driven by food. Scatter a flock and call them back together, or pattern their feeding.' };
