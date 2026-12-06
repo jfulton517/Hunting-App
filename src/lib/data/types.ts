@@ -324,6 +324,8 @@ export type MarkKind =
   | 'saddle'
   | 'bench'
   | 'ridge_point'
+  // Who owns the land here (name / phone in the note)
+  | 'landowner'
   | 'other';
 
 export interface Mark extends Base {

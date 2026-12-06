@@ -4049,3 +4049,32 @@ details.sit .sit-rank {
   text-transform: uppercase;
   color: var(--muted);
 }
+
+.retire-note {
+  color: var(--muted);
+  font-style: italic;
+}
+.retired-head {
+  margin: 18px 0 6px;
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+.editor.retire .toggle {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 0;
+}
+
+/* Property lines: Regrid's gray lines recolored to bright yellow with a dark edge, readable on satellite and topo */
+.parcel-tiles {
+  filter: brightness(0) invert(86%) sepia(70%) saturate(1400%) hue-rotate(358deg) brightness(104%) drop-shadow(0 0 1px rgba(0, 0, 0, 0.9));
+}
+.map-hint {
+  margin: 6px 2px;
+}
+.parcel-card a.btn {
+  display: inline-block;
+  margin: 4px 0;
+  text-decoration: none;
+}

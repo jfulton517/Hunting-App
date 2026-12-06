@@ -50,6 +50,7 @@ export const MARK_INFO: Record<MarkKind, { label: string; icon: string; track: b
   saddle: { label: 'Saddle', icon: '⛰️', track: false },
   bench: { label: 'Bench', icon: '⛰️', track: false },
   ridge_point: { label: 'Ridge point', icon: '⛰️', track: false },
+  landowner: { label: 'Landowner', icon: '🏠', track: false },
   other: { label: 'Other', icon: '📍', track: false },
 };
 

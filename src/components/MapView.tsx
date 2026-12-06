@@ -3,6 +3,8 @@ import 'leaflet/dist/leaflet.css';
 import { fromPadus, fromTwra, landPopupHtml, type LandInfo } from '../lib/landInfo';
 import { addLocateControl, whenLoaded } from '../lib/locateControl';
 import { padusAt, padusLayer, type PadusHandle } from '../lib/padusVector';
+import { parcelLayer } from '../lib/parcelLayer';
+import { parcelAt, PARCEL_MIN_ZOOM, type ParcelLookup } from '../lib/parcels';
 import { inTnBounds, unitsAt } from '../lib/twraLands';
 import { twraLayer, type TwraLayerHandle } from '../lib/twraLayer';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -98,6 +100,12 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
   const [showLand, setShowLand] = useState(false);
   const landLayer = useRef<PadusHandle | null>(null);
   const twraLand = useRef<TwraLayerHandle | null>(null);
+  const [showLines, setShowLines] = useState(false);
+  const linesLayer = useRef<L.TileLayer | null>(null);
+  const outline = useRef<L.Polygon | null>(null);
+  const parcelReq = useRef<AbortController | null>(null);
+  const [parcel, setParcel] = useState<{ lat: number; lon: number; res: ParcelLookup | null } | null>(null);
+  const [ownerNote, setOwnerNote] = useState('');
   const [basemap, setBasemap] = useState<Basemap>(() => (typeof navigator !== 'undefined' && !navigator.onLine ? 'topo' : 'satellite'));
   const [topoSaved, setTopoSaved] = useState(() => savedArea(place.lat, place.lon));
   const [topoProgress, setTopoProgress] = useState<string | null>(null);
@@ -193,6 +201,46 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
       twraLand.current = null;
     }
   }, [showLand]);
+
+  // Property lines (parcels), nationwide from zoom 15 in.
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    if (showLines && !linesLayer.current) {
+      linesLayer.current = parcelLayer().addTo(m);
+      if (m.getZoom() < PARCEL_MIN_ZOOM) m.setZoom(PARCEL_MIN_ZOOM);
+    }
+    if (!showLines && linesLayer.current) {
+      linesLayer.current.remove();
+      linesLayer.current = null;
+      outline.current?.remove();
+      outline.current = null;
+      parcelReq.current?.abort();
+      setParcel(null);
+    }
+  }, [showLines]);
+
+  // Tap a parcel: outline it and look up its details.
+  const lookUpParcel = async (lat: number, lon: number) => {
+    parcelReq.current?.abort();
+    const ac = new AbortController();
+    parcelReq.current = ac;
+    outline.current?.remove();
+    outline.current = null;
+    setOwnerNote('');
+    setParcel({ lat, lon, res: null });
+    try {
+      const res = await parcelAt(lat, lon, ac.signal);
+      if (ac.signal.aborted) return;
+      setParcel({ lat, lon, res });
+      const m = map.current;
+      if (res.kind === 'found' && res.parcel.rings.length && m) {
+        outline.current = L.polygon(res.parcel.rings, { color: '#ffd23f', weight: 3, fillColor: '#ffd23f', fillOpacity: 0.12, interactive: false }).addTo(m);
+      }
+    } catch {
+      /* replaced by a newer tap */
+    }
+  };
 
   // Stands, scent cones, facing lines and cameras for the selected hour.
   useEffect(() => {
@@ -302,6 +350,7 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
   onTapRef.current = (lat: number, lon: number) => {
     const p = pick;
     if (!p) {
+      if (showLines) lookUpParcel(lat, lon);
       // Public land on: tap a spot to see what it is and where its rules are.
       const m = map.current;
       if (!showLand || !m) return;
@@ -428,6 +477,9 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
         </div>
         <button className={`btn small ${showLand ? 'primary' : 'ghost'}`} onClick={() => setShowLand(!showLand)} title="Show public hunting land">
           Public land
+        </button>
+        <button className={`btn small ${showLines ? 'primary' : 'ghost'}`} onClick={() => setShowLines(!showLines)} title="Show property lines; tap a parcel for its details">
+          Property lines
         </button>
         <button className={`btn small ${rings ? 'primary' : 'ghost'}`} onClick={() => {
             const on = !rings;
@@ -603,6 +655,69 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
         </div>
       )}
 
+      {showLines && !parcel && !pick && <p className="small muted map-hint">Property lines show when zoomed in. Tap a parcel for its details and owner record.</p>}
+      {parcel && (
+        <div className="card map-editor parcel-card">
+          {parcel.res == null ? (
+            <p className="small muted">Looking up this parcel…</p>
+          ) : parcel.res.kind === 'found' ? (
+            <>
+              <h3>{parcel.res.parcel.address || 'Parcel'}</h3>
+              <p className="small">
+                {[parcel.res.parcel.acres != null ? `${parcel.res.parcel.acres.toLocaleString()} acres` : null, parcel.res.parcel.landUse || null, parcel.res.parcel.county ? `${parcel.res.parcel.county} County` : null].filter(Boolean).join(' · ')}
+              </p>
+              {parcel.res.parcel.appraisal != null && <p className="small muted">Appraised at ${parcel.res.parcel.appraisal.toLocaleString()}</p>}
+              {parcel.res.parcel.recordUrl && (
+                <a className="btn small primary" href={parcel.res.parcel.recordUrl} target="_blank" rel="noopener noreferrer">
+                  Owner &amp; assessment record ↗
+                </a>
+              )}
+              <p className="small muted">From the Tennessee Comptroller's parcel data. The assessment record lists the owner and mailing address.</p>
+            </>
+          ) : parcel.res.kind === 'none' ? (
+            <p className="small muted">
+              {parcel.res.reason === 'not-covered'
+                ? 'Owner details come from the Tennessee Comptroller, so they’re only available in Tennessee. Check the county assessor’s website for the owner.'
+                : 'No state parcel details here. You may have tapped a road, or this is Davidson, Rutherford, Williamson, Knox, Hamilton, Shelby, Montgomery, Hickman or Chester County, which keep their own records: check the county assessor’s website for the owner.'}
+            </p>
+          ) : (
+            <p className="small muted">Couldn’t reach the parcel service. Check your signal and tap again.</p>
+          )}
+          {(() => {
+            const near = rows.marks.filter((x) => x.kind === 'landowner' && distanceM(x.lat, x.lon, parcel.lat, parcel.lon) < 400);
+            return near.length > 0 && (
+              <p className="small">
+                Your landowner notes nearby: {near.map((x) => x.note || 'no name').join('; ')}
+              </p>
+            );
+          })()}
+          <input className="input" placeholder="Landowner name / phone (saved as a 🏠 pin)" value={ownerNote} onChange={(e) => setOwnerNote(e.target.value)} />
+          <div className="row">
+            <button
+              className="btn small"
+              disabled={!ownerNote.trim()}
+              onClick={async () => {
+                await save('marks', { id: newId(), place_id: saved?.id ?? null, track_id: null, kind: 'landowner', lat: Number(parcel.lat.toFixed(6)), lon: Number(parcel.lon.toFixed(6)), bearing: null, detail: parcel.res?.kind === 'found' ? parcel.res.parcel.address : '', note: ownerNote.trim(), t: new Date().toISOString() });
+                setOwnerNote('');
+              }}
+            >
+              Save landowner
+            </button>
+            <button
+              className="btn small ghost"
+              onClick={() => {
+                parcelReq.current?.abort();
+                outline.current?.remove();
+                outline.current = null;
+                setParcel(null);
+              }}
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      )}
+
       {selMark && (
         <div className="card map-editor">
           <h3>
@@ -623,7 +738,7 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
               <p className="small muted">Mark gobbles from two different spots and the app shows where the lines cross: the likely roost.</p>
             </>
           )}
-          <input className="input" placeholder="Note (e.g. fresh, big rub, hair found)" value={selMark.note} onChange={(e) => setSelMark({ ...selMark, note: e.target.value })} />
+          <input className="input" placeholder={selMark.kind === 'landowner' ? 'Owner name / phone' : 'Note (e.g. fresh, big rub, hair found)'} value={selMark.note} onChange={(e) => setSelMark({ ...selMark, note: e.target.value })} />
           <div className="row">
             <button className="btn primary" onClick={async () => { await save('marks', selMark); setSelMark(null); }}>
               Save
