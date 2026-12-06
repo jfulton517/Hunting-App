@@ -1,7 +1,13 @@
 // Hourly hunting-condition scoring for whitetail deer and wild turkey.
 //
-// Model: score = activity(time of day, solunar, moon, season) × weather suitability × season multiplier
+// Model: score = activity(time of day, season) × weather suitability × season multiplier × hunting pressure
 // Each factor returns 0..1 plus a human-readable explanation so the UI can show *why*.
+//
+// Weights follow published field research (see docs/research.md): GPS-collar deer studies find the
+// rut and time of day matter most, weather matters mostly outside the dawn/dusk peaks, the moon
+// barely matters, and weekend hunting pressure cuts daylight movement into midweek. Turkey
+// gobbling studies find rain, wind over ~6 mph and heat cut gobbling, rising pressure helps, and
+// hunting pressure quiets birds.
 import { solunarStrength, type MoonEvent, type MoonPhaseInfo, type SunDay } from './astro';
 import type { SeasonPhase } from './season';
 import { HOUR, MINUTE } from './time';
@@ -27,6 +33,9 @@ export interface ForecastPrefs {
   firearmStart?: string | null;
   firearmEnd?: string | null;
   publicLand?: boolean;
+  /** Open deer / spring-turkey season date ranges ("YYYY-MM-DD"), for hunting-pressure effects */
+  deerSeasons?: [string, string][];
+  turkeySeasons?: [string, string][];
   /** Time zone of the hunting location (for local dates/weekends) */
   tz?: string;
 }
@@ -79,24 +88,68 @@ export function legalWindow(species: Species, sun: SunDay, prefs?: ForecastPrefs
 
 const ymd = (t: number, tz: string) => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(t));
 
-/** Hunting pressure from gun season and public-land weekends. */
-export function huntingPressure(t: number, prefs?: ForecastPrefs): { multiplier: number; middayBoost: number; label: string | null } {
-  if (!prefs?.firearmStart) return { multiplier: 1, middayBoost: 0, label: null };
+/**
+ * Daylight deer movement by day of week during hunting season (Sun..Sat). An Alabama GPS-collar
+ * study (Wiskirchen, Auburn) found daylight movement fell about 17% from Friday to Sunday as
+ * weekend hunters went out, stayed low until Wednesday, and was highest Thursday and Friday.
+ */
+export const WEEKDAY_MOVEMENT = [0.85, 0.87, 0.9, 0.95, 1, 1, 0.97];
+
+const inWindows = (day: string, w?: [string, string][]) => !!w?.some(([a, b]) => day >= a && day <= b);
+
+/** Hunting pressure from open seasons, gun season and weekends. */
+export function huntingPressure(t: number, prefs?: ForecastPrefs): { multiplier: number; middayBoost: number; label: string | null; gun: boolean } {
+  const none = { multiplier: 1, middayBoost: 0, label: null, gun: false };
+  if (!prefs) return none;
   const tz = prefs.tz ?? 'UTC';
   const today = ymd(t, tz);
-  const end = prefs.firearmEnd ?? prefs.firearmStart;
-  if (today < prefs.firearmStart || today > end) return { multiplier: 1, middayBoost: 0, label: null };
-  const days = Math.round((Date.parse(today) - Date.parse(prefs.firearmStart)) / 86400000);
+  const gunEnd = prefs.firearmEnd ?? prefs.firearmStart;
+  const gun = !!prefs.firearmStart && today >= prefs.firearmStart && today <= gunEnd!;
+  if (!gun && !inWindows(today, prefs.deerSeasons)) return none;
+  const weekday = new Date(today + 'T12:00:00Z').getUTCDay();
+  // Weekend pressure is heaviest on public land; private land feels about 60% of it.
+  const wd = 1 - (1 - WEEKDAY_MOVEMENT[weekday]) * (prefs.publicLand ? 1 : 0.6) * (gun ? 1 : 0.7);
+  const dayNote =
+    weekday === 4 || weekday === 5
+      ? ' Thursday and Friday see the most daylight deer movement of the week in GPS studies, before weekend hunters go out.'
+      : weekday === 0 || weekday === 1 || weekday === 2
+        ? ' After weekend hunting, collared deer moved about 17% less in daylight, and it lasted into midweek.'
+        : '';
+  if (gun && prefs.firearmStart) {
+    const days = Math.round((Date.parse(today) - Date.parse(prefs.firearmStart)) / 86400000);
+    if (days <= 2)
+      return {
+        multiplier: (prefs.publicLand ? 0.93 : 0.97) * wd,
+        middayBoost: 0.05,
+        gun,
+        label: 'Opening days of gun season: lots of hunters in the woods. Deer cut daylight movement but stay most active at dawn and dusk. Stay on stand, because other hunters can push deer to you.',
+      };
+    return {
+      multiplier: (prefs.publicLand ? 0.9 : 0.95) * wd,
+      middayBoost: 0,
+      gun,
+      label: `Gun season pressure: deer move less in daylight but don't go fully nocturnal. They stay most active at dawn and dusk. Hunt thick cover and escape routes away from roads.${dayNote}`,
+    };
+  }
+  return { multiplier: wd, middayBoost: 0, gun, label: dayNote ? `Deer season is open.${dayNote}` : null };
+}
+
+/** Spring turkey season: hunting pressure quiets gobbling (though gobblers don't move less). */
+export function turkeyPressure(t: number, prefs?: ForecastPrefs): { multiplier: number; label: string | null } {
+  const today = ymd(t, prefs?.tz ?? 'UTC');
+  const open = prefs?.turkeySeasons?.find(([a, b]) => today >= a && today <= b);
+  if (!open) return { multiplier: 1, label: null };
   const weekday = new Date(today + 'T12:00:00Z').getUTCDay();
   const weekend = weekday === 0 || weekday === 6;
-  if (days <= 2)
+  if (prefs?.publicLand && weekend)
     return {
-      multiplier: prefs.publicLand ? 0.95 : 1,
-      middayBoost: 0.12,
-      label: 'Opening days of gun season: other hunters push deer around. Stay put all day, because midday can be good as hunters walk out.',
+      multiplier: 0.84,
+      label: 'Public-land weekend in turkey season: expect quiet birds. Hunters crowd near roads and parking (in a Louisiana study 75% of hunting happened on under 10% of the land), so walk farther in.',
     };
-  if (prefs.publicLand && weekend) return { multiplier: 0.82, middayBoost: 0, label: 'Public-land weekend during gun season: heavy pressure. Hunt thick escape cover away from roads.' };
-  return { multiplier: prefs.publicLand ? 0.88 : 0.92, middayBoost: 0, label: 'Gun season pressure: mature deer go nocturnal. Hunt thick cover and travel routes to bedding.' };
+  return {
+    multiplier: prefs?.publicLand ? 0.9 : 0.94,
+    label: 'Turkey season is open. Studies found hunting pressure quiets gobbling more than anything else, though gobblers keep moving as much. Call softly and give quiet birds time.',
+  };
 }
 
 function overlapMinutes(a0: number, a1: number, b0: number, b1: number) {
@@ -130,8 +183,8 @@ function pressureFactor(ctx: HourContext, species: Species): Factor {
     tr = 0.6;
     trendText = 'falling';
   } else {
-    // Deer often feed hard ahead of an approaching front; turkeys tend to go quiet.
-    tr = species === 'deer' ? 0.85 : 0.5;
+    // Collared deer didn't feed ahead of storms in Penn State's research; turkeys gobble less.
+    tr = species === 'deer' ? 0.65 : 0.5;
     trendText = 'falling fast';
   }
   const score = 0.5 * abs + 0.5 * tr;
@@ -139,9 +192,9 @@ function pressureFactor(ctx: HourContext, species: Species): Factor {
   if (species === 'deer') {
     why =
       trendText === 'falling fast'
-        ? 'A front is approaching, and deer often feed heavily ahead of it.'
+        ? 'A front is approaching. GPS-collared deer didn\'t reliably feed ahead of storms, and movement drops once it hits.'
         : trendText === 'rising'
-          ? 'Rising pressure after a front is classic deer-movement weather.'
+          ? 'Rising pressure after a front often brings cooler, clear weather that deer move in.'
           : abs >= 0.85
             ? 'Stable, moderately high pressure supports normal movement.'
             : 'Low pressure is usually tied to stormy, slower periods.';
@@ -149,7 +202,9 @@ function pressureFactor(ctx: HourContext, species: Species): Factor {
     why =
       trend < -0.7
         ? 'Falling pressure tends to quiet gobbling.'
-        : abs >= 0.85
+        : trend > 0.7
+          ? 'Rising pressure: research found gobbling increases as the barometer rises.'
+          : abs >= 0.85
           ? 'High, stable pressure brings good gobbling mornings.'
           : 'Low pressure is usually a sign of unsettled weather.';
   }
@@ -168,28 +223,28 @@ function precipFactor(ctx: HourContext, species: Species): Factor {
   }
   if (snowing && p < 0.1)
     return f('precip', 'Precipitation', species === 'deer' ? 0.95 : 0.6, species === 'deer' ? 'Light snow. Deer move well in it, and it makes tracking easier.' : 'Light snow. Turkeys will hang near roost and cover.');
-  if (p < 0.02) return f('precip', 'Precipitation', species === 'deer' ? 0.9 : 0.7, species === 'deer' ? 'Drizzle. It quiets your approach and keeps deer moving.' : 'Drizzle. Hunt open fields, since birds move to them in rain.');
-  if (p < 0.1) return f('precip', 'Precipitation', species === 'deer' ? 0.65 : 0.5, `Light rain (${p.toFixed(2)} in/hr)`);
+  if (p < 0.02) return f('precip', 'Precipitation', species === 'deer' ? 0.9 : 0.55, species === 'deer' ? 'Drizzle. Deer keep moving in light rain, and it quiets your approach.' : 'Drizzle. Rain roughly halves gobbling in studies, so hunt open fields where birds go in rain.');
+  if (p < 0.1) return f('precip', 'Precipitation', species === 'deer' ? 0.65 : 0.45, species === 'deer' ? `Light rain (${p.toFixed(2)} in/hr). Collared bucks traveled less on rainy days.` : `Light rain (${p.toFixed(2)} in/hr). Rain cut gobbling about in half in research.`);
   if (p < 0.3) return f('precip', 'Precipitation', 0.35, `Moderate rain (${p.toFixed(2)} in/hr). Movement slows.`);
   return f('precip', 'Precipitation', 0.15, `Heavy ${snowing ? 'snow' : 'rain'} (${p.toFixed(2)} in/hr). Most wildlife beds down.`);
 }
 
 // ---------------------------------------------------------------- deer
 
-function deerActivity(ctx: HourContext, mid: number): { value: number; factors: Factor[]; notes: string[] } {
+function deerActivity(ctx: HourContext, mid: number): { value: number; peak: number; factors: Factor[]; notes: string[] } {
   const { sun, moon, phase } = ctx;
   const notes: string[] = [];
   const fog = !!ctx.wx && (ctx.wx.weatherCode === 45 || ctx.wx.weatherCode === 48 || (ctx.wx.visibilityM != null && ctx.wx.visibilityM < 1000));
   const gloomy = fog || (ctx.wx?.cloudCover ?? 0) > 85;
   // Fog and heavy overcast keep the light low, so deer stay on their feet later into the morning.
   const morningWidth = gloomy ? 100 : 70;
-  // A bright moon setting near sunrise means deer fed all night, so dawn movement is shorter.
-  const moonSetsAtDawn = moon.illumination > 0.7 && ctx.moonEvents.some((e) => e.type === 'set' && Math.abs(e.time - sun.sunrise) < HOUR);
   let morning = gauss(mid - (sun.sunrise + (gloomy ? 40 : 20) * MINUTE), morningWidth * MINUTE);
-  if (moonSetsAtDawn) morning *= 0.88;
+  // In the rut, collared bucks' morning peak came about two hours after sunrise (Mississippi State).
+  const rutting = phase.key === 'seeking' || phase.key === 'peak';
+  if (rutting) morning = Math.max(morning, 0.95 * gauss(mid - (sun.sunrise + 120 * MINUTE), 75 * MINUTE));
   const evening = gauss(mid - (sun.sunset - 30 * MINUTE), 70 * MINUTE);
   if (gloomy && morning > 0.3 && mid > sun.sunrise) notes.push(fog ? 'Fog keeps the light low, so morning movement lasts longer.' : 'Heavy overcast stretches morning movement later.');
-  if (moonSetsAtDawn && morning > 0.5) notes.push('A bright moon setting at dawn means deer fed all night. Expect a short morning flurry.');
+  if (rutting && mid > sun.sunrise + 75 * MINUTE && mid < sun.sunrise + 180 * MINUTE) notes.push('Rut: GPS-collared bucks moved most about two hours after sunrise, so stay on stand through mid-morning.');
   const isNight = mid < sun.civilDawn || mid > sun.civilDusk;
   const cloud = ctx.wx?.cloudCover ?? 50;
   let midday = 0.18 + phase.middayBoost + 0.12 * (cloud / 100) + huntingPressure(mid, ctx.prefs).middayBoost;
@@ -197,38 +252,36 @@ function deerActivity(ctx: HourContext, mid: number): { value: number; factors: 
   if (ctx.wx && ctx.wx.tempF < 25 && mid > sun.solarNoon && mid < sun.sunset) midday += 0.12;
   if (isNight) midday = 0.35;
 
-  // Bright moon: more night feeding → slightly weaker dawn/dusk, a bit more midday movement.
+  // The moon: GPS-collar studies (48 bucks in Mississippi, Penn State does, Oklahoma, South
+  // Carolina) found moon phase and position change movement by only a few yards an hour, so it
+  // barely counts here.
   const bright = moon.illumination;
-  const crepuscular = Math.max(morning, evening) * (1 - 0.12 * Math.max(0, bright - 0.5) * 2);
-  midday += 0.08 * bright * gauss(mid - sun.solarNoon, 2 * HOUR);
+  const crepuscular = Math.max(morning, evening) * (1 - 0.03 * Math.max(0, bright - 0.5) * 2);
+  midday += 0.02 * bright * gauss(mid - sun.solarNoon, 2 * HOUR);
   const tod = Math.max(crepuscular, midday);
 
   const sol = solunarStrength(mid, ctx.moonEvents);
-  const value = clamp(tod + 0.25 * sol.value);
+  const value = clamp(tod + 0.04 * sol.value);
 
   let todText: string;
   if (isNight) todText = 'Night. Deer are active, but this is outside legal shooting light.';
-  else if (morning > 0.5) todText = 'Prime dawn movement as deer return to bedding cover.';
+  else if (morning > 0.5) todText = rutting && mid > sun.sunrise + HOUR ? 'Rut mid-morning: bucks are still on their feet searching for does.' : 'Prime dawn movement as deer return to bedding cover.';
   else if (evening > 0.5) todText = 'Prime evening movement as deer head to food.';
   else if (phase.middayBoost >= 0.2) todText = `Midday, though rut activity keeps bucks moving (${phase.name.toLowerCase()}).`;
   else todText = 'Midday lull. Most deer are bedded.';
   if (cloud > 80 && !isNight && morning < 0.5 && evening < 0.5) todText += ' Overcast skies extend daytime movement.';
 
   if (sol.label) notes.push(sol.label);
-  const moonDetail =
-    bright > 0.85
-      ? `${moon.name} (${Math.round(bright * 100)}%). More night feeding means slightly less dawn movement, but midday can pick up.`
-      : bright < 0.15
-        ? `${moon.name}. Dark nights push more feeding into dawn and dusk.`
-        : `${moon.name} (${Math.round(bright * 100)}% lit). A modest effect.`;
+  const moonDetail = `${moon.name} (${Math.round(bright * 100)}% lit). GPS-collar studies found the moon changes deer movement by only a few yards an hour, so it barely affects this score.`;
 
   return {
     value,
+    peak: Math.max(morning, evening),
     notes,
     factors: [
       f('time', 'Time of day', tod, todText),
-      f('solunar', 'Solunar', 0.4 + 0.6 * sol.value, sol.label ?? 'Not in a solunar period'),
-      f('moon', 'Moon phase', bright > 0.85 ? 0.6 : bright < 0.15 ? 0.95 : 0.8, moonDetail),
+      f('solunar', 'Solunar', 0.75 + 0.1 * sol.value, `${sol.label ?? 'Not in a solunar period'}. Studies of collared bucks found moon position (overhead/underfoot) didn't predict movement.`),
+      f('moon', 'Moon phase', bright > 0.85 ? 0.78 : bright < 0.15 ? 0.82 : 0.8, moonDetail),
     ],
   };
 }
@@ -264,18 +317,20 @@ function deerWind(ctx: HourContext): Factor {
   const { windMph: w, gustMph: g } = ctx.wx!;
   let s: number;
   let d: string;
-  if (w < 3) [s, d] = [0.7, 'Nearly calm. Deer can hear well and scent pools around you, so move quietly.'];
-  else if (w <= 10) [s, d] = [1, 'An ideal breeze that carries scent predictably.'];
-  else if (w <= 15) [s, d] = [0.75, 'Breezy. Deer favor sheltered, downwind-side cover.'];
-  else if (w <= 20) [s, d] = [0.5, 'Windy. Deer are nervous and bed in leeward cover.'];
-  else [s, d] = [0.25, 'Very windy, so movement drops sharply.'];
-  if (g > 30) s -= 0.15;
+  // Research hasn't found a dependable wind speed where deer stop moving; light wind was best
+  // in Oklahoma's GPS study and very strong wind cut movement.
+  if (w < 3) [s, d] = [0.85, 'Nearly calm. Deer can hear well and scent pools around you, so move quietly.'];
+  else if (w <= 12) [s, d] = [1, 'A light, steady breeze that carries scent predictably.'];
+  else if (w <= 18) [s, d] = [0.85, 'Breezy. Deer still move; they favor sheltered, downwind-side cover.'];
+  else if (w <= 24) [s, d] = [0.6, 'Windy. Movement tends to drop (it fell sharply at 15–19 mph in one Oklahoma GPS study) and deer bed in leeward cover.'];
+  else [s, d] = [0.28, 'Very windy. Most deer bed in sheltered cover and movement drops sharply.'];
+  if (g > 28) s -= 0.1;
   // Gusty or shifting wind swirls scent, so deer pick hunters off more easily.
   const prev = ctx.wx3hAgo;
   const shift = prev && prev.windMph >= 3 && w >= 3 ? angleDiff(prev.windDirDeg, ctx.wx!.windDirDeg) : 0;
   const swirling = g - w > 12 || shift > 60;
   if (swirling) {
-    s -= 0.15;
+    s -= 0.1;
     d += ` ${shift > 60 ? `The wind has shifted ${Math.round(shift)}° in 3 hours` : 'Gusty'}, so expect it to swirl. Check the wind often.`;
   }
   return f('wind', 'Wind', s, `${Math.round(w)} mph${g > w + 8 ? `, gusts ${Math.round(g)}` : ''}. ${d}`);
@@ -293,7 +348,10 @@ function turkeyActivity(ctx: HourContext, mid: number, fall: boolean): { value: 
     tod = 0.05;
     text = 'Birds are on the roost.';
   } else if (!fall) {
-    const flyDown = gauss(sinceSunrise - 0.6, 1.1);
+    // Gobbling: highest from 30 min before sunrise to ~2.5 h after, with about 70–75% of it in the
+    // first hour around sunrise (Wightman et al. 2022; Wisconsin call counts).
+    const flyDown =
+      sinceSunrise < -0.5 ? gauss(sinceSunrise + 0.5, 0.45) : sinceSunrise <= 1 ? 1 : sinceSunrise <= 2.5 ? lerp(sinceSunrise, 1, 2.5, 1, 0.6) : 0.6 * gauss(sinceSunrise - 2.5, 0.8);
     const lateMorning = sinceSunrise >= 2.5 && sinceSunrise <= 6.5 ? 0.5 + phase.middayBoost : 0;
     const flyUp = gauss(mid - (sun.sunset - HOUR), 60 * MINUTE) * 0.45;
     tod = Math.max(flyDown, lateMorning, flyUp, 0.3);
@@ -301,7 +359,9 @@ function turkeyActivity(ctx: HourContext, mid: number, fall: boolean): { value: 
       flyDown >= Math.max(lateMorning, flyUp, 0.3)
         ? sinceSunrise < 0
           ? 'Gobbling from the roost. Get set up close and quietly.'
-          : 'Fly-down and the peak strut window, the best time to call.'
+          : sinceSunrise <= 1
+            ? 'Peak gobbling: most gobbling happens from 30 minutes before sunrise to an hour after.'
+            : 'Fly-down and strut time. Gobbling tapers off over the next hour or two.'
         : lateMorning >= Math.max(flyUp, 0.3)
           ? 'Late morning. Toms that hens have left often come to a call.'
           : flyUp > 0.3
@@ -329,9 +389,10 @@ function turkeyWind(ctx: HourContext): Factor {
   const w = ctx.wx!.windMph;
   let s: number;
   let d: string;
-  if (w <= 5) [s, d] = [1, 'Calm, so gobbles carry far and birds hear your calls.'];
-  else if (w <= 10) [s, d] = [0.85, 'A light breeze, which is fine.'];
-  else if (w <= 15) [s, d] = [0.55, 'Windy, so gobbling drops and birds can be hard to hear. Hunt sheltered hollows.'];
+  // Gobbling dropped most once wind passed ~10 km/h (6 mph) in Wightman et al. 2022.
+  if (w <= 6) [s, d] = [1, 'Calm, so gobbles carry far and birds hear your calls.'];
+  else if (w <= 10) [s, d] = [0.7, 'Breezy. Research shows gobbling drops once wind tops about 6 mph, and gobbles don\'t carry as far.'];
+  else if (w <= 15) [s, d] = [0.5, 'Windy, so gobbling drops and birds can be hard to hear. Hunt sheltered hollows.'];
   else if (w <= 20) [s, d] = [0.35, "Strong wind. Turkeys can't hear threats, so they head to open fields."];
   else [s, d] = [0.2, 'Very windy, which makes for tough calling conditions.'];
   return f('wind', 'Wind', s, `${Math.round(w)} mph. ${d}`);
@@ -342,26 +403,37 @@ function turkeySky(ctx: HourContext): Factor {
   const morning = ctx.t < ctx.sun.sunrise + 3 * HOUR;
   if (wx.weatherCode === 45 || wx.weatherCode === 48) return f('sky', 'Sky', 0.6, 'Fog. Birds often stay on the roost longer.');
   if (!morning) return f('sky', 'Sky', 0.85, `${Math.round(wx.cloudCover)}% cloud cover`);
-  if (wx.cloudCover < 30) return f('sky', 'Sky', 1, 'A clear morning, which brings the best gobbling.');
-  if (wx.cloudCover < 75) return f('sky', 'Sky', 0.85, 'Partly cloudy.');
-  return f('sky', 'Sky', 0.7, 'Overcast. Gobbling is often lighter and fly-down later.');
+  if (wx.cloudCover < 30) return f('sky', 'Sky', 1, 'A clear morning, which brings good gobbling.');
+  if (wx.cloudCover < 75) return f('sky', 'Sky', 0.9, 'Partly cloudy.');
+  return f('sky', 'Sky', 0.8, 'Overcast. Fly-down can be later; older studies tied cloud cover to lighter gobbling.');
 }
 
 function turkeyTemp(ctx: HourContext): Factor {
   const t = ctx.wx!.tempF;
   let s: number;
   let d = '';
+  // Warmer mornings meant less gobbling in Wightman et al. 2022.
   if (t < 20) [s, d] = [0.45, 'Frigid, so birds stay on the roost late.'];
-  else if (t < 32) [s, d] = [0.7, 'Cold, so expect a late start to gobbling.'];
-  else if (t <= 75) s = 1;
-  else if (t <= 85) [s, d] = [0.75, 'Warm, so birds seek shade by midday.'];
-  else [s, d] = [0.55, 'Hot, so activity is limited to early and late.'];
+  else if (t < 32) [s, d] = [0.75, 'Cold, so expect a late start to gobbling.'];
+  else if (t <= 55) [s, d] = [1, 'Cool, which is good gobbling weather.'];
+  else if (t <= 70) [s, d] = [lerp(t, 55, 70, 1, 0.82), 'Mild. Gobbling tends to drop as mornings warm.'];
+  else if (t <= 85) [s, d] = [lerp(t, 70, 85, 0.82, 0.6), 'Warm. Research found gobbling drops on warmer days; birds seek shade by midday.'];
+  else [s, d] = [0.5, 'Hot, so gobbling and activity are limited to early and late.'];
   return f('temp', 'Temperature', s, `${Math.round(t)}°F. ${d}`.trim());
 }
 
 // ---------------------------------------------------------------- public
 
 const NEUTRAL_WEATHER = 0.72;
+
+/**
+ * Scores above 80 bend toward 100 instead of hitting it, so the best days still rank by weather
+ * (a calm peak-gobbling morning beats a breezy one) rather than all capping at 10.
+ */
+export function softTop(raw: number): number {
+  if (raw <= 0.8) return clamp(raw);
+  return 0.8 + 0.2 * (1 - Math.exp(-(raw - 0.8) / 0.2));
+}
 
 export function scoreHour(species: Species, ctx: HourContext): HourScore {
   const mid = ctx.t + 30 * MINUTE;
@@ -381,23 +453,33 @@ export function scoreHour(species: Species, ctx: HourContext): HourScore {
     const weighted: [Factor, number][] =
       species === 'deer'
         ? [
-            [pressureFactor(ctx, 'deer'), 0.22],
-            [deerTemperature(ctx), 0.27],
-            [deerWind(ctx), 0.24],
-            [precipFactor(ctx, 'deer'), 0.27],
+            [pressureFactor(ctx, 'deer'), 0.14],
+            [deerTemperature(ctx), 0.37],
+            [deerWind(ctx), 0.2],
+            [precipFactor(ctx, 'deer'), 0.29],
           ]
         : [
             [turkeyWind(ctx), 0.3],
             [precipFactor(ctx, 'turkey'), 0.25],
-            [pressureFactor(ctx, 'turkey'), 0.15],
-            [turkeySky(ctx), 0.15],
+            [pressureFactor(ctx, 'turkey'), 0.2],
+            [turkeySky(ctx), 0.1],
             [turkeyTemp(ctx), 0.15],
           ];
     weather = weighted.reduce((s, [fa, w]) => s + fa.score * w, 0);
     // A single severe factor (storm, gale) should dominate rather than be averaged away.
     const worst = Math.min(...weighted.map(([fa]) => fa.score));
     if (worst < 0.3) weather = Math.min(weather, 0.35 + worst);
+    // Deer: weather mostly changes movement outside the dawn/dusk peaks. At the peaks deer move
+    // anyway (Webb 2010, Oklahoma; Goethlich 2019, South Carolina), so so-so weather counts less.
+    if (species === 'deer' && 'peak' in act && worst >= 0.3 && weather < 0.85) weather += (0.85 - weather) * 0.3 * (act as { peak: number }).peak;
     factors.push(...weighted.map(([fa]) => fa));
+
+    // Turkeys: rain was the biggest gobbling suppressor in Wightman et al. 2022 (about half as
+    // much gobbling), so in the spring morning window it counts on top of the weather average.
+    if (species === 'turkey' && !fall && ctx.wx.precipIn >= 0.01 && ctx.t < ctx.sun.sunrise + 3 * HOUR && ctx.wx.weatherCode < 95) {
+      weather *= 0.8;
+      notes.push('Rain this morning: gobbling drops by about half in rain. Birds head to open fields once it lets up.');
+    }
 
     // Snow: fresh snow gets deer moving; snow cover plus cold pushes them to food in daylight.
     if (species === 'deer') {
@@ -417,8 +499,8 @@ export function scoreHour(species: Species, ctx: HourContext): HourScore {
       const dp = ctx.wx.pressureHpa - ctx.wx24hAgo.pressureHpa;
       const dt = ctx.wx24hAgo.tempF - ctx.wx.tempF;
       if (dp >= 4 && dt >= 8) {
-        weather = clamp(weather + 0.1);
-        notes.push('Post-cold-front conditions are among the best days of the season.');
+        weather = clamp(weather + 0.05);
+        notes.push('A cold front just passed. Cooler weather helps daylight movement, though GPS studies show fronts aren\'t a sure trigger.');
       }
     }
   }
@@ -427,12 +509,15 @@ export function scoreHour(species: Species, ctx: HourContext): HourScore {
     f('season', 'Season', clamp(ctx.phase.multiplier / 1.2), `${ctx.phase.name}. ${ctx.phase.note}`),
   );
 
-  const pressure = species === 'deer' ? huntingPressure(mid, ctx.prefs) : { multiplier: 1, label: null };
-  if (pressure.label) factors.push(f('hunting_pressure', 'Hunting pressure', pressure.multiplier >= 1 ? 0.8 : pressure.multiplier, pressure.label));
-  const raw = weather * (0.3 + 0.7 * act.value) * ctx.phase.multiplier * pressure.multiplier;
+  const pressure = species === 'deer' ? huntingPressure(mid, ctx.prefs) : turkeyPressure(mid, ctx.prefs);
+  if (pressure.label) factors.push(f('hunting_pressure', 'Hunting pressure', pressure.multiplier >= 1 ? 0.85 : pressure.multiplier, pressure.label));
+  // Hunted deer cut daylight movement most at midday and least at dawn/dusk (Penn State; Alabama).
+  const peakness = 'peak' in act ? (act as { peak: number }).peak : 0;
+  const pressureMult = 1 - (1 - pressure.multiplier) * (1 - 0.4 * peakness);
+  const raw = weather * (0.3 + 0.7 * act.value) * ctx.phase.multiplier * pressureMult;
   return {
     t: ctx.t,
-    score: Math.round(clamp(raw) * 100),
+    score: Math.round(softTop(raw) * 100),
     legal,
     activity: act.value,
     weather,
