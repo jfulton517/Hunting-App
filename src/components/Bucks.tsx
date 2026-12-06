@@ -1,11 +1,12 @@
 import { usePlaceData } from '../lib/usePlaceData';
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { useData } from '../lib/data/store';
 import { newId, type AgeClass, type Deer, type Sighting } from '../lib/data/types';
 import type { DayForecast } from '../lib/forecast';
 import { distanceM } from '../lib/geo';
 import { AGE_OPTIONS, ageLabel, classForAge, deerAge } from '../lib/maturity';
 import { recommendForDeer } from '../lib/patterns';
+import { plainDescription, reactivateDeer, retireDeer, retireNote, type RetireKind } from '../lib/retire';
 import { huntability } from '../lib/scoring';
 import { DAY, formatDay, formatTime } from '../lib/time';
 import { useDeerAnalysis } from '../lib/useDeerAnalysis';
@@ -71,13 +72,17 @@ function DeerEditor({ deer, onDone }: { deer: Deer; onDone: () => void }) {
           ))}
         </select>
       </div>
-      <select className="input" value={d.status} onChange={(e) => setD({ ...d, status: e.target.value as Deer['status'] })}>
+      <select className="input" value={d.status} onChange={(e) => {
+          const status = e.target.value as Deer['status'];
+          setD({ ...d, status, is_target: status === 'active' ? d.is_target : false });
+        }}
+      >
         <option value="active">Active</option>
         <option value="harvested">Harvested 🎉</option>
         <option value="gone">Not seen anymore</option>
       </select>
       <label className="toggle">
-        <input type="checkbox" checked={d.is_target} onChange={(e) => setD({ ...d, is_target: e.target.checked })} /> Target buck
+        <input type="checkbox" checked={d.is_target} disabled={d.status !== 'active'} onChange={(e) => setD({ ...d, is_target: e.target.checked })} /> Target buck
       </label>
       <div className="row">
         <button className="btn primary">Save</button>
@@ -103,9 +108,64 @@ function DeerEditor({ deer, onDone }: { deer: Deer; onDone: () => void }) {
   );
 }
 
+function today() {
+  const n = new Date();
+  return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
+}
+
+/** Take a deer off the list: harvested (by you or someone else), not seen anymore, or just not a target. */
+function RetireSheet({ deer, onDone }: { deer: Deer; onDone: () => void }) {
+  const { save } = useData();
+  const [kind, setKind] = useState<RetireKind>('other');
+  const [who, setWho] = useState('');
+  const [date, setDate] = useState(today());
+  const options: [RetireKind, string][] = [
+    ['other', 'Someone else harvested him'],
+    ['mine', 'I harvested him'],
+    ['gone', "He's not around anymore"],
+    ...(deer.is_target ? ([['untarget', 'Just take him off my targets']] as [RetireKind, string][]) : []),
+  ];
+  return (
+    <form
+      className="card editor retire"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        await save('deer', retireDeer(deer, kind, { who, date }));
+        onDone();
+      }}
+    >
+      <h3>What happened to {deer.name}?</h3>
+      {options.map(([k, label]) => (
+        <label key={k} className="toggle">
+          <input type="radio" name="retire" checked={kind === k} onChange={() => setKind(k)} /> {label}
+        </label>
+      ))}
+      {kind === 'other' && <input className="input" placeholder="Who? e.g. the neighbors" value={who} onChange={(e) => setWho(e.target.value)} />}
+      {kind !== 'untarget' && (
+        <label className="small">
+          {kind === 'gone' ? 'Last seen around' : 'Date'}{' '}
+          <input className="input" type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value || today())} />
+        </label>
+      )}
+      <p className="small muted">
+        {kind === 'untarget'
+          ? 'He stays on your list and keeps his photos; he just loses the target star.'
+          : 'He comes off your targets, top sits and alerts. His photos and history stay, and you can put him back anytime.'}
+      </p>
+      <div className="row">
+        <button className="btn primary">Save</button>
+        <button type="button" className="btn ghost" onClick={onDone}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+
 function DeerDetail({ deer, fc, onBack }: { deer: Deer; fc: ForecastCtx; onBack: () => void }) {
   const { rows, save } = useData();
   const [editing, setEditing] = useState(false);
+  const [retiring, setRetiring] = useState(false);
   const [zoom, setZoom] = useState<string | null>(null);
   const [editPhoto, setEditPhoto] = useState<Sighting | null>(null);
   const deletePhotos = useDeletePhotos();
@@ -120,6 +180,9 @@ function DeerDetail({ deer, fc, onBack }: { deer: Deer; fc: ForecastCtx; onBack:
   const ref = rows.sightings.find((s) => s.id === deer.reference_sighting_id) ?? sightings[sightings.length - 1];
 
   if (editing) return <DeerEditor deer={deer} onDone={() => setEditing(false)} />;
+  const active = deer.status === 'active';
+  const note = retireNote(deer);
+  const desc = plainDescription(deer);
 
   return (
     <div className="deer-detail">
@@ -133,19 +196,33 @@ function DeerDetail({ deer, fc, onBack }: { deer: Deer; fc: ForecastCtx; onBack:
             {deer.name} {deer.is_target && <span className="target-star">★ Target</span>}
           </h2>
           <div className="small muted">
-            {[deer.points ? `${deer.points} pts` : null, deerAge(deer) != null ? ageLabel(deerAge(deer)) : AGE_LABEL[deer.age_class], deer.status !== 'active' ? deer.status : null].filter(Boolean).join(' · ')}
+            {[deer.points ? `${deer.points} pts` : null, deerAge(deer) != null ? ageLabel(deerAge(deer)) : AGE_LABEL[deer.age_class]].filter(Boolean).join(' · ')}
           </div>
-          {deer.description && <p className="small">{deer.description}</p>}
+          {desc && <p className="small">{desc}</p>}
+          {note && <p className="small retire-note">{note.startsWith('Harvested') ? '🎉 ' : ''}{note}</p>}
           <div className="row">
-            <button className={`btn small ${deer.is_target ? '' : 'primary'}`} onClick={() => save('deer', { ...deer, is_target: !deer.is_target })}>
-              {deer.is_target ? 'Remove target' : '★ Make target'}
-            </button>
+            {active ? (
+              <>
+                <button className={`btn small ${deer.is_target ? '' : 'primary'}`} onClick={() => save('deer', { ...deer, is_target: !deer.is_target })}>
+                  {deer.is_target ? 'Remove target' : '★ Make target'}
+                </button>
+                <button className="btn small" onClick={() => setRetiring(true)}>
+                  Harvested / gone
+                </button>
+              </>
+            ) : (
+              <button className="btn small" onClick={() => save('deer', reactivateDeer(deer))}>
+                Put back on the list
+              </button>
+            )}
             <button className="btn small" onClick={() => setEditing(true)}>
               Edit
             </button>
           </div>
         </div>
       </div>
+
+      {retiring && <RetireSheet deer={deer} onDone={() => setRetiring(false)} />}
 
       <section className="card">
         <h3>His pattern</h3>
@@ -169,6 +246,7 @@ function DeerDetail({ deer, fc, onBack }: { deer: Deer; fc: ForecastCtx; onBack:
         {pattern?.lastSeen && <p className="small muted">Last seen {ago(pattern.lastSeen)}.</p>}
       </section>
 
+      {active && (
       <section className="card">
         <h3>Best chances to see him</h3>
         {far && <p className="small warn-text">His camera {far.name} is far from {fc.place.name}. Switch your location to that area for an accurate forecast.</p>}
@@ -215,6 +293,7 @@ function DeerDetail({ deer, fc, onBack }: { deer: Deer; fc: ForecastCtx; onBack:
         )}
         <p className="small muted">This rates how well each window's forecast matches the times and conditions he has shown up in before. It isn't a guarantee: mature bucks change patterns with hunting pressure and the rut.</p>
       </section>
+      )}
 
       <section>
         <h3>
@@ -274,7 +353,8 @@ export function Bucks({ fc, openId, onOpen }: { fc: ForecastCtx; openId: string 
   const list = pool
     .filter((d) => d.sex === show)
     .map((d) => ({ d, ...stats(d) }))
-    .sort((a, b) => Number(b.d.is_target) - Number(a.d.is_target) || Number(a.d.status !== 'active') - Number(b.d.status !== 'active') || b.last - a.last);
+    .sort((a, b) => Number(a.d.status !== 'active') - Number(b.d.status !== 'active') || Number(b.d.is_target) - Number(a.d.is_target) || b.last - a.last);
+  const firstRetired = list.findIndex((x) => x.d.status !== 'active');
   const fresh = (d: Deer) => d.created_at && Date.now() - Date.parse(d.created_at) < 7 * DAY;
 
   return (
@@ -304,14 +384,16 @@ export function Bucks({ fc, openId, onOpen }: { fc: ForecastCtx; openId: string 
       {list.length === 0 && (
         <p className="muted small">No {show}s yet. Add trail-cam photos on the Trail Cam tab, and choose "+ New {show} from this photo" to start a profile.</p>
       )}
-      {list.map(({ d, n, photos, last, ref }) => (
-        <button key={d.id} className={`card deer-card ${d.status !== 'active' ? 'inactive' : ''}`} onClick={() => onOpen(d.id)}>
+      {list.map(({ d, n, photos, last, ref }, i) => (
+        <Fragment key={d.id}>
+        {i === firstRetired && <h3 className="retired-head">Harvested &amp; gone</h3>}
+        <button className={`card deer-card ${d.status !== 'active' ? 'inactive' : ''}`} onClick={() => onOpen(d.id)}>
           <Photo path={ref?.photo_path ?? null} alt={d.name} className="deer-thumb" />
           <div className="deer-card-main">
             <strong>
               {d.name} {d.is_target && <span className="target-star">★</span>} {fresh(d) && <span className="pill new">New</span>}
             </strong>
-            <span className="small muted">{[d.points ? `${d.points} pts` : null, deerAge(d) != null ? ageLabel(deerAge(d)) : null, d.status !== 'active' ? d.status : null].filter(Boolean).join(' · ')}</span>
+            <span className="small muted">{[d.points ? `${d.points} pts` : null, deerAge(d) != null ? ageLabel(deerAge(d)) : null, d.status !== 'active' ? (retireNote(d) ?? d.status) : null].filter(Boolean).join(' · ')}</span>
             <span className="small">
               {n} sighting{n === 1 ? '' : 's'}
               {photos > n ? ` (${photos} photos)` : ''}
@@ -319,6 +401,7 @@ export function Bucks({ fc, openId, onOpen }: { fc: ForecastCtx; openId: string 
             </span>
           </div>
         </button>
+        </Fragment>
       ))}
     </div>
   );

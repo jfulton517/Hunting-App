@@ -4049,3 +4049,19 @@ details.sit .sit-rank {
   text-transform: uppercase;
   color: var(--muted);
 }
+
+.retire-note {
+  color: var(--muted);
+  font-style: italic;
+}
+.retired-head {
+  margin: 18px 0 6px;
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+.editor.retire .toggle {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 0;
+}
