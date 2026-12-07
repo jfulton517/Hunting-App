@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fromTnFeature, landUseLabel, parcelAt } from './parcels';
+import { assessorLink, fromTnFeature, landUseLabel, parcelAt } from './parcels';
 
 // A real Maury County parcel as the Comptroller returns it (outline trimmed).
 const feature = {
@@ -36,6 +36,14 @@ describe('parcels', () => {
 
   it('ignores record links to other sites', () => {
     expect(fromTnFeature({ ...feature, attributes: { ...feature.attributes, LINK: 'https://evil.example/x' } }).recordUrl).toBeNull();
+  });
+
+  it('links to the right county property search', () => {
+    expect(assessorLink('Rutherford County')).toEqual({ url: 'https://secured.rutherfordcountytn.gov/OFS/WP/Home', label: 'Rutherford County property search' });
+    expect(assessorLink('Davidson')).toMatchObject({ label: 'Davidson County property search' });
+    // A county we don't have a direct page for falls back to the state portal.
+    expect(assessorLink('Hickman County')).toEqual({ url: 'https://assessment.cot.tn.gov/TPAD', label: 'Tennessee property search' });
+    expect(assessorLink(null)).toMatchObject({ url: 'https://assessment.cot.tn.gov/TPAD' });
   });
 
   it('looks up Tennessee only, and handles counties the state lacks', async () => {

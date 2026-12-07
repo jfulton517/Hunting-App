@@ -4,7 +4,8 @@ import { fromPadus, fromTwra, landPopupHtml, type LandInfo } from '../lib/landIn
 import { addLocateControl, whenLoaded } from '../lib/locateControl';
 import { padusAt, padusLayer, type PadusHandle } from '../lib/padusVector';
 import { parcelLayer } from '../lib/parcelLayer';
-import { parcelAt, PARCEL_MIN_ZOOM, type ParcelLookup } from '../lib/parcels';
+import { assessorLink, parcelAt, PARCEL_MIN_ZOOM, type ParcelLookup } from '../lib/parcels';
+import { lookupRegion } from '../lib/geoState';
 import { inTnBounds, unitsAt } from '../lib/twraLands';
 import { twraLayer, type TwraLayerHandle } from '../lib/twraLayer';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -104,7 +105,7 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
   const linesLayer = useRef<L.TileLayer | null>(null);
   const outline = useRef<L.Polygon | null>(null);
   const parcelReq = useRef<AbortController | null>(null);
-  const [parcel, setParcel] = useState<{ lat: number; lon: number; res: ParcelLookup | null } | null>(null);
+  const [parcel, setParcel] = useState<{ lat: number; lon: number; res: ParcelLookup | null; county?: string | null } | null>(null);
   const [ownerNote, setOwnerNote] = useState('');
   const [basemap, setBasemap] = useState<Basemap>(() => (typeof navigator !== 'undefined' && !navigator.onLine ? 'topo' : 'satellite'));
   const [topoSaved, setTopoSaved] = useState(() => savedArea(place.lat, place.lon));
@@ -236,6 +237,11 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
       const m = map.current;
       if (res.kind === 'found' && res.parcel.rings.length && m) {
         outline.current = L.polygon(res.parcel.rings, { color: '#ffd23f', weight: 3, fillColor: '#ffd23f', fillOpacity: 0.12, interactive: false }).addTo(m);
+      }
+      // No statewide record here (a self-maintained county): find the county so we can link to its assessor.
+      if (res.kind === 'none' && res.reason === 'no-parcel') {
+        const region = await lookupRegion(lat, lon, ac.signal).catch(() => null);
+        if (!ac.signal.aborted) setParcel((p) => (p && p.lat === lat && p.lon === lon ? { ...p, county: region?.county ?? null } : p));
       }
     } catch {
       /* replaced by a newer tap */
@@ -674,12 +680,20 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
               )}
               <p className="small muted">From the Tennessee Comptroller's parcel data. The assessment record lists the owner and mailing address.</p>
             </>
+          ) : parcel.res.kind === 'none' && parcel.res.reason === 'not-covered' ? (
+            <p className="small muted">Owner lookup is built for Tennessee. Search the county assessor’s website for the owner.</p>
           ) : parcel.res.kind === 'none' ? (
-            <p className="small muted">
-              {parcel.res.reason === 'not-covered'
-                ? 'Owner details come from the Tennessee Comptroller, so they’re only available in Tennessee. Check the county assessor’s website for the owner.'
-                : 'No state parcel details here. You may have tapped a road, or this is Davidson, Rutherford, Williamson, Knox, Hamilton, Shelby, Montgomery, Hickman or Chester County, which keep their own records: check the county assessor’s website for the owner.'}
-            </p>
+            <>
+              <p className="small muted">This county keeps its own records, so the owner isn’t in the statewide data. Open its official property search (free) and look up the address or parcel:</p>
+              {(() => {
+                const link = assessorLink(parcel.county ?? null);
+                return (
+                  <a className="btn small primary" href={link.url} target="_blank" rel="noopener noreferrer">
+                    {link.label} ↗
+                  </a>
+                );
+              })()}
+            </>
           ) : (
             <p className="small muted">Couldn’t reach the parcel service. Check your signal and tap again.</p>
           )}
