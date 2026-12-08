@@ -10,7 +10,8 @@ import { inTnBounds, unitsAt } from '../lib/twraLands';
 import { twraLayer, type TwraLayerHandle } from '../lib/twraLayer';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useData } from '../lib/data/store';
-import { newId, type Mark, type MarkKind, type Stand, type Track } from '../lib/data/types';
+import { newId, type Camera, type Mark, type MarkKind, type Stand, type Track } from '../lib/data/types';
+import { brandById, CAMERA_BRANDS } from '../lib/cameraBrands';
 import type { DayForecast } from '../lib/forecast';
 import { bearingDeg, destination, distanceM, wedge } from '../lib/geo';
 import { ringYards, WEAPONS } from '../lib/weapons';
@@ -47,7 +48,7 @@ const TILES: Record<Basemap, { url: string; attribution: string; maxNativeZoom: 
   },
 };
 
-type TapMode = { type: 'stand' } | { type: 'measure' } | { type: 'place'; standId: string } | { type: 'aim'; standId: string } | { type: 'mark'; kind: MarkKind; trackId: string | null } | { type: 'direction'; trackId: string };
+type TapMode = { type: 'stand' } | { type: 'camera' } | { type: 'measure' } | { type: 'place'; standId: string } | { type: 'aim'; standId: string } | { type: 'mark'; kind: MarkKind; trackId: string | null } | { type: 'direction'; trackId: string };
 
 const esc = (x: string) => x.replace(/[<>&"]/g, '');
 function markIcon(m: Mark, selected: boolean) {
@@ -120,6 +121,7 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
   const [busy, setBusy] = useState(false);
   const [rings, setRings] = useState(false);
   const [locked, setLocked] = useState(true);
+  const [camDraft, setCamDraft] = useState<Camera | null>(null);
   const [measure, setMeasure] = useState<[number, number][]>([]);
   const turkeyMode = settings.species === 'turkey';
   const ringWeapon = settings.species === 'turkey' ? settings.turkeyWeapon : settings.deerWeapon;
@@ -269,11 +271,17 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
         save('stands', { ...s, lat: Number(p.lat.toFixed(6)), lon: Number(p.lng.toFixed(6)) });
       });
     }
-    for (const c of cameras)
-      L.marker([c.lat!, c.lon!], {
-        icon: L.divIcon({ className: '', html: `<div class="map-cam" title="${c.name.replace(/[<>&"]/g, '')}">📷</div>`, iconSize: [24, 24], iconAnchor: [12, 12] }),
-        interactive: false,
+    for (const c of cameras) {
+      const cm = L.marker([c.lat!, c.lon!], {
+        icon: L.divIcon({ className: '', html: `<div class="map-cam" title="${c.name.replace(/[<>&"]/g, '')}">📷</div><div class="map-pin-label">${c.name.replace(/[<>&"]/g, '')}</div>`, iconSize: [24, 24], iconAnchor: [12, 12] }),
+        draggable: !locked,
       }).addTo(g);
+      cm.on('click', () => setCamDraft(c));
+      cm.on('dragend', () => {
+        const pos = cm.getLatLng();
+        save('cameras', { ...c, lat: Number(pos.lat.toFixed(6)), lon: Number(pos.lng.toFixed(6)) });
+      });
+    }
     // Range rings around each stand for your weapon (yards → meters).
     if (rings)
       for (const st of stands)
@@ -374,6 +382,9 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
     }
     if (p.type === 'stand') {
       setDraft({ id: newId(), lat, lon, name: '', kind: 'stand', facing: null, isNew: true });
+      setPick(null);
+    } else if (p.type === 'camera') {
+      setCamDraft({ id: newId(), place_id: placeId, name: '', lat: Number(lat.toFixed(6)), lon: Number(lon.toFixed(6)), notes: '', brand: rows.cameras[rows.cameras.length - 1]?.brand ?? 'other', date_order: 'auto', stand_id: null } as Camera);
       setPick(null);
     } else if (p.type === 'place') {
       const st = rows.stands.find((x) => x.id === p.standId);
@@ -526,6 +537,9 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
         <button className={`btn small ${pick?.type === 'stand' ? 'primary' : ''}`} onClick={() => { setPick(pick?.type === 'stand' ? null : { type: 'stand' }); setDraft(null); setSpotMenu(false); }}>
           {pick?.type === 'stand' ? 'Tap the map…' : '+ Stand / blind'}
         </button>
+        <button className={`btn small ${pick?.type === 'camera' ? 'primary' : ''}`} onClick={() => { setPick(pick?.type === 'camera' ? null : { type: 'camera' }); setDraft(null); setSpotMenu(false); }}>
+          {pick?.type === 'camera' ? 'Tap the map…' : '📷 Camera'}
+        </button>
         <button className={`btn small ${spotMenu ? 'primary' : ''}`} onClick={() => { setSpotMenu(!spotMenu); setPick(null); }}>
           + Mark spot
         </button>
@@ -618,6 +632,49 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
           </div>
           )}
         </div>
+      )}
+
+      {pick?.type === 'camera' && !camDraft && <p className="small map-hint">📷 Tap the map where your trail camera is. It’ll be saved to {saved?.name ?? place.name}.</p>}
+      {camDraft && (
+        <form
+          className="card map-editor"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            await save('cameras', { ...camDraft, name: camDraft.name.trim() || 'Trail camera' });
+            setCamDraft(null);
+          }}
+        >
+          <h3>{rows.cameras.some((c) => c.id === camDraft.id) ? 'Edit camera' : 'New trail camera'}</h3>
+          <input className="input" placeholder="Name, e.g. Creek Bottom Cam" value={camDraft.name} onChange={(e) => setCamDraft({ ...camDraft, name: e.target.value })} autoFocus />
+          <label className="field">
+            <span>Brand (so the app reads its photo date and time)</span>
+            <select className="input" value={camDraft.brand ?? 'other'} onChange={(e) => setCamDraft({ ...camDraft, brand: e.target.value })}>
+              {CAMERA_BRANDS.map((b) => (
+                <option key={b.id} value={b.id}>{b.name}</option>
+              ))}
+            </select>
+          </label>
+          {stands.length > 0 && (
+            <label className="field">
+              <span>Hunting spot it watches (optional)</span>
+              <select className="input" value={camDraft.stand_id ?? ''} onChange={(e) => setCamDraft({ ...camDraft, stand_id: e.target.value || null })}>
+                <option value="">Not assigned</option>
+                {myStands.map((s) => (
+                  <option key={s.id} value={s.id}>{s.name}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          <input className="input" placeholder="Notes, e.g. over the mock scrape" value={camDraft.notes} onChange={(e) => setCamDraft({ ...camDraft, notes: e.target.value })} />
+          <p className="small muted">Saved to {saved?.name ?? place.name}. Its photos and the deer it catches show when you hunt here. {brandById(camDraft.brand).id === 'other' && 'Pick its brand so photo timestamps read correctly.'}</p>
+          <div className="row">
+            <button className="btn primary">Save</button>
+            <button type="button" className="btn ghost" onClick={() => setCamDraft(null)}>Cancel</button>
+            {rows.cameras.some((c) => c.id === camDraft.id) && (
+              <button type="button" className="btn ghost danger" onClick={async () => { await remove('cameras', camDraft.id); setCamDraft(null); }}>Delete</button>
+            )}
+          </div>
+        </form>
       )}
 
       {draft && (
