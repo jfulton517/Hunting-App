@@ -51,13 +51,14 @@ const TILES: Record<Basemap, { url: string; attribution: string; maxNativeZoom: 
 type TapMode = { type: 'stand' } | { type: 'camera' } | { type: 'measure' } | { type: 'place'; standId: string } | { type: 'aim'; standId: string } | { type: 'mark'; kind: MarkKind; trackId: string | null } | { type: 'direction'; trackId: string };
 
 const esc = (x: string) => x.replace(/[<>&"]/g, '');
-function markIcon(m: Mark, selected: boolean) {
+function markIcon(m: Mark, selected: boolean, small = false) {
   const info = MARK_INFO[m.kind];
+  const s = small ? 15 : 26;
   return L.divIcon({
     className: '',
-    html: `<div class="map-mark ${m.track_id ? 'track' : 'spot'} ${m.kind} ${selected ? 'sel' : ''}" title="${esc(info.label)}">${info.icon}</div>`,
-    iconSize: [26, 26],
-    iconAnchor: [13, 13],
+    html: `<div class="map-mark ${m.track_id ? 'track' : 'spot'} ${small ? 'small' : ''} ${m.kind} ${selected ? 'sel' : ''}" title="${esc(info.label)}">${info.icon}</div>`,
+    iconSize: [s, s],
+    iconAnchor: [s / 2, s / 2],
   });
 }
 
@@ -121,6 +122,7 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
   const [busy, setBusy] = useState(false);
   const [rings, setRings] = useState(false);
   const [locked, setLocked] = useState(true);
+  const [signMode, setSignMode] = useState<'full' | 'small' | 'off'>('full');
   const [camDraft, setCamDraft] = useState<Camera | null>(null);
   const [measure, setMeasure] = useState<[number, number][]>([]);
   const turkeyMode = settings.species === 'turkey';
@@ -302,9 +304,10 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
       }
     }
     // Key spots (scrapes, rubs, beds...) and the open track's recovery marks.
-    const shown = rows.marks.filter((m) => !m.track_id || m.track_id === trackId);
+    // Scouting sign (no track) can be shrunk or hidden once a property is scouted; a shot's track marks always show.
+    const shown = rows.marks.filter((m) => (m.track_id ? m.track_id === trackId : signMode !== 'off'));
     for (const m of shown) {
-      const mk = L.marker([m.lat, m.lon], { icon: markIcon(m, selMark?.id === m.id), title: MARK_INFO[m.kind].label, draggable: !locked }).addTo(g);
+      const mk = L.marker([m.lat, m.lon], { icon: markIcon(m, selMark?.id === m.id, !m.track_id && signMode === 'small'), title: MARK_INFO[m.kind].label, draggable: !locked }).addTo(g);
       mk.on('click', () => setSelMark(m));
       mk.on('dragend', () => {
         const p = mk.getLatLng();
@@ -338,7 +341,7 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
       if (cone && windDeg != null) L.polygon(wedge(draft.lat, draft.lon, cone.bearing, cone.half, cone.meters), { color: '#6fb3ff', weight: 1, fillOpacity: 0.2, interactive: false }).addTo(g);
       L.marker([draft.lat, draft.lon], { icon: standIcon({ kind: draft.kind, name: draft.name || 'New' }, draft.facing && windDeg != null ? windsForFacing(draft.facing).includes(compass8(windDeg)) : null, true) }).addTo(g);
     }
-  }, [turkeyMode, stands, cameras, w, windDeg, draft, save, rows.marks, track, trackId, selMark, rings, measure, locked, ringList.join(), [...occupied.keys()].join()]);
+  }, [turkeyMode, stands, cameras, w, windDeg, draft, save, rows.marks, track, trackId, selMark, rings, measure, locked, signMode, ringList.join(), [...occupied.keys()].join()]);
 
   const placeId = saved?.id ?? null;
 
@@ -531,6 +534,13 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
           onClick={() => setLocked(!locked)}
         >
           {locked ? '🔒 Locked' : '🔓 Move'}
+        </button>
+        <button
+          className={`btn small ${signMode === 'full' ? 'ghost' : 'primary'}`}
+          title="Scouting sign: full size, small, or hidden. Stands and cameras always show."
+          onClick={() => setSignMode(signMode === 'full' ? 'small' : signMode === 'small' ? 'off' : 'full')}
+        >
+          {signMode === 'full' ? '🐾 Sign' : signMode === 'small' ? '🐾 Small' : '🐾 Hidden'}
         </button>
       </div>
       <div className="map-toolbar">
