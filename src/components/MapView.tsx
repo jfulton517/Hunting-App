@@ -119,6 +119,7 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
   const [selMark, setSelMark] = useState<Mark | null>(null);
   const [busy, setBusy] = useState(false);
   const [rings, setRings] = useState(false);
+  const [locked, setLocked] = useState(true);
   const [measure, setMeasure] = useState<[number, number][]>([]);
   const turkeyMode = settings.species === 'turkey';
   const ringWeapon = settings.species === 'turkey' ? settings.turkeyWeapon : settings.deerWeapon;
@@ -261,7 +262,7 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
       if (cone && windDeg != null)
         L.polygon(wedge(s.lat!, s.lon!, cone.bearing, cone.half, cone.meters), { color: ok === false ? '#e85c46' : '#e8893a', weight: 1, fillOpacity: ok === false ? 0.35 : 0.2, interactive: false }).addTo(g);
       if (s.facing) L.polyline([[s.lat!, s.lon!], destination(s.lat!, s.lon!, DEG[s.facing], 70)], { color: '#ffffff', weight: 2, dashArray: '4 4', interactive: false }).addTo(g);
-      const mk = L.marker([s.lat!, s.lon!], { icon: standIcon(occupied.has(s.id) ? { ...s, name: `${s.name} · partner here` } : s, ok, sel), draggable: true, title: s.name }).addTo(g);
+      const mk = L.marker([s.lat!, s.lon!], { icon: standIcon(occupied.has(s.id) ? { ...s, name: `${s.name} · partner here` } : s, ok, sel), draggable: !locked, title: s.name }).addTo(g);
       mk.on('click', () => setDraft({ id: s.id, lat: s.lat!, lon: s.lon!, name: s.name, kind: s.kind, facing: s.facing ?? null, isNew: false }));
       mk.on('dragend', () => {
         const p = mk.getLatLng();
@@ -295,7 +296,7 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
     // Key spots (scrapes, rubs, beds...) and the open track's recovery marks.
     const shown = rows.marks.filter((m) => !m.track_id || m.track_id === trackId);
     for (const m of shown) {
-      const mk = L.marker([m.lat, m.lon], { icon: markIcon(m, selMark?.id === m.id), title: MARK_INFO[m.kind].label, draggable: true }).addTo(g);
+      const mk = L.marker([m.lat, m.lon], { icon: markIcon(m, selMark?.id === m.id), title: MARK_INFO[m.kind].label, draggable: !locked }).addTo(g);
       mk.on('click', () => setSelMark(m));
       mk.on('dragend', () => {
         const p = mk.getLatLng();
@@ -329,7 +330,7 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
       if (cone && windDeg != null) L.polygon(wedge(draft.lat, draft.lon, cone.bearing, cone.half, cone.meters), { color: '#6fb3ff', weight: 1, fillOpacity: 0.2, interactive: false }).addTo(g);
       L.marker([draft.lat, draft.lon], { icon: standIcon({ kind: draft.kind, name: draft.name || 'New' }, draft.facing && windDeg != null ? windsForFacing(draft.facing).includes(compass8(windDeg)) : null, true) }).addTo(g);
     }
-  }, [turkeyMode, stands, cameras, w, windDeg, draft, save, rows.marks, track, trackId, selMark, rings, measure, ringList.join(), [...occupied.keys()].join()]);
+  }, [turkeyMode, stands, cameras, w, windDeg, draft, save, rows.marks, track, trackId, selMark, rings, measure, locked, ringList.join(), [...occupied.keys()].join()]);
 
   const placeId = saved?.id ?? null;
 
@@ -512,6 +513,13 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
           }}
         >
           📏
+        </button>
+        <button
+          className={`btn small ${locked ? 'primary' : 'ghost'}`}
+          title={locked ? 'Pins are locked so you don’t move them by accident. Tap to unlock and drag.' : 'Pins can be dragged. Tap to lock them in place.'}
+          onClick={() => setLocked(!locked)}
+        >
+          {locked ? '🔒 Locked' : '🔓 Move'}
         </button>
       </div>
       <div className="map-toolbar">
@@ -738,7 +746,7 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
             {MARK_INFO[selMark.kind].icon} {MARK_INFO[selMark.kind].label}
             {selMark.detail ? ` (${selMark.detail})` : ''}
           </h3>
-          <p className="small muted">Marked {formatDay(Date.parse(selMark.t), tz)} {formatTime(Date.parse(selMark.t), tz)}. Drag it on the map to move it.</p>
+          <p className="small muted">Marked {formatDay(Date.parse(selMark.t), tz)} {formatTime(Date.parse(selMark.t), tz)}. {locked ? 'Tap 🔓 Move in the toolbar to drag it.' : 'Drag it on the map to move it.'}</p>
           {selMark.kind === 'gobble' && (
             <>
               <span className="small">Heard the gobble toward:</span>

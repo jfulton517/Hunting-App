@@ -3,7 +3,7 @@ import { deleteAccount, eraseThisPhone } from '../lib/deleteAccount';
 import { WEB_URL, isNative } from '../lib/native';
 import { HABITAT_LABEL, type Habitat } from '../lib/landManagement';
 import { brandById, CAMERA_BRANDS, DATE_ORDER_LABEL, type DateOrder } from '../lib/cameraBrands';
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useData } from '../lib/data/store';
 import { newId, type AiTier, type Camera, type DeerMethod, type SavedPlace, type Stand, type TurkeyMethod, type TurkeyWeapon, type UserSettings } from '../lib/data/types';
 import { WEAPON_ORDER, WEAPONS } from '../lib/weapons';
@@ -18,6 +18,8 @@ import { useRut } from '../lib/useRut';
 import { RutCard } from './RutCard';
 import { COMPASS_8 } from '../lib/weather';
 import { FACING_NAME, windsForFacing } from '../lib/wind';
+
+const MapPicker = lazy(() => import('./MapPicker'));
 
 function CoordsField({ lat, lon, onChange }: { lat: number | null; lon: number | null; onChange: (lat: number | null, lon: number | null) => void }) {
   const [busy, setBusy] = useState(false);
@@ -138,6 +140,7 @@ function PlacesSection() {
   const { rows, save, remove, isMine, auth, userId } = useData();
   const [draft, setDraft] = useState<SavedPlace | null>(null);
   const [sharing, setSharing] = useState<SavedPlace | null>(null);
+  const [onMap, setOnMap] = useState(false);
   const setPrimary = async (id: string) => {
     for (const p of rows.places) if (p.is_primary !== (p.id === id)) await save('places', { ...p, is_primary: p.id === id });
   };
@@ -203,8 +206,27 @@ function PlacesSection() {
           }}
         >
           <input className="input" placeholder="Name, e.g. Back 40" required value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
-          <PlaceSearch onPick={(r) => setDraft({ ...draft, lat: r.lat, lon: r.lon, name: draft.name || r.label })} />
-          <CoordsField lat={draft.lat} lon={draft.lon} onChange={(lat, lon) => setDraft({ ...draft, lat: lat as number, lon: lon as number })} />
+          <div className="seg mini">
+            <button type="button" className={!onMap ? 'active' : ''} onClick={() => setOnMap(false)}>
+              Search / coords
+            </button>
+            <button type="button" className={onMap ? 'active' : ''} onClick={() => setOnMap(true)}>
+              📍 Drop a pin
+            </button>
+          </div>
+          {onMap ? (
+            <>
+              <Suspense fallback={<p className="small muted">Loading map…</p>}>
+                <MapPicker lat={draft.lat ?? null} lon={draft.lon ?? null} onChange={(lat, lon) => setDraft({ ...draft, lat, lon })} />
+              </Suspense>
+              {draft.lat != null && draft.lon != null && <p className="small muted">Pin at {draft.lat.toFixed(5)}, {draft.lon.toFixed(5)}</p>}
+            </>
+          ) : (
+            <>
+              <PlaceSearch onPick={(r) => setDraft({ ...draft, lat: r.lat, lon: r.lon, name: draft.name || r.label })} />
+              <CoordsField lat={draft.lat} lon={draft.lon} onChange={(lat, lon) => setDraft({ ...draft, lat: lat as number, lon: lon as number })} />
+            </>
+          )}
           <div className="seg">
             {(['private', 'public'] as const).map((l) => (
               <button type="button" key={l} className={draft.land === l ? 'active' : ''} onClick={() => setDraft({ ...draft, land: l })}>
@@ -259,7 +281,7 @@ function PlacesSection() {
           </div>
         </form>
       ) : (
-        <button className="btn block" onClick={() => setDraft({ id: newId(), name: '', lat: null as unknown as number, lon: null as unknown as number, is_primary: false })}>
+        <button className="btn block" onClick={() => { setOnMap(true); setDraft({ id: newId(), name: '', lat: null as unknown as number, lon: null as unknown as number, is_primary: false }); }}>
           + Add hunting place
         </button>
       )}
