@@ -2092,6 +2092,58 @@ p.turn {
 .spot-menu {
   margin: 0 0 8px;
 }
+.map-layers {
+  margin: 0 0 8px;
+  padding: 10px;
+  display: grid;
+  gap: 10px;
+}
+.map-layers-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 6px;
+}
+.layer-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line, #3a3a3a);
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.layer-chip.on {
+  background: rgba(63, 174, 85, 0.16);
+  border-color: #3fae55;
+}
+.layer-chip.off {
+  opacity: 0.55;
+}
+.layer-chip .layer-check {
+  width: 14px;
+  color: #3fae55;
+  font-weight: 700;
+}
+.layer-chip .layer-ico {
+  font-size: 15px;
+}
+.map-layers-opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+.map-layers-opts .row {
+  gap: 8px;
+  align-items: center;
+}
+.map-layers-foot {
+  align-items: center;
+  gap: 10px;
+}
 .map-mark {
   width: 26px;
   height: 26px;

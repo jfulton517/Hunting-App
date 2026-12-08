@@ -27,13 +27,45 @@ import { huntability } from '../lib/scoring';
 import { formatDay, formatTime, HOUR } from '../lib/time';
 import { compass, compass8, COMPASS_8, type Compass8, type HourWeather } from '../lib/weather';
 import { FACING_NAME, windsForFacing } from '../lib/wind';
-import { KEY_SPOTS, MARK_INFO, newTrackName, summarizeTrack, TURKEY_SPOTS } from '../lib/tracking';
+import { KEY_SPOTS, MARK_CATEGORY, MARK_INFO, newTrackName, summarizeTrack, TURKEY_SPOTS } from '../lib/tracking';
 import { gobbleLine, triangulate } from '../lib/turkeyScout';
 import { ShotTracker } from './ShotTracker';
 import { scoreColor } from './ui';
 
 type Basemap = 'satellite' | 'topo';
 const DEG: Record<Compass8, number> = { N: 0, NE: 45, E: 90, SE: 135, S: 180, SW: 225, W: 270, NW: 315 };
+
+// What the hunter can switch on and off on the map.
+type LayerKey = 'stands' | 'cameras' | 'deer' | 'turkey' | 'habitat' | 'landowner' | 'recovery';
+const LAYER_DEFS: { key: LayerKey; icon: string; label: string }[] = [
+  { key: 'stands', icon: '🪜', label: 'Stands & blinds' },
+  { key: 'cameras', icon: '📷', label: 'Trail cameras' },
+  { key: 'deer', icon: '🦌', label: 'Deer sign' },
+  { key: 'turkey', icon: '🦃', label: 'Turkey sign' },
+  { key: 'habitat', icon: '🌽', label: 'Food & cover' },
+  { key: 'landowner', icon: '🏠', label: 'Landowner' },
+  { key: 'recovery', icon: '🩸', label: 'Shot trail' },
+];
+const ALL_ON = (): Record<LayerKey, boolean> => ({ stands: true, cameras: true, deer: true, turkey: true, habitat: true, landowner: true, recovery: true });
+
+type WhenKey = 'all' | 'season' | '30' | '7';
+const WHEN_DEFS: { key: WhenKey; label: string }[] = [
+  { key: 'all', label: 'All time' },
+  { key: 'season', label: 'This season' },
+  { key: '30', label: '30 days' },
+  { key: '7', label: '7 days' },
+];
+const DAY_MS = 86400e3;
+/** Oldest scouting sign to show. 'This season' = since the opener (Sep 1 for deer, Mar 1 for turkey). */
+function whenCutoff(when: WhenKey, turkey: boolean, now = Date.now()): number {
+  if (when === 'all') return 0;
+  if (when === '7') return now - 7 * DAY_MS;
+  if (when === '30') return now - 30 * DAY_MS;
+  const month = turkey ? 2 : 8; // March or September (0-based)
+  const d = new Date(now);
+  const thisYear = new Date(d.getFullYear(), month, 1).getTime();
+  return thisYear <= now ? thisYear : new Date(d.getFullYear() - 1, month, 1).getTime();
+}
 
 const TILES: Record<Basemap, { url: string; attribution: string; maxNativeZoom: number }> = {
   satellite: {
@@ -122,7 +154,11 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
   const [busy, setBusy] = useState(false);
   const [rings, setRings] = useState(false);
   const [locked, setLocked] = useState(true);
-  const [signMode, setSignMode] = useState<'full' | 'small' | 'off'>('full');
+  const [layers, setLayers] = useState<Record<LayerKey, boolean>>(ALL_ON);
+  const [markSize, setMarkSize] = useState<'full' | 'small'>('full');
+  const [when, setWhen] = useState<WhenKey>('all');
+  const [layersOpen, setLayersOpen] = useState(false);
+  const toggleLayer = (k: LayerKey) => setLayers((l) => ({ ...l, [k]: !l[k] }));
   const [camDraft, setCamDraft] = useState<Camera | null>(null);
   const [measure, setMeasure] = useState<[number, number][]>([]);
   const turkeyMode = settings.species === 'turkey';
@@ -260,32 +296,34 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
     g.clearLayers();
     // Turkeys can't smell you: no scent cones or wind checks in turkey mode.
     const cone = w && !turkeyMode ? scentCone(w.windDirDeg, w.windMph, w.gustMph) : null;
-    for (const s of stands) {
-      const ok = turkeyMode ? null : standWindOk(s, windDeg);
-      const sel = draft?.id === s.id;
-      if (cone && windDeg != null)
-        L.polygon(wedge(s.lat!, s.lon!, cone.bearing, cone.half, cone.meters), { color: ok === false ? '#e85c46' : '#e8893a', weight: 1, fillOpacity: ok === false ? 0.35 : 0.2, interactive: false }).addTo(g);
-      if (s.facing) L.polyline([[s.lat!, s.lon!], destination(s.lat!, s.lon!, DEG[s.facing], 70)], { color: '#ffffff', weight: 2, dashArray: '4 4', interactive: false }).addTo(g);
-      const mk = L.marker([s.lat!, s.lon!], { icon: standIcon(occupied.has(s.id) ? { ...s, name: `${s.name} · partner here` } : s, ok, sel), draggable: !locked, title: s.name }).addTo(g);
-      mk.on('click', () => setDraft({ id: s.id, lat: s.lat!, lon: s.lon!, name: s.name, kind: s.kind, facing: s.facing ?? null, isNew: false }));
-      mk.on('dragend', () => {
-        const p = mk.getLatLng();
-        save('stands', { ...s, lat: Number(p.lat.toFixed(6)), lon: Number(p.lng.toFixed(6)) });
-      });
-    }
-    for (const c of cameras) {
-      const cm = L.marker([c.lat!, c.lon!], {
-        icon: L.divIcon({ className: '', html: `<div class="map-cam" title="${c.name.replace(/[<>&"]/g, '')}">📷</div><div class="map-pin-label">${c.name.replace(/[<>&"]/g, '')}</div>`, iconSize: [24, 24], iconAnchor: [12, 12] }),
-        draggable: !locked,
-      }).addTo(g);
-      cm.on('click', () => setCamDraft(c));
-      cm.on('dragend', () => {
-        const pos = cm.getLatLng();
-        save('cameras', { ...c, lat: Number(pos.lat.toFixed(6)), lon: Number(pos.lng.toFixed(6)) });
-      });
-    }
+    if (layers.stands)
+      for (const s of stands) {
+        const ok = turkeyMode ? null : standWindOk(s, windDeg);
+        const sel = draft?.id === s.id;
+        if (cone && windDeg != null)
+          L.polygon(wedge(s.lat!, s.lon!, cone.bearing, cone.half, cone.meters), { color: ok === false ? '#e85c46' : '#e8893a', weight: 1, fillOpacity: ok === false ? 0.35 : 0.2, interactive: false }).addTo(g);
+        if (s.facing) L.polyline([[s.lat!, s.lon!], destination(s.lat!, s.lon!, DEG[s.facing], 70)], { color: '#ffffff', weight: 2, dashArray: '4 4', interactive: false }).addTo(g);
+        const mk = L.marker([s.lat!, s.lon!], { icon: standIcon(occupied.has(s.id) ? { ...s, name: `${s.name} · partner here` } : s, ok, sel), draggable: !locked, title: s.name }).addTo(g);
+        mk.on('click', () => setDraft({ id: s.id, lat: s.lat!, lon: s.lon!, name: s.name, kind: s.kind, facing: s.facing ?? null, isNew: false }));
+        mk.on('dragend', () => {
+          const p = mk.getLatLng();
+          save('stands', { ...s, lat: Number(p.lat.toFixed(6)), lon: Number(p.lng.toFixed(6)) });
+        });
+      }
+    if (layers.cameras)
+      for (const c of cameras) {
+        const cm = L.marker([c.lat!, c.lon!], {
+          icon: L.divIcon({ className: '', html: `<div class="map-cam" title="${c.name.replace(/[<>&"]/g, '')}">📷</div><div class="map-pin-label">${c.name.replace(/[<>&"]/g, '')}</div>`, iconSize: [24, 24], iconAnchor: [12, 12] }),
+          draggable: !locked,
+        }).addTo(g);
+        cm.on('click', () => setCamDraft(c));
+        cm.on('dragend', () => {
+          const pos = cm.getLatLng();
+          save('cameras', { ...c, lat: Number(pos.lat.toFixed(6)), lon: Number(pos.lng.toFixed(6)) });
+        });
+      }
     // Range rings around each stand for your weapon (yards → meters).
-    if (rings)
+    if (rings && layers.stands)
       for (const st of stands)
         ringList.forEach((yd, i) => {
           const last = i === ringList.length - 1;
@@ -304,10 +342,19 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
       }
     }
     // Key spots (scrapes, rubs, beds...) and the open track's recovery marks.
-    // Scouting sign (no track) can be shrunk or hidden once a property is scouted; a shot's track marks always show.
-    const shown = rows.marks.filter((m) => (m.track_id ? m.track_id === trackId : signMode !== 'off'));
+    // The layers panel picks which categories show; the "from when" filter hides older scouting sign.
+    const cutoff = whenCutoff(when, turkeyMode);
+    const shown = rows.marks.filter((m) => {
+      if (m.track_id) return layers.recovery && m.track_id === trackId;
+      const cat = MARK_CATEGORY[m.kind];
+      const key: LayerKey = cat === 'track' ? 'recovery' : cat;
+      if (!layers[key]) return false;
+      // Landowner pins don't go stale; aging sign (deer/turkey/habitat) respects the time filter.
+      if (cat !== 'landowner' && cutoff && Date.parse(m.t) < cutoff) return false;
+      return true;
+    });
     for (const m of shown) {
-      const mk = L.marker([m.lat, m.lon], { icon: markIcon(m, selMark?.id === m.id, !m.track_id && signMode === 'small'), title: MARK_INFO[m.kind].label, draggable: !locked }).addTo(g);
+      const mk = L.marker([m.lat, m.lon], { icon: markIcon(m, selMark?.id === m.id, !m.track_id && markSize === 'small'), title: MARK_INFO[m.kind].label, draggable: !locked }).addTo(g);
       mk.on('click', () => setSelMark(m));
       mk.on('dragend', () => {
         const p = mk.getLatLng();
@@ -319,7 +366,7 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
       const line = m.kind === 'gobble' ? gobbleLine(m) : null;
       if (line) L.polyline(line, { color: '#c77dff', weight: 2, dashArray: '6 6', interactive: false }).addTo(g);
     }
-    const tri = triangulate(rows.marks.filter((m) => Date.now() - Date.parse(m.t) < 7 * 86400e3));
+    const tri = layers.turkey ? triangulate(rows.marks.filter((m) => Date.now() - Date.parse(m.t) < 7 * 86400e3)) : null;
     if (tri) {
       L.circle([tri.lat, tri.lon], { radius: 60, color: '#c77dff', weight: 2, fillOpacity: 0.12, interactive: false }).addTo(g);
       L.marker([tri.lat, tri.lon], { icon: L.divIcon({ className: '', html: '<div class="map-tri">🌲 Likely roost</div>', iconSize: [96, 20], iconAnchor: [48, 10] }), interactive: false }).addTo(g);
@@ -341,7 +388,7 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
       if (cone && windDeg != null) L.polygon(wedge(draft.lat, draft.lon, cone.bearing, cone.half, cone.meters), { color: '#6fb3ff', weight: 1, fillOpacity: 0.2, interactive: false }).addTo(g);
       L.marker([draft.lat, draft.lon], { icon: standIcon({ kind: draft.kind, name: draft.name || 'New' }, draft.facing && windDeg != null ? windsForFacing(draft.facing).includes(compass8(windDeg)) : null, true) }).addTo(g);
     }
-  }, [turkeyMode, stands, cameras, w, windDeg, draft, save, rows.marks, track, trackId, selMark, rings, measure, locked, signMode, ringList.join(), [...occupied.keys()].join()]);
+  }, [turkeyMode, stands, cameras, w, windDeg, draft, save, rows.marks, track, trackId, selMark, rings, measure, locked, layers, markSize, when, ringList.join(), [...occupied.keys()].join()]);
 
   const placeId = saved?.id ?? null;
 
@@ -535,14 +582,59 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
         >
           {locked ? '🔒 Locked' : '🔓 Move'}
         </button>
-        <button
-          className={`btn small ${signMode === 'full' ? 'ghost' : 'primary'}`}
-          title="Scouting sign: full size, small, or hidden. Stands and cameras always show."
-          onClick={() => setSignMode(signMode === 'full' ? 'small' : signMode === 'small' ? 'off' : 'full')}
-        >
-          {signMode === 'full' ? '🐾 Sign' : signMode === 'small' ? '🐾 Small' : '🐾 Hidden'}
-        </button>
+        {(() => {
+          const filtering = LAYER_DEFS.some((d) => !layers[d.key]) || when !== 'all' || markSize === 'small';
+          return (
+            <button
+              className={`btn small ${layersOpen || filtering ? 'primary' : 'ghost'}`}
+              title="Choose what shows on the map, and how far back to show scouting sign."
+              onClick={() => setLayersOpen(!layersOpen)}
+            >
+              🗂️ Layers{filtering ? ' •' : ''}
+            </button>
+          );
+        })()}
       </div>
+      {layersOpen && (
+        <div className="card map-layers">
+          <div className="map-layers-grid">
+            {LAYER_DEFS.map(({ key, icon, label }) => (
+              <button key={key} className={`layer-chip ${layers[key] ? 'on' : 'off'}`} onClick={() => toggleLayer(key)} aria-pressed={layers[key]}>
+                <span className="layer-check">{layers[key] ? '✓' : ''}</span>
+                <span className="layer-ico">{icon}</span> {label}
+              </button>
+            ))}
+          </div>
+          <div className="map-layers-opts">
+            <div className="row wrap">
+              <span className="small muted">Marker size</span>
+              <div className="seg mini">
+                {(['full', 'small'] as const).map((s) => (
+                  <button key={s} className={markSize === s ? 'active' : ''} onClick={() => setMarkSize(s)}>
+                    {s === 'full' ? 'Full' : 'Small'}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="row wrap">
+              <span className="small muted">Sign from</span>
+              <div className="seg mini">
+                {WHEN_DEFS.map((o) => (
+                  <button key={o.key} className={when === o.key ? 'active' : ''} onClick={() => setWhen(o.key)}>
+                    {o.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+          <div className="row wrap map-layers-foot">
+            <button className="btn small ghost" onClick={() => { setLayers(ALL_ON()); setMarkSize('full'); setWhen('all'); }}>
+              Show everything
+            </button>
+            <span className="small muted">Stands, cameras, landowner pins and an open blood trail ignore the date filter.</span>
+          </div>
+        </div>
+      )}
       <div className="map-toolbar">
         <button className={`btn small ${pick?.type === 'stand' ? 'primary' : ''}`} onClick={() => { setPick(pick?.type === 'stand' ? null : { type: 'stand' }); setDraft(null); setSpotMenu(false); }}>
           {pick?.type === 'stand' ? 'Tap the map…' : '+ Stand / blind'}
