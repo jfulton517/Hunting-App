@@ -75,6 +75,25 @@ export function fromTnFeature(f: { attributes: Record<string, unknown>; geometry
   };
 }
 
+// Official county property-search sites for the TN counties the state's statewide data skips.
+// These are the free public ownership records. Where we don't have a confirmed official page,
+// we fall back to the state's TPAD portal, which itself routes to the county's own site.
+const TPAD = 'https://assessment.cot.tn.gov/TPAD';
+const COUNTY_ASSESSOR: Record<string, string> = {
+  Rutherford: 'https://secured.rutherfordcountytn.gov/OFS/WP/Home',
+  Davidson: 'https://www.padctn.org',
+  Montgomery: 'https://mcgtn.org/assessor',
+  Shelby: 'https://www.shelbycountytn.gov/68/Assessor-of-Property',
+  Williamson: 'https://www.williamsoncounty-tn.gov/64',
+};
+
+/** Where to look up the owner for a spot the statewide data doesn't cover. */
+export function assessorLink(county: string | null): { url: string; label: string } {
+  const name = (county ?? '').replace(/\s+(County|Parish)$/i, '').trim();
+  const url = name ? COUNTY_ASSESSOR[name] : undefined;
+  return url ? { url, label: `${name} County property search` } : { url: TPAD, label: 'Tennessee property search' };
+}
+
 export type ParcelLookup = { kind: 'found'; parcel: ParcelInfo } | { kind: 'none'; reason: 'not-covered' | 'no-parcel' } | { kind: 'error' };
 
 /** Parcel details at a spot, where free public data has them. */

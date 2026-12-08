@@ -4078,3 +4078,16 @@ details.sit .sit-rank {
   margin: 4px 0;
   text-decoration: none;
 }
+
+/* Map pin-picker for adding a property */
+.map-picker-canvas {
+  height: 320px;
+  width: 100%;
+  border-radius: 10px;
+  overflow: hidden;
+  margin-bottom: 8px;
+}
+.map-picker .row {
+  align-items: center;
+  gap: 10px;
+}

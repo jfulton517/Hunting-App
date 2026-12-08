@@ -4,7 +4,8 @@ import { fromPadus, fromTwra, landPopupHtml, type LandInfo } from '../lib/landIn
 import { addLocateControl, whenLoaded } from '../lib/locateControl';
 import { padusAt, padusLayer, type PadusHandle } from '../lib/padusVector';
 import { parcelLayer } from '../lib/parcelLayer';
-import { parcelAt, PARCEL_MIN_ZOOM, type ParcelLookup } from '../lib/parcels';
+import { assessorLink, parcelAt, PARCEL_MIN_ZOOM, type ParcelLookup } from '../lib/parcels';
+import { lookupRegion } from '../lib/geoState';
 import { inTnBounds, unitsAt } from '../lib/twraLands';
 import { twraLayer, type TwraLayerHandle } from '../lib/twraLayer';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -104,7 +105,7 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
   const linesLayer = useRef<L.TileLayer | null>(null);
   const outline = useRef<L.Polygon | null>(null);
   const parcelReq = useRef<AbortController | null>(null);
-  const [parcel, setParcel] = useState<{ lat: number; lon: number; res: ParcelLookup | null } | null>(null);
+  const [parcel, setParcel] = useState<{ lat: number; lon: number; res: ParcelLookup | null; county?: string | null } | null>(null);
   const [ownerNote, setOwnerNote] = useState('');
   const [basemap, setBasemap] = useState<Basemap>(() => (typeof navigator !== 'undefined' && !navigator.onLine ? 'topo' : 'satellite'));
   const [topoSaved, setTopoSaved] = useState(() => savedArea(place.lat, place.lon));
@@ -118,6 +119,7 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
   const [selMark, setSelMark] = useState<Mark | null>(null);
   const [busy, setBusy] = useState(false);
   const [rings, setRings] = useState(false);
+  const [locked, setLocked] = useState(true);
   const [measure, setMeasure] = useState<[number, number][]>([]);
   const turkeyMode = settings.species === 'turkey';
   const ringWeapon = settings.species === 'turkey' ? settings.turkeyWeapon : settings.deerWeapon;
@@ -237,6 +239,11 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
       if (res.kind === 'found' && res.parcel.rings.length && m) {
         outline.current = L.polygon(res.parcel.rings, { color: '#ffd23f', weight: 3, fillColor: '#ffd23f', fillOpacity: 0.12, interactive: false }).addTo(m);
       }
+      // No statewide record here (a self-maintained county): find the county so we can link to its assessor.
+      if (res.kind === 'none' && res.reason === 'no-parcel') {
+        const region = await lookupRegion(lat, lon, ac.signal).catch(() => null);
+        if (!ac.signal.aborted) setParcel((p) => (p && p.lat === lat && p.lon === lon ? { ...p, county: region?.county ?? null } : p));
+      }
     } catch {
       /* replaced by a newer tap */
     }
@@ -255,7 +262,7 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
       if (cone && windDeg != null)
         L.polygon(wedge(s.lat!, s.lon!, cone.bearing, cone.half, cone.meters), { color: ok === false ? '#e85c46' : '#e8893a', weight: 1, fillOpacity: ok === false ? 0.35 : 0.2, interactive: false }).addTo(g);
       if (s.facing) L.polyline([[s.lat!, s.lon!], destination(s.lat!, s.lon!, DEG[s.facing], 70)], { color: '#ffffff', weight: 2, dashArray: '4 4', interactive: false }).addTo(g);
-      const mk = L.marker([s.lat!, s.lon!], { icon: standIcon(occupied.has(s.id) ? { ...s, name: `${s.name} · partner here` } : s, ok, sel), draggable: true, title: s.name }).addTo(g);
+      const mk = L.marker([s.lat!, s.lon!], { icon: standIcon(occupied.has(s.id) ? { ...s, name: `${s.name} · partner here` } : s, ok, sel), draggable: !locked, title: s.name }).addTo(g);
       mk.on('click', () => setDraft({ id: s.id, lat: s.lat!, lon: s.lon!, name: s.name, kind: s.kind, facing: s.facing ?? null, isNew: false }));
       mk.on('dragend', () => {
         const p = mk.getLatLng();
@@ -289,7 +296,7 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
     // Key spots (scrapes, rubs, beds...) and the open track's recovery marks.
     const shown = rows.marks.filter((m) => !m.track_id || m.track_id === trackId);
     for (const m of shown) {
-      const mk = L.marker([m.lat, m.lon], { icon: markIcon(m, selMark?.id === m.id), title: MARK_INFO[m.kind].label, draggable: true }).addTo(g);
+      const mk = L.marker([m.lat, m.lon], { icon: markIcon(m, selMark?.id === m.id), title: MARK_INFO[m.kind].label, draggable: !locked }).addTo(g);
       mk.on('click', () => setSelMark(m));
       mk.on('dragend', () => {
         const p = mk.getLatLng();
@@ -323,7 +330,7 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
       if (cone && windDeg != null) L.polygon(wedge(draft.lat, draft.lon, cone.bearing, cone.half, cone.meters), { color: '#6fb3ff', weight: 1, fillOpacity: 0.2, interactive: false }).addTo(g);
       L.marker([draft.lat, draft.lon], { icon: standIcon({ kind: draft.kind, name: draft.name || 'New' }, draft.facing && windDeg != null ? windsForFacing(draft.facing).includes(compass8(windDeg)) : null, true) }).addTo(g);
     }
-  }, [turkeyMode, stands, cameras, w, windDeg, draft, save, rows.marks, track, trackId, selMark, rings, measure, ringList.join(), [...occupied.keys()].join()]);
+  }, [turkeyMode, stands, cameras, w, windDeg, draft, save, rows.marks, track, trackId, selMark, rings, measure, locked, ringList.join(), [...occupied.keys()].join()]);
 
   const placeId = saved?.id ?? null;
 
@@ -507,6 +514,13 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
         >
           📏
         </button>
+        <button
+          className={`btn small ${locked ? 'primary' : 'ghost'}`}
+          title={locked ? 'Pins are locked so you don’t move them by accident. Tap to unlock and drag.' : 'Pins can be dragged. Tap to lock them in place.'}
+          onClick={() => setLocked(!locked)}
+        >
+          {locked ? '🔒 Locked' : '🔓 Move'}
+        </button>
       </div>
       <div className="map-toolbar">
         <button className={`btn small ${pick?.type === 'stand' ? 'primary' : ''}`} onClick={() => { setPick(pick?.type === 'stand' ? null : { type: 'stand' }); setDraft(null); setSpotMenu(false); }}>
@@ -674,12 +688,20 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
               )}
               <p className="small muted">From the Tennessee Comptroller's parcel data. The assessment record lists the owner and mailing address.</p>
             </>
+          ) : parcel.res.kind === 'none' && parcel.res.reason === 'not-covered' ? (
+            <p className="small muted">Owner lookup is built for Tennessee. Search the county assessor’s website for the owner.</p>
           ) : parcel.res.kind === 'none' ? (
-            <p className="small muted">
-              {parcel.res.reason === 'not-covered'
-                ? 'Owner details come from the Tennessee Comptroller, so they’re only available in Tennessee. Check the county assessor’s website for the owner.'
-                : 'No state parcel details here. You may have tapped a road, or this is Davidson, Rutherford, Williamson, Knox, Hamilton, Shelby, Montgomery, Hickman or Chester County, which keep their own records: check the county assessor’s website for the owner.'}
-            </p>
+            <>
+              <p className="small muted">This county keeps its own records, so the owner isn’t in the statewide data. Open its official property search (free) and look up the address or parcel:</p>
+              {(() => {
+                const link = assessorLink(parcel.county ?? null);
+                return (
+                  <a className="btn small primary" href={link.url} target="_blank" rel="noopener noreferrer">
+                    {link.label} ↗
+                  </a>
+                );
+              })()}
+            </>
           ) : (
             <p className="small muted">Couldn’t reach the parcel service. Check your signal and tap again.</p>
           )}
@@ -724,7 +746,7 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
             {MARK_INFO[selMark.kind].icon} {MARK_INFO[selMark.kind].label}
             {selMark.detail ? ` (${selMark.detail})` : ''}
           </h3>
-          <p className="small muted">Marked {formatDay(Date.parse(selMark.t), tz)} {formatTime(Date.parse(selMark.t), tz)}. Drag it on the map to move it.</p>
+          <p className="small muted">Marked {formatDay(Date.parse(selMark.t), tz)} {formatTime(Date.parse(selMark.t), tz)}. {locked ? 'Tap 🔓 Move in the toolbar to drag it.' : 'Drag it on the map to move it.'}</p>
           {selMark.kind === 'gobble' && (
             <>
               <span className="small">Heard the gobble toward:</span>
