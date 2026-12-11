@@ -4,6 +4,8 @@ import { fromPadus, fromTwra, landPopupHtml, type LandInfo } from '../lib/landIn
 import { addLocateControl, whenLoaded } from '../lib/locateControl';
 import { padusAt, padusLayer, type PadusHandle } from '../lib/padusVector';
 import { parcelLayer } from '../lib/parcelLayer';
+import { heatLayer, type HeatLayer } from '../lib/heatLayer';
+import { markWeight } from '../lib/scouting';
 import { assessorLink, parcelAt, PARCEL_MIN_ZOOM, type ParcelLookup } from '../lib/parcels';
 import { lookupRegion } from '../lib/geoState';
 import { inTnBounds, unitsAt } from '../lib/twraLands';
@@ -158,6 +160,9 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
   const [markSize, setMarkSize] = useState<'full' | 'small'>('full');
   const [when, setWhen] = useState<WhenKey>('all');
   const [layersOpen, setLayersOpen] = useState(false);
+  // Forecast map: default to a heat map of scouting sign (areas, not a pile of icons).
+  const [mapMode, setMapMode] = useState<'markers' | 'heat'>('heat');
+  const heat = useRef<HeatLayer | null>(null);
   const toggleLayer = (k: LayerKey) => setLayers((l) => ({ ...l, [k]: !l[k] }));
   const [camDraft, setCamDraft] = useState<Camera | null>(null);
   const [measure, setMeasure] = useState<[number, number][]>([]);
@@ -182,6 +187,22 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
   const stands = myStands.filter((s) => s.lat != null && s.lon != null);
   const unplaced = myStands.filter((s) => s.lat == null || s.lon == null);
   const cameras = camerasForPlace(rows.cameras, saved, place).filter((c) => c.lat != null && c.lon != null);
+
+  // Heat-map points: scouting sign in the chosen layers/time window, weighted by how much it
+  // says about deer (or turkey) activity now. This is what the heat map is built from.
+  const heatPts = useMemo(() => {
+    const cutoff = whenCutoff(when, turkeyMode);
+    return rows.marks
+      .filter((m) => {
+        if (m.track_id) return false;
+        const cat = MARK_CATEGORY[m.kind];
+        if (cat === 'landowner' || cat === 'track') return false;
+        if (!layers[cat]) return false;
+        return !cutoff || Date.parse(m.t) >= cutoff;
+      })
+      .map((m) => ({ lat: m.lat, lon: m.lon, weight: markWeight(settings.species, m) }))
+      .filter((p) => p.weight > 0);
+  }, [rows.marks, layers, when, turkeyMode, settings.species]);
 
   // Create the map once.
   useEffect(() => {
@@ -261,6 +282,19 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
       setParcel(null);
     }
   }, [showLines]);
+
+  // Scouting heat map (Forecast map): a warm density cloud instead of a pile of icons.
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    if (mapMode !== 'heat') {
+      heat.current?.remove();
+      heat.current = null;
+      return;
+    }
+    if (!heat.current) heat.current = heatLayer(heatPts).addTo(m);
+    else heat.current.setData(heatPts);
+  }, [mapMode, heatPts]);
 
   // Tap a parcel: outline it and look up its details.
   const lookUpParcel = async (lat: number, lon: number) => {
@@ -349,6 +383,8 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
       const cat = MARK_CATEGORY[m.kind];
       const key: LayerKey = cat === 'track' ? 'recovery' : cat;
       if (!layers[key]) return false;
+      // In heat mode the scouting sign becomes the heat cloud; keep landowner pins as icons.
+      if (mapMode === 'heat' && cat !== 'landowner') return false;
       // Landowner pins don't go stale; aging sign (deer/turkey/habitat) respects the time filter.
       if (cat !== 'landowner' && cutoff && Date.parse(m.t) < cutoff) return false;
       return true;
@@ -388,7 +424,7 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
       if (cone && windDeg != null) L.polygon(wedge(draft.lat, draft.lon, cone.bearing, cone.half, cone.meters), { color: '#6fb3ff', weight: 1, fillOpacity: 0.2, interactive: false }).addTo(g);
       L.marker([draft.lat, draft.lon], { icon: standIcon({ kind: draft.kind, name: draft.name || 'New' }, draft.facing && windDeg != null ? windsForFacing(draft.facing).includes(compass8(windDeg)) : null, true) }).addTo(g);
     }
-  }, [turkeyMode, stands, cameras, w, windDeg, draft, save, rows.marks, track, trackId, selMark, rings, measure, locked, layers, markSize, when, ringList.join(), [...occupied.keys()].join()]);
+  }, [turkeyMode, stands, cameras, w, windDeg, draft, save, rows.marks, track, trackId, selMark, rings, measure, locked, layers, markSize, when, mapMode, ringList.join(), [...occupied.keys()].join()]);
 
   const placeId = saved?.id ?? null;
 
@@ -597,6 +633,20 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
       </div>
       {layersOpen && (
         <div className="card map-layers">
+          <div className="row wrap map-layers-mode">
+            <span className="small muted">Scouting sign as</span>
+            <div className="seg mini">
+              <button className={mapMode === 'heat' ? 'active' : ''} onClick={() => setMapMode('heat')}>🔥 Heat map</button>
+              <button className={mapMode === 'markers' ? 'active' : ''} onClick={() => setMapMode('markers')}>📍 Icons</button>
+            </div>
+          </div>
+          {mapMode === 'heat' && (
+            <div className="heat-legend small muted">
+              <span>Light sign</span>
+              <i className="heat-ramp" aria-hidden />
+              <span>Hot zone</span>
+            </div>
+          )}
           <div className="map-layers-grid">
             {LAYER_DEFS.map(({ key, icon, label }) => (
               <button key={key} className={`layer-chip ${layers[key] ? 'on' : 'off'}`} onClick={() => toggleLayer(key)} aria-pressed={layers[key]}>
@@ -606,16 +656,18 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
             ))}
           </div>
           <div className="map-layers-opts">
-            <div className="row wrap">
-              <span className="small muted">Marker size</span>
-              <div className="seg mini">
-                {(['full', 'small'] as const).map((s) => (
-                  <button key={s} className={markSize === s ? 'active' : ''} onClick={() => setMarkSize(s)}>
-                    {s === 'full' ? 'Full' : 'Small'}
-                  </button>
-                ))}
+            {mapMode === 'markers' && (
+              <div className="row wrap">
+                <span className="small muted">Marker size</span>
+                <div className="seg mini">
+                  {(['full', 'small'] as const).map((s) => (
+                    <button key={s} className={markSize === s ? 'active' : ''} onClick={() => setMarkSize(s)}>
+                      {s === 'full' ? 'Full' : 'Small'}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
             <div className="row wrap">
               <span className="small muted">Sign from</span>
               <div className="seg mini">
@@ -631,7 +683,11 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
             <button className="btn small ghost" onClick={() => { setLayers(ALL_ON()); setMarkSize('full'); setWhen('all'); }}>
               Show everything
             </button>
-            <span className="small muted">Stands, cameras, landowner pins and an open blood trail ignore the date filter.</span>
+            <span className="small muted">
+              {mapMode === 'heat'
+                ? 'Hot zones are built from your scouting sign, weighted by type and how fresh it is. Stands and cameras still show.'
+                : 'Stands, cameras, landowner pins and an open blood trail ignore the date filter.'}
+            </span>
           </div>
         </div>
       )}
@@ -660,6 +716,9 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
         </div>
       )}
       {gpsErr && <p className="small error">{gpsErr}</p>}
+      {mapMode === 'heat' && heatPts.length === 0 && !layersOpen && (
+        <p className="small muted map-hint">🔥 Heat map is on, but there’s no scouting sign to map yet. Log sign in Scout, or switch to Icons in 🗂️ Layers.</p>
+      )}
       <div className="row wrap offline-topo">
         <button
           className="btn small ghost"
