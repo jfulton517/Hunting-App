@@ -56,3 +56,11 @@ effect small when the evidence is weak.
 - NWTF: Hunting with a wild turkey researcher. https://www.nwtf.org/content-hub/hunting-with-a-wild-turkey-researcher
 
 Several of these papers could only be read through their abstracts and university or agency summaries. Where summaries gave conflicting numbers (for example how much faster rutting bucks travel), the app uses the direction of the effect and keeps the size moderate.
+
+## Barometric pressure: trend over absolute value
+
+The GPS-collar studies above consistently find that the *absolute* barometer reading is a weak predictor of deer movement; what little signal there is comes from the trend (a steady or rising barometer means settled weather). Weather APIs also report sea-level-adjusted pressure, which shifts with the air mass, so a reading in the high 29s on a cold, clear morning is normal — not a storm. `pressureFactor` therefore weights the 3-hour trend more than the absolute level, treats anything from the mid-29s up as fine, and only scores genuinely low *and falling* pressure (an incoming front) down. A steady or rising barometer is floored so a calm, clear day isn't dragged down by a merely below-average reading. (This corrects a case where a 29.64 inHg steady, clear, 25 °F morning with heavy observed deer movement was scored as "stormy low pressure.")
+
+## Learning from your own trail cameras (`src/lib/calibration.ts`)
+
+The published model is a starting point; every property is different (elevation and station pressure, local food, how deer here respond to cold). When a property has at least ten daylight deer sightings with weather logged, the app learns which barometer-trend and temperature-trend conditions actually produce daylight movement there (reusing the per-deer pattern code in `patterns.ts`) and nudges the Huntability score toward that. The nudge is capped at ±12%, applies only to legal daylight hours, and is shown to the hunter as a "Your activity" factor with a plain-language reason, so the score stays explainable and can't be swung by one photo.

@@ -4,6 +4,7 @@ import { huntingPressure } from './scoring';
 import { turkeyPhase } from './season';
 import { DAY, HOUR, localMidnight, localParts } from './time';
 import type { HourWeather } from './weather';
+import type { Sighting, SightingConditions } from './data/types';
 
 const TZ = 'America/Chicago';
 const NOW = Date.UTC(2026, 11, 3, 15); // Dec 3 2026
@@ -64,6 +65,30 @@ describe('new prediction factors', () => {
     const clear = build(wx()).days;
     const foggy = build(wx((h, lh) => { if (lh < 12) { h.weatherCode = 45; h.visibilityM = 200; } })).days;
     expect(hourAt(foggy, 1, 9).score).toBeGreaterThan(hourAt(clear, 1, 9).score);
+  });
+
+  it('does not treat a steady, below-average barometer as stormy (cold clear morning)', () => {
+    // ~29.64 inHg steady, cold and clear — the Percy Priest morning that was under-scored.
+    const cold = build(wx((h) => { h.pressureHpa = 1004; h.tempF = 26; h.cloudCover = 8; h.windMph = 4; h.gustMph = 6; h.weatherCode = 1; })).days;
+    const dawn = hourAt(cold, 1, 7);
+    const pr = dawn.factors.find((f) => f.key === 'pressure')!;
+    expect(pr.score).toBeGreaterThanOrEqual(0.8);
+    expect(pr.detail).toMatch(/steady/);
+    expect(pr.detail).not.toMatch(/stormy|Low pressure/i);
+    // A cold, clear, calm dawn in the second rut / late season should read as a strong morning.
+    expect(dawn.score).toBeGreaterThanOrEqual(80);
+  });
+
+  it('calibrates the score to the property\'s own trail-cam activity', () => {
+    // Deer logged in daylight on steady pressure (the conditions this synthetic forecast runs in).
+    const cond: SightingConditions = { tempF: 30, tempChange24h: 0, windMph: 4, windDirDeg: 315, pressureHpa: 1018, pressureTrend3h: 0, cloudCover: 30, moonIllumination: 0.3, minutesFromSunrise: 60, minutesFromSunset: -600 };
+    const sightings: Sighting[] = Array.from({ length: 16 }, (_, i) => ({
+      id: `s${i}`, camera_id: null, deer_id: null, taken_at: new Date(NOW - i * DAY).toISOString(), time_source: 'stamp', photo_path: null, kind: 'buck', status: 'confirmed', ai: null, weather: cond, notes: '',
+    }));
+    const plain = hourAt(build(wx()).days, 1, 7);
+    const learned = hourAt(build(wx(), { sightings }).days, 1, 7);
+    expect(learned.score).toBeGreaterThan(plain.score);
+    expect(learned.factors.some((f) => f.key === 'activity_learned')).toBe(true);
   });
 
   it('uses a local peak gobbling date for turkey', () => {
