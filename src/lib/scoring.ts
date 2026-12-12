@@ -164,12 +164,17 @@ function pressureFactor(ctx: HourContext, species: Species): Factor {
   const trend = ctx.wx3hAgo ? wx.pressureHpa - ctx.wx3hAgo.pressureHpa : 0; // hPa / 3h
   const lvl = inHg.toFixed(2);
 
+  // Absolute pressure barely predicts deer movement on its own (the GPS-collar studies this file
+  // cites), and weather APIs report sea-level-adjusted values that vary with the air mass, so a
+  // reading in the high 29s is normal, not stormy. Only genuinely low pressure counts against us,
+  // and then mostly because it travels with a storm (captured by the trend below).
   let abs: number;
-  if (inHg >= 30.0 && inHg <= 30.4) abs = 1;
-  else if (inHg > 30.4) abs = inHg <= 30.6 ? 0.85 : 0.7;
-  else if (inHg >= 29.9) abs = 0.85;
-  else if (inHg >= 29.7) abs = 0.6;
-  else abs = 0.4;
+  if (inHg >= 29.9 && inHg <= 30.4) abs = 1;
+  else if (inHg > 30.4) abs = inHg <= 30.7 ? 0.92 : 0.82; // bluebird high: deer still move
+  else if (inHg >= 29.7) abs = 0.95;
+  else if (inHg >= 29.5) abs = 0.85;
+  else if (inHg >= 29.3) abs = 0.7;
+  else abs = 0.55; // genuinely low
 
   let tr: number;
   let trendText: string;
@@ -177,17 +182,21 @@ function pressureFactor(ctx: HourContext, species: Species): Factor {
     tr = 1;
     trendText = 'rising';
   } else if (trend >= -0.7) {
-    tr = 0.8;
+    tr = 0.9;
     trendText = 'steady';
   } else if (trend >= -2) {
-    tr = 0.6;
+    tr = species === 'deer' ? 0.68 : 0.55;
     trendText = 'falling';
   } else {
     // Collared deer didn't feed ahead of storms in Penn State's research; turkeys gobble less.
-    tr = species === 'deer' ? 0.65 : 0.5;
+    tr = species === 'deer' ? 0.6 : 0.45;
     trendText = 'falling fast';
   }
-  const score = 0.5 * abs + 0.5 * tr;
+  // Trend carries more weight than the absolute reading, following the research.
+  let score = 0.4 * abs + 0.6 * tr;
+  // A steady or rising barometer means the weather is settled, not stormy, so don't let a merely
+  // below-average reading drag a calm, clear day down.
+  if (trend >= -0.7) score = Math.max(score, 0.8);
   let why: string;
   if (species === 'deer') {
     why =
@@ -195,18 +204,16 @@ function pressureFactor(ctx: HourContext, species: Species): Factor {
         ? 'A front is approaching. GPS-collared deer didn\'t reliably feed ahead of storms, and movement drops once it hits.'
         : trendText === 'rising'
           ? 'Rising pressure after a front often brings cooler, clear weather that deer move in.'
-          : abs >= 0.85
-            ? 'Stable, moderately high pressure supports normal movement.'
-            : 'Low pressure is usually tied to stormy, slower periods.';
+          : trendText === 'steady'
+            ? 'Steady pressure means settled weather, which supports normal movement.'
+            : 'Falling pressure often rides ahead of a storm, and movement can dip as it arrives.';
   } else {
     why =
-      trend < -0.7
+      trendText === 'falling fast' || trendText === 'falling'
         ? 'Falling pressure tends to quiet gobbling.'
-        : trend > 0.7
+        : trendText === 'rising'
           ? 'Rising pressure: research found gobbling increases as the barometer rises.'
-          : abs >= 0.85
-          ? 'High, stable pressure brings good gobbling mornings.'
-          : 'Low pressure is usually a sign of unsettled weather.';
+          : 'Steady, settled pressure brings good gobbling mornings.';
   }
   return f('pressure', 'Barometer', score, `${lvl} inHg, ${trendText} (${trend >= 0 ? '+' : ''}${(trend * 0.02953).toFixed(2)} in/3h). ${why}`);
 }

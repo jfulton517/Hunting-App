@@ -3,6 +3,8 @@ import { legalWindow, scoreHour, type Factor, type ForecastPrefs, type HourScore
 import { deerPhase, turkeyPhase, type SeasonPhase } from './season';
 import { DAY, HOUR, dateKey, localMidnight, localNoon } from './time';
 import { normalFor, type HourWeather, type Normals, type WeatherForecast } from './weather';
+import { placeCalibration, type PlaceCalibration } from './calibration';
+import type { Sighting } from './data/types';
 
 export interface ScoreWindow {
   start: number;
@@ -65,6 +67,8 @@ export interface ForecastInput {
   rutPeak?: string | null; // "MM-DD"
   gobblePeak?: string | null; // "MM-DD"
   prefs?: ForecastPrefs;
+  /** This property's trail-cam sightings, used to calibrate the score to observed activity. */
+  sightings?: Sighting[];
 }
 
 const avg = (a: number[]) => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0);
@@ -89,6 +93,29 @@ function bestWindow(hours: HourScore[], width = 2): ScoreWindow | null {
     best = { start: h.t, end: h.t + HOUR, score: h.score };
   }
   return best;
+}
+
+/** Nudge an hour's score toward what this property's trail cams actually show, and explain it. */
+function applyCalibration(hs: HourScore, cal: PlaceCalibration, wx: HourWeather, wx3hAgo: HourWeather | null, wx24hAgo: HourWeather | null): void {
+  const c = {
+    pressureTrend3h: wx3hAgo ? wx.pressureHpa - wx3hAgo.pressureHpa : 0,
+    tempChange24h: wx24hAgo ? wx.tempF - wx24hAgo.tempF : 0,
+  };
+  const factor = cal.factor(c);
+  if (Math.abs(factor - 1) < 0.01) return;
+  hs.score = Math.max(0, Math.min(100, Math.round(hs.score * factor)));
+  const pct = Math.round((factor - 1) * 100);
+  const sign = pct > 0 ? '+' : '';
+  const learned = cal.note(c);
+  const detail = learned ? `${learned} ${sign}${pct}% from your own log.` : `Tuned ${sign}${pct}% from the deer activity your cameras have logged here.`;
+  hs.factors.push({
+    key: 'activity_learned',
+    label: 'Your activity',
+    score: Math.max(0, Math.min(1, 0.5 + (factor - 1) * 2.5)),
+    detail,
+    effect: factor >= 1.04 ? 'good' : factor <= 0.96 ? 'bad' : 'neutral',
+  });
+  if (learned && factor >= 1.04) hs.notes.push(learned);
 }
 
 function confidenceFor(lead: number, estimated: boolean): Confidence {
@@ -135,6 +162,8 @@ export function buildForecast(input: ForecastInput): { tz: string; days: DayFore
   const wxByTime = new Map<number, HourWeather>();
   for (const h of input.weather?.hours ?? []) wxByTime.set(h.time, h);
   const lastWx = input.weather?.hours.at(-1)?.time ?? 0;
+  // Learn this property's own activity (if there's enough of it) to calibrate the score.
+  const cal = input.sightings?.length ? placeCalibration(input.sightings, input.species, now) : null;
 
   const todayMidnight = localMidnight(now, tz);
   const days: DayForecast[] = [];
@@ -165,22 +194,25 @@ export function buildForecast(input: ForecastInput): { tz: string; days: DayFore
       const prev3 = [1, 2, 3].map((k) => wxByTime.get(t - k * HOUR)?.precipIn ?? 0).reduce((a, b) => a + b, 0);
       let snowPrev24h = 0;
       for (let k = 1; k <= 24; k++) snowPrev24h += wxByTime.get(t - k * HOUR)?.snowIn ?? 0;
-      hours.push(
-        scoreHour(input.species, {
-          t,
-          wx,
-          wx3hAgo: wxByTime.get(t - 3 * HOUR) ?? null,
-          wx24hAgo: wxByTime.get(t - 24 * HOUR) ?? null,
-          precipPrev3h: prev3,
-          sun,
-          moonEvents: mEvents,
-          moon,
-          phase,
-          tempAnomaly,
-          prefs,
-          snowPrev24h,
-        }),
-      );
+      const wx3hAgo = wxByTime.get(t - 3 * HOUR) ?? null;
+      const wx24hAgo = wxByTime.get(t - 24 * HOUR) ?? null;
+      const hs = scoreHour(input.species, {
+        t,
+        wx,
+        wx3hAgo,
+        wx24hAgo,
+        precipPrev3h: prev3,
+        sun,
+        moonEvents: mEvents,
+        moon,
+        phase,
+        tempAnomaly,
+        prefs,
+        snowPrev24h,
+      });
+      // Calibrate legal daylight hours to what this property's trail cams actually show.
+      if (cal && wx && hs.legal) applyCalibration(hs, cal, wx, wx3hAgo, wx24hAgo);
+      hours.push(hs);
     }
 
     const legal = hours.filter((h) => h.legal);

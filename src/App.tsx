@@ -1,4 +1,4 @@
-import { homeFor, standsForPlace } from './lib/placeStands';
+import { camerasForPlace, homeFor, standsForPlace } from './lib/placeStands';
 import { useDesktop } from './lib/useDesktop';
 import { IconAccount, IconBuck, IconChevron, IconForecast, IconHunt, IconRefresh, IconScout, IconTrailCam, IconTurkey, IconWaypoint } from './components/Icons';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
@@ -187,10 +187,16 @@ function Main() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded, region?.state, settings.stateCode]);
 
+  // This property's own trail-cam sightings, to calibrate the score to what you actually see here.
+  const placeSightings = useMemo(() => {
+    if (!place) return [];
+    const camIds = new Set(camerasForPlace(rows.cameras, savedPlace, place).map((c) => c.id));
+    return rows.sightings.filter((s) => s.camera_id == null || camIds.has(s.camera_id));
+  }, [rows.sightings, rows.cameras, savedPlace, place]);
   const forecast = useMemo(() => {
     if (!place) return null;
-    return buildForecast({ lat: place.lat, lon: place.lon, species, weather, normals, days: settings.weeks * 7, now, rutPeak: rut.peak, gobblePeak: settings.gobblePeak, prefs });
-  }, [place, species, weather, normals, settings.weeks, rut.peak, settings.gobblePeak, prefs, now]);
+    return buildForecast({ lat: place.lat, lon: place.lon, species, weather, normals, days: settings.weeks * 7, now, rutPeak: rut.peak, gobblePeak: settings.gobblePeak, prefs, sightings: placeSightings });
+  }, [place, species, weather, normals, settings.weeks, rut.peak, settings.gobblePeak, prefs, now, placeSightings]);
   // Target-buck recommendations are always for deer, whichever species the forecast tab shows.
   const deerForecast = useMemo(() => {
     if (!place) return null;
