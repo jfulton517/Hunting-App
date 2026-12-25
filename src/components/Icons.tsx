@@ -89,6 +89,14 @@ export const IconRefresh = (p: IconProps) => (
   </Svg>
 );
 
+/** Notifications: a bell. */
+export const IconBell = (p: IconProps) => (
+  <Svg {...p} strokeLinecap="round" strokeLinejoin="round">
+    <path d="M6 9a6 6 0 0 1 12 0c0 4 1.3 5.5 2 6.5H4c.7-1 2-2.5 2-6.5Z" />
+    <path d="M10 19a2 2 0 0 0 4 0" />
+  </Svg>
+);
+
 export const IconChevron = (p: IconProps) => (
   <Svg {...p} strokeWidth={2.2}>
     <path d="M7 10l5 5 5-5" />
