@@ -11,6 +11,8 @@ import { compass } from './weather';
 export interface Contact {
   name: string;
   phone: string;
+  /** Optional — only needed to email a calendar invite. */
+  email?: string;
 }
 
 const animalOf = (s: Species) => (s === 'turkey' ? '🦃' : '🦌');
@@ -47,14 +49,19 @@ export interface UpcomingOpts {
   minLead?: number;
 }
 
-/** The best real (non-estimated) upcoming day worth telling someone about, or null. */
-export function bestUpcomingDay(days: DayForecast[], opts: UpcomingOpts = {}): DayForecast | null {
+/** All real (non-estimated) upcoming days worth telling someone about, soonest first. */
+export function goodUpcomingDays(days: DayForecast[], opts: UpcomingOpts = {}): DayForecast[] {
   const minScore = opts.minScore ?? 70;
   const withinDays = opts.withinDays ?? 7;
   const minLead = opts.minLead ?? 1;
-  const cands = days.filter(
-    (d) => !d.estimated && d.leadDays >= minLead && d.leadDays <= withinDays && d.score >= minScore && (d.best || d.morning || d.evening),
-  );
+  return days
+    .filter((d) => !d.estimated && d.leadDays >= minLead && d.leadDays <= withinDays && d.score >= minScore && (d.best || d.morning || d.evening))
+    .sort((a, b) => a.midnight - b.midnight);
+}
+
+/** The best real (non-estimated) upcoming day worth telling someone about, or null. */
+export function bestUpcomingDay(days: DayForecast[], opts: UpcomingOpts = {}): DayForecast | null {
+  const cands = goodUpcomingDays(days, opts);
   if (!cands.length) return null;
   // Highest score, and the soonest when two tie.
   return cands.reduce((a, b) => (b.score > a.score || (b.score === a.score && b.midnight < a.midnight) ? b : a));

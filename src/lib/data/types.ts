@@ -187,8 +187,8 @@ export interface UserSettings {
   alertGoodDay: boolean;
   /** Local time for the night-before alert, "HH:MM" */
   alertTime: string;
-  /** People to text a hunting forecast to (name + phone). Stored on-device/synced; never sent out by us. */
-  huntingContacts: { name: string; phone: string }[];
+  /** People you share hunt days with (text or calendar invite). Stored on-device/synced; never sent out by us. */
+  huntingContacts: { name: string; phone: string; email?: string }[];
 }
 
 export type DeerWeapon = Weapon;
