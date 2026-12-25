@@ -263,6 +263,9 @@ create table if not exists public.invite_email_log (
   primary key (user_id, iso_week)
 );
 
+-- The invite edge functions look up the owner by their share token with the service role.
+grant select on public.profiles to service_role;
+
 do $$
 declare t text;
 begin
