@@ -257,11 +257,18 @@ h3 {
   cursor: pointer;
 }
 .contact-row {
-  gap: 8px;
-  margin-bottom: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
 }
 .contact-row .input {
   min-width: 0;
+}
+.contact-row .row {
+  gap: 8px;
 }
 .grid-2 {
   display: grid;

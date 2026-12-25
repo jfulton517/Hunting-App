@@ -691,28 +691,32 @@ function AlertsSection() {
 function TextForecastSection() {
   const { settings, setSettings } = useData();
   const contacts = settings.huntingContacts ?? [];
-  const set = (next: { name: string; phone: string }[]) => setSettings({ ...settings, huntingContacts: next });
-  const update = (i: number, patch: Partial<{ name: string; phone: string }>) => set(contacts.map((c, j) => (j === i ? { ...c, ...patch } : c)));
+  type HC = { name: string; phone: string; email?: string };
+  const set = (next: HC[]) => setSettings({ ...settings, huntingContacts: next });
+  const update = (i: number, patch: Partial<HC>) => set(contacts.map((c, j) => (j === i ? { ...c, ...patch } : c)));
   return (
     <Section
-      title="Text the forecast"
+      title="Share with your crew"
       summary={contacts.length ? `${contacts.length} saved` : 'No one yet'}
-      hint="People you share hunt days with — a spouse or hunting partner. The 📣 Text buttons open your phone's Messages app addressed to them, with the forecast filled in. You tap send; their numbers stay on your device."
+      hint="People you hunt with — a spouse or hunting partner. On the Forecast tab you can text them a forecast or email a calendar invite for the good days coming up. Phone/email are saved on your device and your own account; they're never sent to any outside service."
     >
       {contacts.map((c, i) => (
-        <div className="row contact-row" key={i}>
-          <input className="input" placeholder="Name" value={c.name} onChange={(e) => update(i, { name: e.target.value })} />
-          <input className="input" type="tel" inputMode="tel" placeholder="Phone" value={c.phone} onChange={(e) => update(i, { phone: e.target.value })} />
-          <button className="btn small" aria-label="Remove" onClick={() => set(contacts.filter((_, j) => j !== i))}>
-            Remove
-          </button>
+        <div className="contact-row" key={i}>
+          <div className="row">
+            <input className="input" placeholder="Name" value={c.name} onChange={(e) => update(i, { name: e.target.value })} />
+            <button className="btn small" aria-label="Remove" onClick={() => set(contacts.filter((_, j) => j !== i))}>
+              Remove
+            </button>
+          </div>
+          <input className="input" type="tel" inputMode="tel" placeholder="Phone (for texts)" value={c.phone} onChange={(e) => update(i, { phone: e.target.value })} />
+          <input className="input" type="email" inputMode="email" placeholder="Email (for calendar invites)" value={c.email ?? ''} onChange={(e) => update(i, { email: e.target.value })} />
         </div>
       ))}
-      <button className="btn small" onClick={() => set([...contacts, { name: '', phone: '' }])}>
+      <button className="btn small" onClick={() => set([...contacts, { name: '', phone: '', email: '' }])}>
         + Add a person
       </button>
       <p className="small muted">
-        When a strong day is coming up this week, a heads-up card on the Forecast tab offers a one-tap text so you can give them a heads-up in advance. (Fully automatic texting without opening the app needs a paid messaging service — ask if you'd like that set up.)
+        When a strong day is coming up this week, the Forecast tab offers a one-tap text and a 📅 calendar invite you can email them — so they can plan to hunt in advance. (A text or email you send yourself; fully automatic server-sent messages to someone not using the app would need a paid service.)
       </p>
     </Section>
   );
