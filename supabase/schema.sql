@@ -226,6 +226,59 @@ begin
   end loop;
 end $$;
 
+-- ---------------------------------------------------------------- Automatic hunt invites
+-- The app writes the current good days here (one row per day) while it's open. The invite-feed
+-- edge function serves them as a subscribable calendar; send-invite-weekly emails them. Lookups
+-- by the per-user share token happen with the service role, so no public policy is needed.
+create table if not exists public.hunt_invites (
+  user_id uuid not null references auth.users on delete cascade default auth.uid(),
+  day_key text not null,
+  place_name text not null,
+  species text not null,
+  title text not null,
+  location text not null default '',
+  start_ms bigint not null,
+  end_ms bigint not null,
+  score int not null,
+  updated_at timestamptz not null default now(),
+  primary key (user_id, day_key)
+);
+
+-- A partner tapped "I'm in" on an invite. Inserted by the rsvp edge function (service role).
+create table if not exists public.invite_rsvps (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users on delete cascade,
+  day_key text not null,
+  responder text,
+  label text,
+  created_at timestamptz not null default now()
+);
+create index if not exists invite_rsvps_user on public.invite_rsvps (user_id, created_at desc);
+
+-- One row per user per ISO week the weekly email went out, so it's sent at most once a week.
+create table if not exists public.invite_email_log (
+  user_id uuid not null references auth.users on delete cascade,
+  iso_week text not null,
+  sent_at timestamptz not null default now(),
+  primary key (user_id, iso_week)
+);
+
+do $$
+declare t text;
+begin
+  foreach t in array array['hunt_invites', 'invite_rsvps', 'invite_email_log'] loop
+    execute format('alter table public.%I enable row level security', t);
+    -- Edge functions (feed, rsvp, weekly email) read/write across users with the service role.
+    execute format('grant select, insert, update, delete on public.%I to service_role', t);
+    execute format('grant select, insert, update, delete on public.%I to authenticated', t);
+    execute format('revoke all on public.%I from anon', t);
+    execute format('drop policy if exists "own rows" on public.%I', t);
+    execute format(
+      'create policy "own rows" on public.%I for all to authenticated
+         using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id)', t);
+  end loop;
+end $$;
+
 -- Private bucket for trail-cam photos, stored as <user id>/<photo id>.jpg
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('trailcam', 'trailcam', false, 10485760, array['image/jpeg', 'image/png', 'image/webp'])

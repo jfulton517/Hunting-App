@@ -3,9 +3,12 @@ import { useDesktop } from './lib/useDesktop';
 import { IconAccount, IconBuck, IconChevron, IconForecast, IconHunt, IconRefresh, IconScout, IconTrailCam, IconTurkey, IconWaypoint } from './components/Icons';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { AlertScheduler } from './components/AlertScheduler';
+import { InviteSync } from './components/InviteSync';
 import { Notifications } from './components/Notifications';
 import { daylightBuckAlerts, goodDayAlerts } from './lib/alerts';
-import { toNotifications } from './lib/notifications';
+import { toNotifications, type NotifItem } from './lib/notifications';
+import { rsvpNotifications } from './lib/invites';
+import { fetchRsvps } from './lib/inviteSync';
 import { sunDay } from './lib/astro';
 import { HarvestCelebration } from './components/HarvestCelebration';
 import { AuthScreen, NewPasswordForm } from './components/AuthScreen';
@@ -199,7 +202,6 @@ function Main() {
     return rows.sightings.filter((s) => s.camera_id == null || camIds.has(s.camera_id));
   }, [rows.sightings, rows.cameras, savedPlace, place]);
   const placeName = savedPlace?.name ?? place?.name ?? 'this spot';
-  const contacts = settings.huntingContacts ?? [];
   const forecast = useMemo(() => {
     if (!place) return null;
     return buildForecast({ lat: place.lat, lon: place.lon, species, weather, normals, days: settings.weeks * 7, now, rutPeak: rut.peak, gobblePeak: settings.gobblePeak, prefs, sightings: placeSightings });
@@ -216,9 +218,20 @@ function Main() {
   const selectedDay = forecast?.days.find((d) => d.key === selected) ?? forecast?.days[0] ?? null;
   const tz = forecast?.tz ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const pendingCount = rows.sightings.filter((s) => s.status === 'pending').length;
-  // In-app notification feed (good days coming up, daylight bucks) for the header bell.
+  // Partner RSVPs ("I'm in"), pulled in for the bell. Refreshes periodically with `now`.
+  const [rsvpItems, setRsvpItems] = useState<NotifItem[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    fetchRsvps()
+      .then((r) => !cancelled && setRsvpItems(rsvpNotifications(r)))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [now, settings.inviteFeed, settings.inviteEmailWeekly]);
+  // In-app notification feed (partner RSVPs, good days coming up, daylight bucks) for the header bell.
   const notifItems = useMemo(() => {
-    if (!forecast || !place) return [];
+    if (!forecast || !place) return rsvpItems;
     const good = goodDayAlerts(forecast.days, tz, species, placeName, settings.alertTime, now);
     const bucks =
       species === 'deer'
@@ -235,8 +248,8 @@ function Main() {
             },
           })
         : [];
-    return toNotifications([...good, ...bucks]);
-  }, [forecast, place, tz, species, placeName, settings.alertTime, settings.matureAge, rows.sightings, rows.deer, rows.cameras, placeStands, now]);
+    return toNotifications([...good, ...bucks], rsvpItems);
+  }, [forecast, place, tz, species, placeName, settings.alertTime, settings.matureAge, rows.sightings, rows.deer, rows.cameras, placeStands, now, rsvpItems]);
   const huntLive = rows.hunts.some((h) => !h.ended_at);
   const savedHere = place && rows.places.find((p) => placeKey(p) === placeKey(place));
 
@@ -386,6 +399,7 @@ function Main() {
       {forecast && (settings.alertNightBefore || settings.alertDaylightBuck) && (
         <AlertScheduler species={species} days={forecast.days} wx={wxMap} tz={tz} place={place} prefs={prefs} hasWeather={!!weather} />
       )}
+      {forecast && <InviteSync days={forecast.days} species={species} placeName={placeName} />}
       {tab === 'forecast' && (
         <>
           {error && <div className="banner warn">{error}</div>}
@@ -407,7 +421,7 @@ function Main() {
                 tz={tz}
                 species={species}
                 placeName={placeName}
-                contacts={contacts}
+                sharing={settings.inviteFeed || settings.inviteEmailWeekly}
                 onOpenDay={(k) => {
                   setSelected(k);
                   setView('day');
@@ -458,7 +472,7 @@ function Main() {
                   />
                   {desktop && selectedDay && (
                     <div className="day-pane">
-                      <DayDetail day={selectedDay} tz={tz} species={species} wx={wxMap} now={now} stands={placeStands} placeName={placeName} contacts={contacts} />
+                      <DayDetail day={selectedDay} tz={tz} species={species} wx={wxMap} now={now} stands={placeStands} />
                     </div>
                   )}
                 </div>
@@ -478,7 +492,7 @@ function Main() {
                   </Suspense>
                 </>
               )}
-              {view === 'day' && selectedDay && <DayDetail day={selectedDay} tz={tz} species={species} wx={wxMap} now={now} stands={placeStands} placeName={placeName} contacts={contacts} />}
+              {view === 'day' && selectedDay && <DayDetail day={selectedDay} tz={tz} species={species} wx={wxMap} now={now} stands={placeStands} />}
               <Suspense fallback={<Loading />}>
               {view === 'compare' && (
                 <CompareSpots

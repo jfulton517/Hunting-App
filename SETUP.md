@@ -92,6 +92,31 @@ Alerts (night-before top sit, mature buck on camera in daylight) are sent by a s
    ```
 5. In the app, **Account → Alerts → Turn on alerts on this phone**. On iPhone, add the app to the Home Screen first and open it from there.
 
+## Part 4 (optional): automatic invites for your crew, free (email needs a free key)
+
+When a good hunting day is coming up, the app can tell the people you hunt with automatically — no copy-and-paste. Three pieces, all opt-in from **Account → Share with your crew**:
+
+- **Private calendar feed** (free, no key) — the good days appear on your crew's calendar and refresh on their own. Each event has a one-tap **"I'm in"** link that sends *you* a push and shows in your notification bell.
+- **Weekly email** (needs a free email key) — once a week, your crew is emailed the good days as a calendar invite (`.ics`) with the same "I'm in" links.
+
+Setup:
+
+1. Apply the updated [`supabase/schema.sql`](supabase/schema.sql) (adds `hunt_invites`, `invite_rsvps`, `invite_email_log`).
+2. Deploy three functions, all with **Verify JWT turned off**:
+   - `invite-feed` ([`supabase/functions/invite-feed/index.ts`](supabase/functions/invite-feed/index.ts)) — serves the calendar feed by share token.
+   - `rsvp` ([`supabase/functions/rsvp/index.ts`](supabase/functions/rsvp/index.ts)) — records "I'm in" and queues a push (reuses `send-alerts`).
+   - `send-invite-weekly` ([`supabase/functions/send-invite-weekly/index.ts`](supabase/functions/send-invite-weekly/index.ts)) — the weekly email (checks `CRON_SECRET`).
+3. **For the email only:** make a free [Resend](https://resend.com) account, verify a sender, and in **Edge Functions → Secrets** add `RESEND_API_KEY` and `RESEND_FROM` (e.g. `HuntCoach <hunts@yourdomain>`). The calendar feed and RSVPs work without this.
+4. Schedule the weekly email (it sends at most once per ISO week per user, so a daily run is fine):
+   ```sql
+   select cron.schedule('send-invite-weekly', '0 13 * * *', $$
+     select net.http_post(
+       url := 'https://YOUR-PROJECT.supabase.co/functions/v1/send-invite-weekly',
+       headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', 'YOUR-CRON-SECRET'),
+       body := '{}'::jsonb);
+   $$);
+   ```
+
 ## Getting photos from Strike Force Wireless
 
 Browning doesn't offer a way for other apps to sign in to Strike Force Wireless, so photos come in through a download:

@@ -187,8 +187,14 @@ export interface UserSettings {
   alertGoodDay: boolean;
   /** Local time for the night-before alert, "HH:MM" */
   alertTime: string;
-  /** People you share hunt days with (text or calendar invite). Stored on-device/synced; never sent out by us. */
-  huntingContacts: { name: string; phone: string; email?: string }[];
+  /** People you share hunt days with. Stored on-device/synced; never sent out by us. */
+  huntingContacts: { name: string; phone?: string; email?: string }[];
+  /** Publish a private calendar feed of the good days for your crew to subscribe to. */
+  inviteFeed: boolean;
+  /** Auto-email your crew the week's good days (needs an email provider key on the server). */
+  inviteEmailWeekly: boolean;
+  /** Hard-to-guess token for the calendar-feed and RSVP links. Set the first time sharing is turned on. */
+  shareToken?: string;
 }
 
 export type DeerWeapon = Weapon;
@@ -229,6 +235,8 @@ export const DEFAULT_SETTINGS: UserSettings = {
   alertGoodDay: false,
   alertTime: '19:30',
   huntingContacts: [],
+  inviteFeed: false,
+  inviteEmailWeekly: false,
 };
 
 export type HuntEventKind = 'saw_buck' | 'saw_doe' | 'saw_target' | 'buck_hung_up' | 'heard_gobble' | 'saw_turkey' | 'called' | 'bumped' | 'moved' | 'harvest';
