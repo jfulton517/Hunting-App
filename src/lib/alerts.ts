@@ -4,6 +4,7 @@ import type { Camera, Deer, Sighting, Stand } from './data/types';
 import type { DayForecast } from './forecast';
 import { isMatureSighting } from './maturity';
 import type { AlertRow } from './push';
+import { huntability, type Species } from './scoring';
 import { formatDay, formatTime, HOUR } from './time';
 import type { TopSit } from './topSits';
 import { groupVisits } from './visits';
@@ -35,6 +36,48 @@ export function nightBeforeAlerts(sits: TopSit[], days: DayForecast[], tz: strin
       send_at: new Date(sendAt).toISOString(),
       title: `${formatDay(tomorrow.midnight + 12 * HOUR, tz)}: ${where} (${score}/10)`,
       body: `${bits.join(' · ')}. Tap for the plan.`,
+      url: './',
+    });
+  }
+  return out;
+}
+
+/**
+ * Automatic "good day coming up" notifications: for each strong upcoming day this week, a push
+ * that fires a couple of evenings ahead (so you — and whoever you hunt with — can plan for it).
+ * The server sends these on its own, even when the app is closed; one per day (deduped by day).
+ */
+export function goodDayAlerts(
+  days: DayForecast[],
+  tz: string,
+  species: Species,
+  placeName: string,
+  alertTime: string,
+  now: number,
+  opts: { minScore?: number; leadDays?: number; max?: number } = {},
+): AlertRow[] {
+  const minScore = opts.minScore ?? 70; // ~7.0/10, "Excellent"
+  const leadDays = opts.leadDays ?? 2; // notify this many days before the good day
+  const max = opts.max ?? 2;
+  const [h, m] = alertTime.split(':').map(Number);
+  const animal = species === 'turkey' ? '🦃' : '🦌';
+  const out: AlertRow[] = [];
+  for (let i = 0; i < days.length && out.length < max; i++) {
+    const d = days[i];
+    if (d.estimated || d.leadDays < 1 || d.leadDays > 7 || d.score < minScore) continue;
+    const win = d.best ?? d.morning ?? d.evening;
+    if (!win) continue;
+    const sendDay = days[Math.max(0, i - leadDays)];
+    let sendAt = sendDay.midnight + (h || 19) * HOUR + (m || 0) * 60_000;
+    if (sendAt <= now) sendAt = now + 60_000; // lead time already passed — still send ahead of the day itself
+    if (sendAt >= d.midnight + 12 * HOUR) continue; // never after the morning of the day it's about
+    const when = formatDay(d.midnight + 12 * HOUR, tz, { weekday: 'long' });
+    out.push({
+      kind: 'good_day',
+      dedupe_key: `goodday:${d.key}`,
+      send_at: new Date(sendAt).toISOString(),
+      title: `${animal} ${when} looks great at ${placeName} (${huntability(d.score)}/10)`,
+      body: `Best window ${formatTime(win.start, tz)}–${formatTime(win.end, tz)}. Plan to hunt — and give your crew a heads-up.`,
       url: './',
     });
   }

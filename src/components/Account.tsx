@@ -627,7 +627,7 @@ function AlertsSection() {
   const set = (patch: Partial<UserSettings>) => setSettings({ ...settings, ...patch });
   const signedIn = auth === 'signed-in';
   return (
-    <Section title="Alerts" summary={settings.alertNightBefore || settings.alertDaylightBuck ? 'On' : 'Off'} hint="Push notifications on this phone, even when the app is closed.">
+    <Section title="Alerts" summary={settings.alertNightBefore || settings.alertDaylightBuck || settings.alertGoodDay ? 'On' : 'Off'} hint="Push notifications on this phone, even when the app is closed.">
       {!signedIn && <p className="small muted">Alerts need an account.</p>}
       {signedIn && (
         <>
@@ -648,7 +648,7 @@ function AlertsSection() {
                     if (state === 'on') await disablePush();
                     else {
                       await enablePush();
-                      if (!settings.alertNightBefore && !settings.alertDaylightBuck) set({ alertNightBefore: true, alertDaylightBuck: true });
+                      if (!settings.alertNightBefore && !settings.alertDaylightBuck && !settings.alertGoodDay) set({ alertNightBefore: true, alertDaylightBuck: true, alertGoodDay: true });
                     }
                     setState(await pushState());
                   } catch (e) {
@@ -670,6 +670,9 @@ function AlertsSection() {
           <label className="field">
             <span>Send it at</span>
             <input className="input" type="time" value={settings.alertTime} onChange={(e) => set({ alertTime: e.target.value || '19:30' })} />
+          </label>
+          <label className="toggle">
+            <input type="checkbox" checked={settings.alertGoodDay} onChange={(e) => set({ alertGoodDay: e.target.checked })} /> A great hunting day is coming up this week (a couple of days' notice)
           </label>
 {settings.species === 'deer' && (
           <label className="toggle">

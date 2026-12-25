@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daylightBuckAlerts, nightBeforeAlerts } from './alerts';
+import { daylightBuckAlerts, goodDayAlerts, nightBeforeAlerts } from './alerts';
 import type { Deer, Sighting } from './data/types';
 import type { DayForecast } from './forecast';
 import { DAY, HOUR } from './time';
@@ -34,5 +34,50 @@ describe('push alerts', () => {
     expect(a[0].title).toBe('4x4 ★ in daylight on Water Through');
     expect(a[0].body).toMatch(/Ground Blind - Field/);
     expect(a[0].dedupe_key).toBe('buck:1');
+  });
+});
+
+describe('good-day alerts', () => {
+  const gday = (i: number, score: number, estimated = false): DayForecast =>
+    ({
+      key: `d${i}`,
+      midnight: MID + i * DAY,
+      leadDays: i,
+      estimated,
+      score,
+      morning: { start: MID + i * DAY + 6 * HOUR, end: MID + i * DAY + 9 * HOUR, score },
+      evening: null,
+      best: { start: MID + i * DAY + 6 * HOUR, end: MID + i * DAY + 9 * HOUR, score },
+    }) as DayForecast;
+
+  it('schedules an advance heads-up a couple of days before a strong day', () => {
+    const d = [gday(0, 40), gday(1, 45), gday(2, 50), gday(3, 85), gday(4, 55)];
+    const a = goodDayAlerts(d, TZ, 'deer', 'Percy Priest', '19:30', MID + 8 * HOUR);
+    expect(a).toHaveLength(1);
+    expect(a[0].kind).toBe('good_day');
+    expect(a[0].dedupe_key).toBe('goodday:d3');
+    expect(a[0].title).toMatch(/Percy Priest \(8\.5\/10\)/);
+    // Sent at the alert time two evenings before (day index 1).
+    expect(new Date(a[0].send_at).getTime()).toBe(MID + DAY + 19.5 * HOUR);
+  });
+
+  it('ignores weak days, estimated days, and today', () => {
+    const d = [gday(0, 95), gday(1, 50), gday(2, 90, true), gday(3, 55)];
+    expect(goodDayAlerts(d, TZ, 'deer', 'Spot', '19:30', MID + 8 * HOUR)).toHaveLength(0);
+  });
+
+  it('caps the number of heads-ups', () => {
+    const d = [gday(0, 40), gday(1, 40), gday(2, 82), gday(3, 84), gday(4, 86), gday(5, 88)];
+    expect(goodDayAlerts(d, TZ, 'deer', 'Spot', '19:30', MID + 8 * HOUR)).toHaveLength(2);
+  });
+
+  it('still fires ahead of the day when the lead time has already passed', () => {
+    const d = [gday(0, 40), gday(1, 85), gday(2, 50)];
+    const now = MID + 20 * HOUR; // past tonight's alert time already
+    const a = goodDayAlerts(d, TZ, 'deer', 'Spot', '19:30', now);
+    expect(a).toHaveLength(1);
+    const sent = new Date(a[0].send_at).getTime();
+    expect(sent).toBeGreaterThanOrEqual(now);
+    expect(sent).toBeLessThan(d[1].midnight + 12 * HOUR); // before the morning it's about
   });
 });
