@@ -1,5 +1,6 @@
 import type { DayForecast, ScoreWindow } from '../lib/forecast';
 import { huntability, type Species } from '../lib/scoring';
+import { type Contact, dayShareText, shareForecast } from '../lib/share';
 import { formatDay, formatTime } from '../lib/time';
 import { compass, describeWeatherCode, hpaToInHg, type HourWeather } from '../lib/weather';
 import { standsFor, windAdvice, type Stand } from '../lib/wind';
@@ -30,7 +31,25 @@ function WindowCard({ title, w, tz, dir, stands, species }: { title: string; w: 
   );
 }
 
-export function DayDetail({ day, tz, species, wx, now, stands }: { day: DayForecast; tz: string; species: Species; wx: Map<number, HourWeather>; now: number; stands: Stand[] }) {
+export function DayDetail({
+  day,
+  tz,
+  species,
+  wx,
+  now,
+  stands,
+  placeName,
+  contacts = [],
+}: {
+  day: DayForecast;
+  tz: string;
+  species: Species;
+  wx: Map<number, HourWeather>;
+  now: number;
+  stands: Stand[];
+  placeName?: string;
+  contacts?: Contact[];
+}) {
   const [legalStart, legalEnd] = day.legal;
   const s = day.summary;
   const code = s ? describeWeatherCode(s.weatherCode) : null;
@@ -49,7 +68,16 @@ export function DayDetail({ day, tz, species, wx, now, stands }: { day: DayForec
             <span className="pill phase">{day.phase.name}</span>
           </div>
         </div>
-        <ScoreBadge score={day.score} size="lg" estimated={day.estimated} />
+        <div className="day-head-right">
+          <ScoreBadge score={day.score} size="lg" estimated={day.estimated} />
+          <button
+            className="btn small text-forecast"
+            title={contacts.length ? `Text ${contacts.map((c) => c.name).join(', ')}` : 'Text this forecast'}
+            onClick={() => void shareForecast(dayShareText(day, tz, species, placeName ?? 'this spot'), contacts)}
+          >
+            📣 Text
+          </button>
+        </div>
       </div>
 
       <div className="windows">

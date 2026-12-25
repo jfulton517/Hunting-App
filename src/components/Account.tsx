@@ -627,7 +627,7 @@ function AlertsSection() {
   const set = (patch: Partial<UserSettings>) => setSettings({ ...settings, ...patch });
   const signedIn = auth === 'signed-in';
   return (
-    <Section title="Alerts" summary={settings.alertNightBefore || settings.alertDaylightBuck ? 'On' : 'Off'} hint="Push notifications on this phone, even when the app is closed.">
+    <Section title="Alerts" summary={settings.alertNightBefore || settings.alertDaylightBuck || settings.alertGoodDay ? 'On' : 'Off'} hint="Push notifications on this phone, even when the app is closed.">
       {!signedIn && <p className="small muted">Alerts need an account.</p>}
       {signedIn && (
         <>
@@ -648,7 +648,7 @@ function AlertsSection() {
                     if (state === 'on') await disablePush();
                     else {
                       await enablePush();
-                      if (!settings.alertNightBefore && !settings.alertDaylightBuck) set({ alertNightBefore: true, alertDaylightBuck: true });
+                      if (!settings.alertNightBefore && !settings.alertDaylightBuck && !settings.alertGoodDay) set({ alertNightBefore: true, alertDaylightBuck: true, alertGoodDay: true });
                     }
                     setState(await pushState());
                   } catch (e) {
@@ -671,6 +671,9 @@ function AlertsSection() {
             <span>Send it at</span>
             <input className="input" type="time" value={settings.alertTime} onChange={(e) => set({ alertTime: e.target.value || '19:30' })} />
           </label>
+          <label className="toggle">
+            <input type="checkbox" checked={settings.alertGoodDay} onChange={(e) => set({ alertGoodDay: e.target.checked })} /> A great hunting day is coming up this week (a couple of days' notice)
+          </label>
 {settings.species === 'deer' && (
           <label className="toggle">
             <input type="checkbox" checked={settings.alertDaylightBuck} onChange={(e) => set({ alertDaylightBuck: e.target.checked })} /> A mature or target buck shows up on camera in daylight
@@ -681,6 +684,36 @@ function AlertsSection() {
           </p>
         </>
       )}
+    </Section>
+  );
+}
+
+function TextForecastSection() {
+  const { settings, setSettings } = useData();
+  const contacts = settings.huntingContacts ?? [];
+  const set = (next: { name: string; phone: string }[]) => setSettings({ ...settings, huntingContacts: next });
+  const update = (i: number, patch: Partial<{ name: string; phone: string }>) => set(contacts.map((c, j) => (j === i ? { ...c, ...patch } : c)));
+  return (
+    <Section
+      title="Text the forecast"
+      summary={contacts.length ? `${contacts.length} saved` : 'No one yet'}
+      hint="People you share hunt days with — a spouse or hunting partner. The 📣 Text buttons open your phone's Messages app addressed to them, with the forecast filled in. You tap send; their numbers stay on your device."
+    >
+      {contacts.map((c, i) => (
+        <div className="row contact-row" key={i}>
+          <input className="input" placeholder="Name" value={c.name} onChange={(e) => update(i, { name: e.target.value })} />
+          <input className="input" type="tel" inputMode="tel" placeholder="Phone" value={c.phone} onChange={(e) => update(i, { phone: e.target.value })} />
+          <button className="btn small" aria-label="Remove" onClick={() => set(contacts.filter((_, j) => j !== i))}>
+            Remove
+          </button>
+        </div>
+      ))}
+      <button className="btn small" onClick={() => set([...contacts, { name: '', phone: '' }])}>
+        + Add a person
+      </button>
+      <p className="small muted">
+        When a strong day is coming up this week, a heads-up card on the Forecast tab offers a one-tap text so you can give them a heads-up in advance. (Fully automatic texting without opening the app needs a paid messaging service — ask if you'd like that set up.)
+      </p>
     </Section>
   );
 }
@@ -970,6 +1003,7 @@ export function Account({ lat, lon }: { lat: number | null; lon?: number | null 
       <StandsSection currentPlaceId={savedPlaceFor(rows.places, lat != null && lon != null ? { lat, lon } : null)?.id ?? null} />
       <CamerasSection currentPlaceId={savedPlaceFor(rows.places, lat != null && lon != null ? { lat, lon } : null)?.id ?? null} />
       <AlertsSection />
+      <TextForecastSection />
       <AiUpgradeSection />
 
       <Section title="Forecast range" summary={`${settings.weeks} weeks`} hint="The first 16 days use the hourly weather forecast. Later days are scored on sun, moon, solunar, and season.">

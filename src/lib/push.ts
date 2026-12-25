@@ -101,7 +101,7 @@ export async function disablePush(): Promise<void> {
 }
 
 export interface AlertRow {
-  kind: 'night_before' | 'daylight_buck';
+  kind: 'night_before' | 'daylight_buck' | 'good_day';
   dedupe_key: string;
   send_at: string;
   title: string;
@@ -114,6 +114,17 @@ export async function replaceNightAlerts(rows: AlertRow[]): Promise<void> {
   const sb = supabase();
   if (!sb) return;
   await sb.from('scheduled_alerts').delete().eq('kind', 'night_before').is('sent_at', null);
+  if (rows.length) {
+    const { error } = await sb.from('scheduled_alerts').upsert(rows, { onConflict: 'user_id,dedupe_key', ignoreDuplicates: false });
+    if (error) throw new Error(error.message);
+  }
+}
+
+/** Replace this account's upcoming good-day alerts with a fresh set. */
+export async function replaceGoodDayAlerts(rows: AlertRow[]): Promise<void> {
+  const sb = supabase();
+  if (!sb) return;
+  await sb.from('scheduled_alerts').delete().eq('kind', 'good_day').is('sent_at', null);
   if (rows.length) {
     const { error } = await sb.from('scheduled_alerts').upsert(rows, { onConflict: 'user_id,dedupe_key', ignoreDuplicates: false });
     if (error) throw new Error(error.message);
