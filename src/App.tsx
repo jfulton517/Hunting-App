@@ -3,6 +3,10 @@ import { useDesktop } from './lib/useDesktop';
 import { IconAccount, IconBuck, IconChevron, IconForecast, IconHunt, IconRefresh, IconScout, IconTrailCam, IconTurkey, IconWaypoint } from './components/Icons';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { AlertScheduler } from './components/AlertScheduler';
+import { Notifications } from './components/Notifications';
+import { daylightBuckAlerts, goodDayAlerts } from './lib/alerts';
+import { toNotifications } from './lib/notifications';
+import { sunDay } from './lib/astro';
 import { HarvestCelebration } from './components/HarvestCelebration';
 import { AuthScreen, NewPasswordForm } from './components/AuthScreen';
 import { BestDays } from './components/BestDays';
@@ -212,6 +216,27 @@ function Main() {
   const selectedDay = forecast?.days.find((d) => d.key === selected) ?? forecast?.days[0] ?? null;
   const tz = forecast?.tz ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const pendingCount = rows.sightings.filter((s) => s.status === 'pending').length;
+  // In-app notification feed (good days coming up, daylight bucks) for the header bell.
+  const notifItems = useMemo(() => {
+    if (!forecast || !place) return [];
+    const good = goodDayAlerts(forecast.days, tz, species, placeName, settings.alertTime, now);
+    const bucks =
+      species === 'deer'
+        ? daylightBuckAlerts({
+            sightings: rows.sightings,
+            deer: rows.deer,
+            cameras: rows.cameras,
+            stands: placeStands,
+            matureAge: settings.matureAge,
+            now,
+            isDaylight: (t) => {
+              const s = sunDay(t, place.lat, place.lon);
+              return t >= s.sunrise - 30 * 60_000 && t <= s.sunset + 30 * 60_000;
+            },
+          })
+        : [];
+    return toNotifications([...good, ...bucks]);
+  }, [forecast, place, tz, species, placeName, settings.alertTime, settings.matureAge, rows.sightings, rows.deer, rows.cameras, placeStands, now]);
   const huntLive = rows.hunts.some((h) => !h.ended_at);
   const savedHere = place && rows.places.find((p) => placeKey(p) === placeKey(place));
 
@@ -308,6 +333,7 @@ function Main() {
               ☆ Save
             </button>
           )}
+          <Notifications items={notifItems} />
           <button className="btn ghost icon" onClick={() => setReloadTick((t) => t + 1)} disabled={loading} aria-label="Refresh forecast" title="Refresh">
             <IconRefresh size={20} className={loading ? 'spin' : ''} />
           </button>
