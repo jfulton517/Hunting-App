@@ -215,6 +215,54 @@ h3 {
 .card.mini {
   margin-bottom: 0;
 }
+.day-head-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+.btn.text-forecast {
+  white-space: nowrap;
+}
+.heads-up {
+  position: relative;
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+}
+.heads-up-body {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding-right: 20px;
+}
+.heads-up-icon {
+  font-size: 22px;
+  line-height: 1.2;
+}
+.heads-up-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+.heads-up-close {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  background: none;
+  border: none;
+  font-size: 20px;
+  line-height: 1;
+  color: var(--muted);
+  cursor: pointer;
+}
+.contact-row {
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.contact-row .input {
+  min-width: 0;
+}
 .grid-2 {
   display: grid;
   grid-template-columns: 1fr 1fr;

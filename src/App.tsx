@@ -7,6 +7,7 @@ import { HarvestCelebration } from './components/HarvestCelebration';
 import { AuthScreen, NewPasswordForm } from './components/AuthScreen';
 import { BestDays } from './components/BestDays';
 import { DayDetail } from './components/DayDetail';
+import { HeadsUp } from './components/HeadsUp';
 import { DayStrip } from './components/DayStrip';
 import { LocationPicker } from './components/LocationPicker';
 import { TopSits } from './components/TopSits';
@@ -193,6 +194,8 @@ function Main() {
     const camIds = new Set(camerasForPlace(rows.cameras, savedPlace, place).map((c) => c.id));
     return rows.sightings.filter((s) => s.camera_id == null || camIds.has(s.camera_id));
   }, [rows.sightings, rows.cameras, savedPlace, place]);
+  const placeName = savedPlace?.name ?? place?.name ?? 'this spot';
+  const contacts = settings.huntingContacts ?? [];
   const forecast = useMemo(() => {
     if (!place) return null;
     return buildForecast({ lat: place.lat, lon: place.lon, species, weather, normals, days: settings.weeks * 7, now, rutPeak: rut.peak, gobblePeak: settings.gobblePeak, prefs, sightings: placeSightings });
@@ -373,6 +376,17 @@ function Main() {
                   if (!(desktop && view === 'sits')) setView('day');
                 }}
               />
+              <HeadsUp
+                days={forecast.days}
+                tz={tz}
+                species={species}
+                placeName={placeName}
+                contacts={contacts}
+                onOpenDay={(k) => {
+                  setSelected(k);
+                  setView('day');
+                }}
+              />
               <div className="seg tabs">
                 <button className={view === 'sits' ? 'active' : ''} onClick={() => setView('sits')}>
                   Sits
@@ -418,7 +432,7 @@ function Main() {
                   />
                   {desktop && selectedDay && (
                     <div className="day-pane">
-                      <DayDetail day={selectedDay} tz={tz} species={species} wx={wxMap} now={now} stands={placeStands} />
+                      <DayDetail day={selectedDay} tz={tz} species={species} wx={wxMap} now={now} stands={placeStands} placeName={placeName} contacts={contacts} />
                     </div>
                   )}
                 </div>
@@ -438,7 +452,7 @@ function Main() {
                   </Suspense>
                 </>
               )}
-              {view === 'day' && selectedDay && <DayDetail day={selectedDay} tz={tz} species={species} wx={wxMap} now={now} stands={placeStands} />}
+              {view === 'day' && selectedDay && <DayDetail day={selectedDay} tz={tz} species={species} wx={wxMap} now={now} stands={placeStands} placeName={placeName} contacts={contacts} />}
               <Suspense fallback={<Loading />}>
               {view === 'compare' && (
                 <CompareSpots

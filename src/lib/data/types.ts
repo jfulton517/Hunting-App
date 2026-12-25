@@ -185,6 +185,8 @@ export interface UserSettings {
   alertDaylightBuck: boolean;
   /** Local time for the night-before alert, "HH:MM" */
   alertTime: string;
+  /** People to text a hunting forecast to (name + phone). Stored on-device/synced; never sent out by us. */
+  huntingContacts: { name: string; phone: string }[];
 }
 
 export type DeerWeapon = Weapon;
@@ -223,6 +225,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   alertNightBefore: false,
   alertDaylightBuck: false,
   alertTime: '19:30',
+  huntingContacts: [],
 };
 
 export type HuntEventKind = 'saw_buck' | 'saw_doe' | 'saw_target' | 'buck_hung_up' | 'heard_gobble' | 'saw_turkey' | 'called' | 'bumped' | 'moved' | 'harvest';
