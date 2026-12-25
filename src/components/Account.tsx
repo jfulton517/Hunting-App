@@ -10,6 +10,8 @@ import { WEAPON_ORDER, WEAPONS } from '../lib/weapons';
 import { ALL_STATES } from '../lib/regs';
 import { AGE_OPTIONS } from '../lib/maturity';
 import { disablePush, enablePush, pushState, type PushState } from '../lib/push';
+import { newShareToken, webcalFeedUrl } from '../lib/invites';
+import { SUPABASE_URL } from '../config';
 import { SeasonEditor } from './SeasonEditor';
 import { JoinPlace, SharePanel } from './Sharing';
 import { removeMember } from '../lib/sharing';
@@ -688,36 +690,74 @@ function AlertsSection() {
   );
 }
 
-function TextForecastSection() {
-  const { settings, setSettings } = useData();
+function ShareWithCrewSection() {
+  const { settings, setSettings, auth } = useData();
   const contacts = settings.huntingContacts ?? [];
-  type HC = { name: string; phone: string; email?: string };
-  const set = (next: HC[]) => setSettings({ ...settings, huntingContacts: next });
-  const update = (i: number, patch: Partial<HC>) => set(contacts.map((c, j) => (j === i ? { ...c, ...patch } : c)));
+  type HC = { name: string; email?: string; phone?: string };
+  const setContacts = (next: HC[]) => setSettings({ ...settings, huntingContacts: next });
+  const update = (i: number, patch: Partial<HC>) => setContacts(contacts.map((c, j) => (j === i ? { ...c, ...patch } : c)));
+  const signedIn = auth === 'signed-in';
+
+  // Enabling any sharing mints the token used by the feed and RSVP links.
+  const token = settings.shareToken;
+  const setFlag = (patch: Partial<typeof settings>) => {
+    const turningOn = ('inviteFeed' in patch && patch.inviteFeed) || ('inviteEmailWeekly' in patch && patch.inviteEmailWeekly);
+    setSettings({ ...settings, ...patch, shareToken: settings.shareToken ?? (turningOn ? newShareToken() : settings.shareToken) });
+  };
+  const feedLink = token ? webcalFeedUrl(SUPABASE_URL, token) : '';
+  const on = settings.inviteFeed || settings.inviteEmailWeekly;
+
   return (
     <Section
       title="Share with your crew"
-      summary={contacts.length ? `${contacts.length} saved` : 'No one yet'}
-      hint="People you hunt with — a spouse or hunting partner. On the Forecast tab you can text them a forecast or email a calendar invite for the good days coming up. Phone/email are saved on your device and your own account; they're never sent to any outside service."
+      summary={on ? 'On' : 'Off'}
+      hint="Automatically let the people you hunt with (a spouse, a hunting partner) know when a good day is coming — on their calendar and by email. Nothing is sent by hand; their details stay on your device and your own account."
     >
-      {contacts.map((c, i) => (
-        <div className="contact-row" key={i}>
-          <div className="row">
-            <input className="input" placeholder="Name" value={c.name} onChange={(e) => update(i, { name: e.target.value })} />
-            <button className="btn small" aria-label="Remove" onClick={() => set(contacts.filter((_, j) => j !== i))}>
-              Remove
-            </button>
-          </div>
-          <input className="input" type="tel" inputMode="tel" placeholder="Phone (for texts)" value={c.phone} onChange={(e) => update(i, { phone: e.target.value })} />
-          <input className="input" type="email" inputMode="email" placeholder="Email (for calendar invites)" value={c.email ?? ''} onChange={(e) => update(i, { email: e.target.value })} />
-        </div>
-      ))}
-      <button className="btn small" onClick={() => set([...contacts, { name: '', phone: '', email: '' }])}>
-        + Add a person
-      </button>
-      <p className="small muted">
-        When a strong day is coming up this week, the Forecast tab offers a one-tap text and a 📅 calendar invite you can email them — so they can plan to hunt in advance. (A text or email you send yourself; fully automatic server-sent messages to someone not using the app would need a paid service.)
-      </p>
+      {!signedIn && <p className="small muted">Sharing needs an account.</p>}
+      {signedIn && (
+        <>
+          <label className="toggle">
+            <input type="checkbox" checked={settings.inviteFeed} onChange={(e) => setFlag({ inviteFeed: e.target.checked })} /> 📆 Private calendar feed — the good days appear on your crew's calendar and refresh automatically
+          </label>
+          {settings.inviteFeed && feedLink && (
+            <div className="row" style={{ gap: 8 }}>
+              <input className="input" readOnly value={feedLink} onFocus={(e) => e.currentTarget.select()} />
+              <button className="btn small" onClick={() => void navigator.clipboard?.writeText(feedLink)}>
+                Copy
+              </button>
+              {typeof navigator !== 'undefined' && 'share' in navigator && (
+                <button className="btn small" onClick={() => void navigator.share({ title: 'Subscribe to my hunting days', url: feedLink }).catch(() => {})}>
+                  Send
+                </button>
+              )}
+            </div>
+          )}
+          {settings.inviteFeed && <p className="small muted">Send this link once; they tap “Subscribe”. Good days then show up on their calendar on their own — with a one-tap “I’m in” that notifies you.</p>}
+
+          <label className="toggle">
+            <input type="checkbox" checked={settings.inviteEmailWeekly} onChange={(e) => setFlag({ inviteEmailWeekly: e.target.checked })} /> 📅 Email the good days to my crew each week
+          </label>
+
+          <p className="small" style={{ fontWeight: 600, marginBottom: 4 }}>Your crew</p>
+          {contacts.map((c, i) => (
+            <div className="contact-row" key={i}>
+              <div className="row">
+                <input className="input" placeholder="Name" value={c.name} onChange={(e) => update(i, { name: e.target.value })} />
+                <button className="btn small" aria-label="Remove" onClick={() => setContacts(contacts.filter((_, j) => j !== i))}>
+                  Remove
+                </button>
+              </div>
+              <input className="input" type="email" inputMode="email" placeholder="Email (for the weekly invite)" value={c.email ?? ''} onChange={(e) => update(i, { email: e.target.value })} />
+            </div>
+          ))}
+          <button className="btn small" onClick={() => setContacts([...contacts, { name: '', email: '' }])}>
+            + Add a person
+          </button>
+          <p className="small muted">
+            When a good day lands, the automatic push also reaches anyone on your shared account. The weekly email needs an email service set up on the server (see SETUP); until then, the calendar feed works on its own.
+          </p>
+        </>
+      )}
     </Section>
   );
 }
@@ -1007,7 +1047,7 @@ export function Account({ lat, lon }: { lat: number | null; lon?: number | null 
       <StandsSection currentPlaceId={savedPlaceFor(rows.places, lat != null && lon != null ? { lat, lon } : null)?.id ?? null} />
       <CamerasSection currentPlaceId={savedPlaceFor(rows.places, lat != null && lon != null ? { lat, lon } : null)?.id ?? null} />
       <AlertsSection />
-      <TextForecastSection />
+      <ShareWithCrewSection />
       <AiUpgradeSection />
 
       <Section title="Forecast range" summary={`${settings.weeks} weeks`} hint="The first 16 days use the hourly weather forecast. Later days are scored on sun, moon, solunar, and season.">
