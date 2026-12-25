@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { unreadCount, type NotifItem } from '../lib/notifications';
 import { load, save } from '../lib/storage';
 import { IconBell } from './Icons';
@@ -37,36 +38,38 @@ export function Notifications({ items }: { items: NotifItem[] }) {
         <IconBell size={20} />
         {unread > 0 && <span className="notif-badge">{unread > 9 ? '9+' : unread}</span>}
       </button>
-      {open && (
-        <>
-          <div className="notif-scrim" onClick={() => setOpen(false)} aria-hidden />
-          <div className="notif-panel" role="dialog" aria-label="Notifications">
-            <div className="notif-head">
-              <strong>Notifications</strong>
-              <button className="btn ghost icon" aria-label="Close" onClick={() => setOpen(false)}>
-                ×
-              </button>
+      {open &&
+        createPortal(
+          <>
+            <div className="notif-scrim" onClick={() => setOpen(false)} aria-hidden />
+            <div className="notif-panel" role="dialog" aria-label="Notifications">
+              <div className="notif-head">
+                <strong>Notifications</strong>
+                <button className="btn ghost icon" aria-label="Close" onClick={() => setOpen(false)}>
+                  ×
+                </button>
+              </div>
+              {items.length === 0 ? (
+                <p className="small muted notif-empty">You're all caught up.</p>
+              ) : (
+                <ul className="notif-list">
+                  {items.map((i) => (
+                    <li key={i.id} className={`notif-item${snapshot.has(i.id) ? '' : ' unread'}`}>
+                      <span className="notif-ic" aria-hidden>
+                        {i.icon}
+                      </span>
+                      <div className="notif-text">
+                        <div className="notif-title">{i.title}</div>
+                        <div className="small muted">{i.body}</div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
-            {items.length === 0 ? (
-              <p className="small muted notif-empty">You're all caught up.</p>
-            ) : (
-              <ul className="notif-list">
-                {items.map((i) => (
-                  <li key={i.id} className={`notif-item${snapshot.has(i.id) ? '' : ' unread'}`}>
-                    <span className="notif-ic" aria-hidden>
-                      {i.icon}
-                    </span>
-                    <div className="notif-text">
-                      <div className="notif-title">{i.title}</div>
-                      <div className="small muted">{i.body}</div>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </>
-      )}
+          </>,
+          document.body,
+        )}
     </div>
   );
 }
