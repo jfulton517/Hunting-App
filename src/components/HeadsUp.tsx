@@ -2,7 +2,8 @@ import { useState } from 'react';
 import type { DayForecast } from '../lib/forecast';
 import type { Species } from '../lib/scoring';
 import { huntability } from '../lib/scoring';
-import { bestUpcomingDay, type Contact, headsUpText, shareForecast } from '../lib/share';
+import { emailHuntInvite } from '../lib/calendar';
+import { bestUpcomingDay, type Contact, goodUpcomingDays, headsUpText, shareForecast } from '../lib/share';
 import { formatDay } from '../lib/time';
 
 /**
@@ -46,6 +47,9 @@ export function HeadsUp({
       <div className="heads-up-actions">
         <button className="btn small primary" onClick={() => void shareForecast(headsUpText(best, tz, species, placeName), contacts)}>
           📣 {who}
+        </button>
+        <button className="btn small" onClick={() => void emailHuntInvite(days, { species, placeName, tz }, contacts)}>
+          📅 Email invite{goodUpcomingDays(days).length > 1 ? 's' : ''}
         </button>
         <button className="btn small" onClick={() => onOpenDay(best.key)}>
           See the day
