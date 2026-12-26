@@ -32,6 +32,15 @@ effect small when the evidence is weak.
 | **Gobbling peaks when hens start laying**, about 10 days before mean incubation, and not when incubation starts (Chamberlain lab, Georgia/South Carolina). | Phase notes explain the laying peak. The nesting phase no longer gets an above-normal multiplier. |
 | **Hunting pressure quiets gobbling** more than anything else, and gobbling peaks were greater outside the season (Wightman et al. 2019; Georgia). Gobblers didn't move less on hunted days (Gross & Chamberlain 2015, Louisiana). Hunters bunch near roads and parking, with 75% of activity on under 10% of the land. | During the spring season the score drops about 6% on private land and 10% on public land, and 16% on public-land weekends, with advice to call softly and walk farther in. |
 
+## Season-aware emphasis: what matters changes through the season (`deerActivity`, `scoreHour`)
+
+Early- and late-season whitetails are food-driven and move most in the afternoon — they feed at night and bed early, then get up to feed before dark. During the rut, bucks are on their feet at first light regardless of weather, and daylight movement is driven by breeding, not conditions. The model now reflects both:
+
+| Finding | Change |
+| --- | --- |
+| **Late/early season leans to the afternoon; the rut favors first light.** The "October lull" and late-season feeding patterns both push daylight movement toward evening; rut mornings are the exception. | A per-phase dawn/dusk balance (`phaseAmPm`) scales the morning and evening peaks: late season weights the morning 0.72× and the evening 1.12×, early season 0.85×/1.0×, post-rut 0.9×/1.05×, and the rut phases 1.0×/1.0× (first light preserved). This corrects a case where a cold, calm **late-December morning** scored like a rut morning even though late-season mornings hunt slow. |
+| **Weather matters more when movement is weather-driven (food phases) and less in the rut.** Cold and cold fronts trigger late-season feeding; rut bucks move in almost any weather. | The deer weather sub-weights now shift by phase. Food-driven early/late season: temperature **0.48**, precip 0.24, wind 0.16, barometer 0.12. Rut (seeking/peak): temperature 0.30, precip 0.33, wind 0.22, barometer 0.15 (timing dominates, and the peak lift already de-emphasizes weather at dawn/dusk). Other phases keep the baseline 0.37/0.29/0.20/0.14. |
+
 ## Other changes
 - Scores above 80 now bend toward 100 instead of capping at it. The best days still rank by weather, so a calm peak-gobbling morning beats a breezy one, instead of both showing 10.0.
 
