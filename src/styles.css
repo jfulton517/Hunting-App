@@ -2438,6 +2438,100 @@ details.checklist[open] > summary::after {
   padding-top: 10px;
   border-top: 1px solid var(--border);
 }
+
+/* ---- Why this rating (day coaching) ---- */
+.day-why-verdict {
+  font-weight: 600;
+  margin: 0 0 8px;
+}
+.day-why-lessons {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.day-why-lessons li {
+  display: flex;
+  gap: 8px;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+.day-why-mark {
+  flex: 0 0 auto;
+}
+.day-why-lessons li.good .day-why-mark {
+  color: var(--good, #3ba55d);
+}
+.day-why-lessons li.bad .day-why-mark {
+  color: var(--bad, #e85c46);
+}
+.day-why-lessons li.info .day-why-mark {
+  color: var(--muted, #8a8a8a);
+}
+
+/* ---- Learn hub ---- */
+.learn-intro h2 {
+  margin: 0 0 4px;
+}
+.learn-cats {
+  margin-bottom: 12px;
+}
+.learn-topic-head {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin-bottom: 6px;
+}
+.learn-topic-icon {
+  font-size: 1.6rem;
+  line-height: 1;
+}
+.learn-topic-head h3 {
+  margin: 0;
+}
+.learn-lesson {
+  border-top: 1px solid var(--border);
+  padding: 10px 0 2px;
+}
+.learn-lesson > summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.learn-lesson > summary::-webkit-details-marker {
+  display: none;
+}
+.learn-lesson-title {
+  font-weight: 600;
+}
+.learn-lesson[open] .learn-lesson-teaser {
+  display: none;
+}
+.lesson-body {
+  padding: 6px 2px 10px;
+}
+.lesson-section h5 {
+  margin: 10px 0 4px;
+  font-size: 0.95rem;
+}
+.lesson-body p {
+  margin: 0 0 8px;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.lesson-body ul {
+  margin: 0 0 8px;
+  padding-left: 18px;
+}
+.lesson-body li {
+  font-size: 0.9rem;
+  line-height: 1.45;
+  margin-bottom: 5px;
+}
 details.tip-topic {
   border-top: 1px solid var(--border);
 }

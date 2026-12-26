@@ -1,4 +1,5 @@
 import type { DayForecast, ScoreWindow } from '../lib/forecast';
+import { explainDay } from '../lib/explain';
 import { huntability, type Species } from '../lib/scoring';
 import { formatDay, formatTime } from '../lib/time';
 import { compass, describeWeatherCode, hpaToInHg, type HourWeather } from '../lib/weather';
@@ -66,6 +67,26 @@ export function DayDetail({ day, tz, species, wx, now, stands }: { day: DayForec
           ))}
         </ul>
       )}
+
+      {(() => {
+        const ex = explainDay(day, species);
+        return (
+          <div className="card day-why">
+            <h3>Why this rating</h3>
+            <p className="day-why-verdict">{ex.verdict}</p>
+            <ul className="day-why-lessons">
+              {ex.lessons.map((l, i) => (
+                <li key={i} className={l.effect}>
+                  <span className="day-why-mark" aria-hidden>
+                    {l.effect === 'good' ? '▲' : l.effect === 'bad' ? '▼' : '•'}
+                  </span>
+                  {l.text}
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })()}
 
       <div className="card conditions">
         <dl className="cond-grid">
