@@ -16,7 +16,7 @@ import type { Species } from './scoring';
 import type { SeasonPhase } from './season';
 import { formatHour, formatTime, HOUR, MINUTE } from './time';
 import { compass, compass8, type HourWeather } from './weather';
-import { effectiveWinds, standStructure, standWindAdvice, windFit } from './wind';
+import { allAroundAdvice, effectiveWinds, standStructure, standWindAdvice, windFit } from './wind';
 
 export type TipCategory = 'now' | 'calling' | 'stand' | 'wind' | 'scent' | 'attractant' | 'safety' | 'decoy' | 'bow';
 
@@ -161,6 +161,20 @@ function deerInSight(prof: HunterProfile | undefined): string[] {
   ];
 }
 
+/** How long to hold calls and stay put after hearing a shot nearby. */
+const SHOT_HOLD_MIN = 20;
+
+const shotMinsAgo = (shot: HuntEvent, now: number) => Math.max(1, Math.round((now - shot.t) / MINUTE));
+
+/** Why to hold calling right after a shot, tailored to the quarry. */
+function shotCallHold(shot: HuntEvent, now: number, species: 'deer' | 'turkey'): string {
+  const mins = shotMinsAgo(shot, now);
+  const where = shot.dir ? ` to the ${shot.dir}` : ' nearby';
+  return species === 'turkey'
+    ? `A shot${where} ${mins} min ago likely shut the birds up. Stay silent 15–20 minutes, then start soft — a spooked gobbler commits better to quiet calling.`
+    : `A shot${where} ${mins} min ago put deer on alert. Hold your calls ~${SHOT_HOLD_MIN} min: a pushed deer won't answer, and calling now only gives you away.`;
+}
+
 /** How often to run a calling sequence, by rut phase. Aggressive in the rut, sparse early and late. */
 function deerCallInterval(key: string): number {
   switch (key) {
@@ -275,7 +289,7 @@ function deerCalling(input: CoachInput, phaseKey: string, season: SeasonPhase, w
     };
   }
 
-  const quiet =
+  const phaseQuiet =
     phaseKey === 'prep' || phaseKey === 'walkin' || phaseKey === 'walkout'
       ? 'Not calling until you\'re set up in the stand.'
       : phaseKey === 'settle'
@@ -283,8 +297,13 @@ function deerCalling(input: CoachInput, phaseKey: string, season: SeasonPhase, w
         : phaseKey === 'dark'
           ? 'Wait for shooting light before calling.'
           : null;
+  const shot = lastEvent(events, ['shot']);
+  const shotHold = !phaseQuiet && shot && now - shot.t < SHOT_HOLD_MIN * MINUTE;
+  const quiet = phaseQuiet ?? (shotHold ? shotCallHold(shot!, now, 'deer') : null);
+  if (shotHold) steps.unshift('A bumped deer may already be slipping past — sit still, scan the trails, and have your weapon up. Save the call for when things settle.');
   const last = lastEvent(events, ['called']);
-  const base = last ? last.t + interval * MINUTE : (startedAt ?? now) + 20 * MINUTE;
+  let base = last ? last.t + interval * MINUTE : (startedAt ?? now) + 20 * MINUTE;
+  if (shot) base = Math.max(base, shot.t + SHOT_HOLD_MIN * MINUTE); // let deer settle after a shot before calling
   return { technique, steps, intervalMin: interval, nextAt: quiet ? null : Math.max(base, now), quietReason: quiet, seasonNote };
 }
 
@@ -358,8 +377,11 @@ function turkeyCalling(input: CoachInput, phaseKey: string, season: SeasonPhase,
   if (windMph > 12 && !quiet) steps.push('Windy: use a box call (loudest), and hunt sheltered hollows and field edges where birds can hear.');
   if (phaseKey === 'prep' || phaseKey === 'walkin') quiet = 'Get set up before calling. Move quietly, with no lights near the roost.';
   if (phaseKey === 'walkout') quiet = 'Done for the day.';
+  const shot = lastEvent(events, ['shot']);
+  if (!quiet && shot && now - shot.t < SHOT_HOLD_MIN * MINUTE) quiet = shotCallHold(shot, now, 'turkey');
   const last = lastEvent(events, ['called']);
-  const base = last ? last.t + interval * MINUTE : (startedAt ?? now) + 10 * MINUTE;
+  let base = last ? last.t + interval * MINUTE : (startedAt ?? now) + 10 * MINUTE;
+  if (shot) base = Math.max(base, shot.t + SHOT_HOLD_MIN * MINUTE);
   return { technique, steps, intervalMin: interval, nextAt: quiet ? null : Math.max(base, now), quietReason: quiet, seasonNote };
 }
 
@@ -413,11 +435,13 @@ export function rankStands(input: CoachInput, t: number): StandOption[] {
       }
       score += extra.reduce((sum, x) => sum + x.delta, 0);
       const windWhy =
-        fit === 'unknown'
-          ? deg == null
-            ? 'Light and variable wind.'
-            : `Set which way ${s.name} faces (Account → Stands & blinds) so the coach can grade the wind for you.`
-          : standWindAdvice(standStructure(s), dir!, fit, effectiveWinds(s));
+        s.all_around && deg != null
+          ? allAroundAdvice(deg, s.facing ?? s.bedding ?? null)
+          : fit === 'unknown'
+            ? deg == null
+              ? 'Light and variable wind.'
+              : `Set which way ${s.name} faces (Account → Stands & blinds) so the coach can grade the wind for you.`
+            : standWindAdvice(standStructure(s), dir!, fit, effectiveWinds(s));
       const why = [
         windWhy,
         input.standStats?.get(s.id) ? `Your hunts here: ${input.standStats.get(s.id)!.perHour.toFixed(1)} seen an hour over ${input.standStats.get(s.id)!.hunts} hunt${input.standStats.get(s.id)!.hunts === 1 ? '' : 's'}.` : '',
@@ -637,6 +661,18 @@ export function coach(input: CoachInput): CoachAdvice {
 
   // --- react to what the hunter logged
   const recent = (k: HuntEvent['kind'][], mins: number) => events.some((e) => k.includes(e.kind) && now - e.t < mins * MINUTE);
+  const shotEvt = lastEvent(events, ['shot']);
+  if (shotEvt && now - shotEvt.t < 45 * MINUTE) {
+    const mins = Math.max(1, Math.round((now - shotEvt.t) / MINUTE));
+    const where = shotEvt.dir ? ` to the ${shotEvt.dir}` : ' nearby';
+    const watch = shotEvt.dir
+      ? ` Deer get pushed away from gunfire, so watch toward the ${shotEvt.dir} — one may be slipping away from it and could cross in front of you.`
+      : ' Deer get pushed by gunfire, so stay alert on every side.';
+    tips.unshift({ category: 'now', text: `Shot heard${where} ~${mins} min ago. Sit tight and stay ready — don't move for 20–30 minutes.${watch}` });
+  }
+  const shotCount = events.filter((e) => e.kind === 'shot' && now - e.t < 2 * HOUR).length;
+  if (shotCount >= 3)
+    tips.push({ category: 'stand', text: `${shotCount} shots nearby in the last couple of hours — that's heavy pressure. Mature deer will likely go nocturnal, so hold tight cover and daylight edges and expect movement to drop off.` });
   if (recent(['bumped'], 30))
     tips.unshift({ category: 'now', text: 'You bumped deer. Stay put and quiet, because they often settle and others keep moving. Note which way they went, and don\'t hunt this stand on the same wind tomorrow.' });
   if (recent(['saw_doe'], 30) && species === 'deer' && ['seeking', 'peak', 'secondrut'].includes(season.key))

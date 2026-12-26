@@ -57,6 +57,11 @@ export interface Stand extends Base {
    * Optional for back-compat; falls back to `kind` (stand → tree, blind → ground).
    */
   structure?: StandStructure | null;
+  /**
+   * True when you can shoot any direction from this setup (a saddle, a box blind with windows all
+   * around). The wind is never "wrong" — instead the coach suggests which way to set up for it.
+   */
+  all_around?: boolean | null;
   notes: string;
 }
 
@@ -249,12 +254,14 @@ export const DEFAULT_SETTINGS: UserSettings = {
   inviteEmailWeekly: false,
 };
 
-export type HuntEventKind = 'saw_buck' | 'saw_doe' | 'saw_target' | 'buck_hung_up' | 'heard_gobble' | 'saw_turkey' | 'called' | 'bumped' | 'moved' | 'harvest';
+export type HuntEventKind = 'saw_buck' | 'saw_doe' | 'saw_target' | 'buck_hung_up' | 'heard_gobble' | 'saw_turkey' | 'called' | 'bumped' | 'moved' | 'shot' | 'harvest';
 
 export interface HuntEvent {
   t: number; // epoch ms
   kind: HuntEventKind;
   standId?: string | null;
+  /** Compass direction a sound came from (e.g. which way a shot was heard). */
+  dir?: Compass8 | null;
   note?: string;
 }
 

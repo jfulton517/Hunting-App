@@ -104,12 +104,13 @@ interface Draft {
   name: string;
   kind: 'stand' | 'blind';
   structure: StandStructure | null;
+  all_around: boolean | null;
   facing: Compass8 | null;
   isNew: boolean;
 }
 
 /** Wind works when it blows from a direction the setup is built for; blinds are forgiving. */
-export function standWindOk(s: Pick<Stand, 'winds' | 'facing' | 'kind' | 'structure'>, windDeg: number | null): boolean | null {
+export function standWindOk(s: Pick<Stand, 'winds' | 'facing' | 'kind' | 'structure' | 'all_around'>, windDeg: number | null): boolean | null {
   const fit = windFit(s, windDeg);
   return fit === 'unknown' ? null : fit !== 'bad';
 }
@@ -338,7 +339,7 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
           L.polygon(wedge(s.lat!, s.lon!, cone.bearing, cone.half, cone.meters), { color: ok === false ? '#e85c46' : '#e8893a', weight: 1, fillOpacity: ok === false ? 0.35 : 0.2, interactive: false }).addTo(g);
         if (s.facing) L.polyline([[s.lat!, s.lon!], destination(s.lat!, s.lon!, DEG[s.facing], 70)], { color: '#ffffff', weight: 2, dashArray: '4 4', interactive: false }).addTo(g);
         const mk = L.marker([s.lat!, s.lon!], { icon: standIcon(occupied.has(s.id) ? { ...s, name: `${s.name} · partner here` } : s, ok, sel), draggable: !locked, title: s.name }).addTo(g);
-        mk.on('click', () => setDraft({ id: s.id, lat: s.lat!, lon: s.lon!, name: s.name, kind: s.kind, structure: s.structure ?? null, facing: s.facing ?? null, isNew: false }));
+        mk.on('click', () => setDraft({ id: s.id, lat: s.lat!, lon: s.lon!, name: s.name, kind: s.kind, structure: s.structure ?? null, all_around: s.all_around ?? null, facing: s.facing ?? null, isNew: false }));
         mk.on('dragend', () => {
           const p = mk.getLatLng();
           save('stands', { ...s, lat: Number(p.lat.toFixed(6)), lon: Number(p.lng.toFixed(6)) });
@@ -467,7 +468,7 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
       return;
     }
     if (p.type === 'stand') {
-      setDraft({ id: newId(), lat, lon, name: '', kind: 'stand', structure: 'tree', facing: null, isNew: true });
+      setDraft({ id: newId(), lat, lon, name: '', kind: 'stand', structure: 'tree', all_around: null, facing: null, isNew: true });
       setPick(null);
     } else if (p.type === 'camera') {
       setCamDraft({ id: newId(), place_id: placeId, name: '', lat: Number(lat.toFixed(6)), lon: Number(lon.toFixed(6)), notes: '', brand: rows.cameras[rows.cameras.length - 1]?.brand ?? 'other', date_order: 'auto', stand_id: null } as Camera);
@@ -543,6 +544,7 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
       name: draft.name.trim() || (draft.kind === 'blind' ? 'New blind' : 'New stand'),
       kind: draft.kind,
       structure: draft.structure,
+      all_around: draft.all_around,
       lat: Number(draft.lat.toFixed(6)),
       lon: Number(draft.lon.toFixed(6)),
       facing,
@@ -848,12 +850,15 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
               <button
                 key={k}
                 className={standStructure(draft) === k ? 'active' : ''}
-                onClick={() => setDraft({ ...draft, structure: k, kind: k === 'box' || k === 'ground' ? 'blind' : 'stand' })}
+                onClick={() => setDraft({ ...draft, structure: k, kind: k === 'box' || k === 'ground' ? 'blind' : 'stand', all_around: k === 'saddle' ? true : draft.all_around })}
               >
                 {STRUCTURE_ICON[k]} {STRUCTURE_LABEL[k]}
               </button>
             ))}
           </div>
+          <label className="toggle">
+            <input type="checkbox" checked={!!draft.all_around} onChange={(e) => setDraft({ ...draft, all_around: e.target.checked })} /> I can shoot any direction (360°)
+          </label>
           <span className="small">Hunts toward (where deer come from)</span>
           <div className="dir-grid">
             {COMPASS_8.map((d) => (

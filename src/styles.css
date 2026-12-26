@@ -2430,6 +2430,14 @@ details.checklist[open] > summary::after {
   padding: 8px 4px;
   font-size: 0.8rem;
 }
+.shot-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
 details.tip-topic {
   border-top: 1px solid var(--border);
 }

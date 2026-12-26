@@ -5,7 +5,7 @@ import type { Stand, Terrain } from './data/types';
 import { angleDiff, bearingDeg, distanceM, formatDistance } from './geo';
 import { HOUR } from './time';
 import { compass, compass8 } from './weather';
-import { effectiveWinds, standStructure, standWindAdvice, windFit } from './wind';
+import { allAroundAdvice, effectiveWinds, standStructure, standWindAdvice, windFit } from './wind';
 
 export type Thermal = 'falling' | 'rising' | 'switching';
 
@@ -107,8 +107,9 @@ export function scentAdvice(input: ScentInput): ScentAdvice {
     const bearing = input.here && s.lat != null && s.lon != null ? bearingDeg(input.here.lat, input.here.lon, s.lat, s.lon) : null;
     const distance = input.here && s.lat != null && s.lon != null ? formatDistance(distanceM(input.here.lat, input.here.lon, s.lat, s.lon)) : null;
     const bedding = s.bedding && windMph >= 2 && angleDiff(scentToDeg, ({ N: 0, NE: 45, E: 90, SE: 135, S: 180, SW: 225, W: 270, NW: 315 } as const)[s.bedding]) < 60;
-    const text =
-      fit === 'bad'
+    const text = s.all_around
+      ? allAroundAdvice(from, s.facing ?? s.bedding ?? null)
+      : fit === 'bad'
         ? standWindAdvice(standStructure(s), compass8(from), 'bad', effectiveWinds(s))
         : bedding
           ? 'Wind works, but your scent drifts toward the bedding area.'
