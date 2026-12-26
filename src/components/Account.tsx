@@ -342,12 +342,16 @@ function StandsSection({ currentPlaceId }: { currentPlaceId: string | null }) {
                 type="button"
                 key={k}
                 className={standStructure(draft) === k ? 'active' : ''}
-                onClick={() => setDraft({ ...draft, structure: k, kind: k === 'box' || k === 'ground' ? 'blind' : 'stand' })}
+                onClick={() => setDraft({ ...draft, structure: k, kind: k === 'box' || k === 'ground' ? 'blind' : 'stand', all_around: k === 'saddle' ? true : draft.all_around })}
               >
                 {STRUCTURE_ICON[k]} {STRUCTURE_LABEL[k]}
               </button>
             ))}
           </div>
+          <label className="toggle">
+            <input type="checkbox" checked={!!draft.all_around} onChange={(e) => setDraft({ ...draft, all_around: e.target.checked })} /> I can shoot any direction (360°)
+          </label>
+          <p className="small muted">For a saddle or an all-around blind. The coach stops grading a fixed wind and instead tells you which way to set up for the wind you've got.</p>
           <label className="field">
             <span>Property (it shows only when you hunt here)</span>
             <PlaceSelect value={draft.place_id} onChange={(place_id) => setDraft({ ...draft, place_id })} />

@@ -57,6 +57,11 @@ export interface Stand extends Base {
    * Optional for back-compat; falls back to `kind` (stand → tree, blind → ground).
    */
   structure?: StandStructure | null;
+  /**
+   * True when you can shoot any direction from this setup (a saddle, a box blind with windows all
+   * around). The wind is never "wrong" — instead the coach suggests which way to set up for it.
+   */
+  all_around?: boolean | null;
   notes: string;
 }
 
