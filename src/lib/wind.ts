@@ -94,8 +94,10 @@ export type WindFit = 'good' | 'ok' | 'bad' | 'unknown';
  *
  * Returns `unknown` for calm/variable wind, or when the stand's facing isn't set.
  */
-export function windFit(s: Pick<Stand, 'winds' | 'facing' | 'kind' | 'structure'>, deg: number | null): WindFit {
+export function windFit(s: Pick<Stand, 'winds' | 'facing' | 'kind' | 'structure' | 'all_around'>, deg: number | null): WindFit {
   if (deg == null) return 'unknown';
+  // A 360° setup (saddle, all-around blind): you set up to suit the wind, so it's never wrong.
+  if (s.all_around) return 'good';
   const winds = effectiveWinds(s);
   if (!winds.length) return 'unknown';
   const gap = Math.min(...winds.map((w) => octantGap(w, compass8(deg))));
@@ -123,4 +125,19 @@ export function standWindAdvice(st: StandStructure, dir: Compass8, fit: WindFit,
   return st === 'open'
     ? `Wrong wind (${dir}): no cover and no height, so your scent goes straight to where deer approach.${best}`
     : `Wrong wind (${dir}): even up a tree your scent settles to where deer approach.${best}`;
+}
+
+/** Which way to look from a 360° setup: into the wind, so your scent blows behind you. */
+export function suggestFacing(deg: number): Compass8 {
+  return compass8(deg);
+}
+
+/** Advice for a setup you can shoot any direction from: which way to face for the current wind. */
+export function allAroundAdvice(deg: number, deerDir?: Compass8 | null): string {
+  const into = compass8(deg);
+  const base = `Shoots any direction — set up facing ${into}, into the wind, so your scent blows behind you.`;
+  if (!deerDir) return base;
+  return octantGap(into, deerDir) <= 1
+    ? `${base} That also looks toward where deer come from (${deerDir}).`
+    : `${base} Deer usually come from ${deerDir}, so sit on that side only while the wind stays in your face.`;
 }

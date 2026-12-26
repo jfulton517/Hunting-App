@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Stand } from './data/types';
-import { effectiveWinds, octantGap, standStructure, standWindAdvice, windFit } from './wind';
+import { allAroundAdvice, effectiveWinds, octantGap, standStructure, standWindAdvice, suggestFacing, windFit } from './wind';
 
 const stand = (over: Partial<Stand>): Stand => ({
   id: 'x',
@@ -67,6 +67,21 @@ describe('windFit grades each structure differently', () => {
     expect(standWindAdvice('tree', 'S', 'good', ['S'])).toMatch(/over deer/i);
     expect(standWindAdvice('box', 'S', 'ok', ['SW'])).toMatch(/windows/i);
     expect(standWindAdvice('open', 'N', 'bad', ['S'])).toMatch(/no cover/i);
+  });
+});
+
+describe('360° setups', () => {
+  it('a stand you can shoot any direction from is never wrong on wind', () => {
+    // winds SE/S/SW, a N wind would be bad for a fixed stand — but not here
+    expect(windFit(stand({ winds: ['SE', 'S', 'SW'], all_around: true }), 0)).toBe('good');
+  });
+  it('suggests facing into the wind so scent blows behind you', () => {
+    expect(suggestFacing(0)).toBe('N'); // wind from N → face N
+    expect(allAroundAdvice(0)).toMatch(/facing N/);
+  });
+  it('notes when the wind-right facing also looks toward the deer, and when it fights it', () => {
+    expect(allAroundAdvice(0, 'N')).toMatch(/toward where deer come from/i);
+    expect(allAroundAdvice(0, 'S')).toMatch(/deer usually come from S/i);
   });
 });
 

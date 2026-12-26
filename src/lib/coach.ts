@@ -16,7 +16,7 @@ import type { Species } from './scoring';
 import type { SeasonPhase } from './season';
 import { formatHour, formatTime, HOUR, MINUTE } from './time';
 import { compass, compass8, type HourWeather } from './weather';
-import { effectiveWinds, standStructure, standWindAdvice, windFit } from './wind';
+import { allAroundAdvice, effectiveWinds, standStructure, standWindAdvice, windFit } from './wind';
 
 export type TipCategory = 'now' | 'calling' | 'stand' | 'wind' | 'scent' | 'attractant' | 'safety' | 'decoy' | 'bow';
 
@@ -413,11 +413,13 @@ export function rankStands(input: CoachInput, t: number): StandOption[] {
       }
       score += extra.reduce((sum, x) => sum + x.delta, 0);
       const windWhy =
-        fit === 'unknown'
-          ? deg == null
-            ? 'Light and variable wind.'
-            : `Set which way ${s.name} faces (Account → Stands & blinds) so the coach can grade the wind for you.`
-          : standWindAdvice(standStructure(s), dir!, fit, effectiveWinds(s));
+        s.all_around && deg != null
+          ? allAroundAdvice(deg, s.facing ?? s.bedding ?? null)
+          : fit === 'unknown'
+            ? deg == null
+              ? 'Light and variable wind.'
+              : `Set which way ${s.name} faces (Account → Stands & blinds) so the coach can grade the wind for you.`
+            : standWindAdvice(standStructure(s), dir!, fit, effectiveWinds(s));
       const why = [
         windWhy,
         input.standStats?.get(s.id) ? `Your hunts here: ${input.standStats.get(s.id)!.perHour.toFixed(1)} seen an hour over ${input.standStats.get(s.id)!.hunts} hunt${input.standStats.get(s.id)!.hunts === 1 ? '' : 's'}.` : '',
