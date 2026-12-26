@@ -141,6 +141,7 @@ export function Scout({ place, savedPlace, species }: { place: Place; savedPlace
       place_id: standPlace,
       name: `Scouted ${species === 'turkey' ? 'setup' : 'stand'} ${i + 1}`,
       kind: species === 'turkey' ? 'blind' : 'stand',
+      structure: species === 'turkey' ? 'ground' : 'tree',
       lat: Number(p.lat.toFixed(6)),
       lon: Number(p.lon.toFixed(6)),
       facing: p.facing,

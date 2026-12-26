@@ -19,7 +19,7 @@ import { getDevicePosition, searchPlaces, type SearchResult } from '../lib/locat
 import { useRut } from '../lib/useRut';
 import { RutCard } from './RutCard';
 import { COMPASS_8 } from '../lib/weather';
-import { FACING_NAME, windsForFacing } from '../lib/wind';
+import { FACING_NAME, STRUCTURE_ICON, STRUCTURE_LABEL, standStructure, windsForFacing } from '../lib/wind';
 
 const MapPicker = lazy(() => import('./MapPicker'));
 
@@ -312,7 +312,7 @@ function StandsSection({ currentPlaceId }: { currentPlaceId: string | null }) {
       {g.stands.map((s) => (
         <div key={s.id} className="list-row">
           <div>
-            <strong>{s.name}</strong> <span className="muted small">{s.kind}</span>
+            <strong>{s.name}</strong> <span className="muted small">{STRUCTURE_ICON[standStructure(s)]} {STRUCTURE_LABEL[standStructure(s)]}</span>
             <div className="small muted">
               {s.facing ? `Faces ${FACING_NAME[s.facing]} · best winds ${s.winds.join(', ')}` : s.winds.length ? `Winds: ${s.winds.join(', ')}` : 'Direction not set'}
               {s.lat == null && ' · no location'}
@@ -335,10 +335,16 @@ function StandsSection({ currentPlaceId }: { currentPlaceId: string | null }) {
           }}
         >
           <input className="input" placeholder="Name, e.g. Creek Bottom" required value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
-          <div className="seg">
-            {(['stand', 'blind'] as const).map((k) => (
-              <button type="button" key={k} className={draft.kind === k ? 'active' : ''} onClick={() => setDraft({ ...draft, kind: k })}>
-                {k === 'stand' ? 'Tree stand' : 'Ground blind'}
+          <span className="small">What kind of setup is it? (changes how your scent plays on the wind)</span>
+          <div className="seg wrap">
+            {(['tree', 'saddle', 'box', 'ground', 'open'] as const).map((k) => (
+              <button
+                type="button"
+                key={k}
+                className={standStructure(draft) === k ? 'active' : ''}
+                onClick={() => setDraft({ ...draft, structure: k, kind: k === 'box' || k === 'ground' ? 'blind' : 'stand' })}
+              >
+                {STRUCTURE_ICON[k]} {STRUCTURE_LABEL[k]}
               </button>
             ))}
           </div>
@@ -424,7 +430,7 @@ function StandsSection({ currentPlaceId }: { currentPlaceId: string | null }) {
       ) : (
         <button
           className="btn block"
-          onClick={() => setDraft({ id: newId(), name: '', place_id: currentPlaceId ?? rows.places.find((p) => p.is_primary)?.id ?? null, lat: null, lon: null, winds: [], facing: null, kind: 'stand', notes: '' })}
+          onClick={() => setDraft({ id: newId(), name: '', place_id: currentPlaceId ?? rows.places.find((p) => p.is_primary)?.id ?? null, lat: null, lon: null, winds: [], facing: null, kind: 'stand', structure: 'tree', notes: '' })}
         >
           + Add stand or blind
         </button>

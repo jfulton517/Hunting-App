@@ -1,7 +1,33 @@
-import type { Stand } from './data/types';
+import type { Stand, StandStructure } from './data/types';
 import { compass, compass8, COMPASS_8, type Compass8 } from './weather';
 
 export type { Stand };
+
+export const STRUCTURE_LABEL: Record<StandStructure, string> = {
+  tree: 'Tree stand',
+  saddle: 'Saddle',
+  box: 'Box blind',
+  ground: 'Ground / pop-up blind',
+  open: 'Open sit',
+};
+
+export const STRUCTURE_ICON: Record<StandStructure, string> = {
+  tree: '🪜',
+  saddle: '🧗',
+  box: '🏚',
+  ground: '⛺',
+  open: '🪑',
+};
+
+/** Whether the setup lifts your scent off the ground (tree, saddle, tower box blind). */
+const ELEVATED: Record<StandStructure, boolean> = { tree: true, saddle: true, box: true, ground: false, open: false };
+/** Whether walls contain your scent (box blind, pop-up/ground blind). */
+const ENCLOSED: Record<StandStructure, boolean> = { tree: false, saddle: false, box: true, ground: true, open: false };
+
+/** The structure of a stand, defaulting from the coarse `kind` for older saved stands. */
+export function standStructure(s: Pick<Stand, 'kind' | 'structure'>): StandStructure {
+  return s.structure ?? (s.kind === 'blind' ? 'ground' : 'tree');
+}
 
 
 /**
@@ -42,4 +68,59 @@ export function standsFor(stands: Stand[], deg: number | null): { good: Stand[];
     good: stands.filter((s) => s.winds.includes(dir)),
     bad: stands.filter((s) => !s.winds.includes(dir)),
   };
+}
+
+/** The winds a stand can be hunted on — its saved list, or derived from its facing. */
+export function effectiveWinds(s: Pick<Stand, 'winds' | 'facing'>): Compass8[] {
+  return s.winds.length ? s.winds : s.facing ? windsForFacing(s.facing) : [];
+}
+
+/** Octants (0–4) between two 8-point directions, the short way around the compass. */
+export function octantGap(a: Compass8, b: Compass8): number {
+  const d = Math.abs(COMPASS_8.indexOf(a) - COMPASS_8.indexOf(b));
+  return Math.min(d, 8 - d);
+}
+
+export type WindFit = 'good' | 'ok' | 'bad' | 'unknown';
+
+/**
+ * How well the current wind suits a setup — graded by how the structure handles scent:
+ * - **Box blind** (enclosed + elevated): most forgiving. Never `bad`; a quartering wind is `good`.
+ * - **Ground / pop-up blind** (enclosed, low): never `bad`, but off winds are only `ok` — scent sits
+ *   at deer level, so it must be brushed in with the downwind windows shut.
+ * - **Tree stand / saddle** (open, elevated): dead-on is `good`, a quartering wind is `ok` (height
+ *   carries scent over deer), anything more is `bad`.
+ * - **Open sit** (open, low): only a dead-on wind is `good`; anything off is `bad`.
+ *
+ * Returns `unknown` for calm/variable wind, or when the stand's facing isn't set.
+ */
+export function windFit(s: Pick<Stand, 'winds' | 'facing' | 'kind' | 'structure'>, deg: number | null): WindFit {
+  if (deg == null) return 'unknown';
+  const winds = effectiveWinds(s);
+  if (!winds.length) return 'unknown';
+  const gap = Math.min(...winds.map((w) => octantGap(w, compass8(deg))));
+  if (gap === 0) return 'good';
+  const st = standStructure(s);
+  if (ENCLOSED[st]) return st === 'box' && gap === 1 ? 'good' : 'ok'; // walls contain scent
+  if (ELEVATED[st]) return gap === 1 ? 'ok' : 'bad'; // tree / saddle: height tolerates quartering wind
+  return 'bad'; // open sit: no cover, no height — anything off is wrong
+}
+
+/** One-line, structure-specific advice for the current wind fit (shared by the coaches). */
+export function standWindAdvice(st: StandStructure, dir: Compass8, fit: WindFit, winds: Compass8[]): string {
+  const best = winds.length ? ` Best on ${winds.join('/')} winds.` : '';
+  if (fit === 'good') {
+    return st === 'tree' || st === 'saddle'
+      ? `${dir} wind is good here — up off the ground it carries your scent over deer.`
+      : `${dir} wind is good here.`;
+  }
+  if (fit === 'ok') {
+    if (st === 'box') return `${dir} wind: a box blind seals your scent in — shut the downwind windows and shoot from the crosswind side.`;
+    if (st === 'ground') return `${dir} wind: a ground blind holds your scent, but brush it in and keep the downwind windows shut — your scent sits at deer level.`;
+    return `${dir} wind quarters across — your height helps, but watch your downwind side as thermals shift.`;
+  }
+  // bad (only open sits and tree/saddle reach here)
+  return st === 'open'
+    ? `Wrong wind (${dir}): no cover and no height, so your scent goes straight to where deer approach.${best}`
+    : `Wrong wind (${dir}): even up a tree your scent settles to where deer approach.${best}`;
 }

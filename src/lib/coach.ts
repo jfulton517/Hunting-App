@@ -16,6 +16,7 @@ import type { Species } from './scoring';
 import type { SeasonPhase } from './season';
 import { formatHour, formatTime, HOUR, MINUTE } from './time';
 import { compass, compass8, type HourWeather } from './weather';
+import { effectiveWinds, standStructure, standWindAdvice, windFit } from './wind';
 
 export type TipCategory = 'now' | 'calling' | 'stand' | 'wind' | 'scent' | 'attractant' | 'safety' | 'decoy' | 'bow';
 
@@ -384,11 +385,13 @@ export function rankStands(input: CoachInput, t: number): StandOption[] {
   const cam = targetCamera(input, bin);
   return input.stands
     .map((s) => {
-      const windOk = !dir || !s.winds.length || s.winds.includes(dir);
+      const fit = windFit(s, deg);
+      const windOk = fit !== 'bad';
       const hasCoords = s.lat != null && s.lon != null;
       const targetSafe = !(deg != null && cam && cam.lat != null && hasCoords && targetIsDownwind({ lat: s.lat!, lon: s.lon! }, { lat: cam.lat!, lon: cam.lon! }, deg));
       const near = cam && cam.stand_id === s.id ? 0 : cam && hasCoords ? distanceM(s.lat!, s.lon!, cam.lat!, cam.lon!) : null;
-      let score = (windOk ? 3 : 0) + (targetSafe ? 1 : -2);
+      // A stand set up for this wind beats one that merely works (quartering, or a forgiving blind).
+      let score = (fit === 'good' ? 3 : fit === 'bad' ? 0 : 2) + (targetSafe ? 1 : -2);
       if (near != null) score += near < 300 ? 2 : near < 700 ? 1 : 0;
       if (input.species === 'deer' && s.kind === 'blind' && bin === 'midday') score -= 0.2;
       // Learned from the hunt log: stands where hunters actually see more deer rank higher.
@@ -409,8 +412,14 @@ export function rankStands(input: CoachInput, t: number): StandOption[] {
         if (rest) extra.push(rest);
       }
       score += extra.reduce((sum, x) => sum + x.delta, 0);
+      const windWhy =
+        fit === 'unknown'
+          ? deg == null
+            ? 'Light and variable wind.'
+            : `Set which way ${s.name} faces (Account → Stands & blinds) so the coach can grade the wind for you.`
+          : standWindAdvice(standStructure(s), dir!, fit, effectiveWinds(s));
       const why = [
-        !dir ? 'Light and variable wind.' : windOk ? `${dir} wind works here.` : `Wrong wind (${dir}) for this stand.`,
+        windWhy,
         input.standStats?.get(s.id) ? `Your hunts here: ${input.standStats.get(s.id)!.perHour.toFixed(1)} seen an hour over ${input.standStats.get(s.id)!.hunts} hunt${input.standStats.get(s.id)!.hunts === 1 ? '' : 's'}.` : '',
         cam && near === 0 && cam.stand_id === s.id ? `Watches ${cam.name}, where your target shows up.` : cam && near != null ? `${formatDistance(near)} from ${cam.name}${targetSafe ? '' : ', but your scent would drift toward it'}.` : '',
         ...extra.filter((x) => x.bad).map((x) => x.text),

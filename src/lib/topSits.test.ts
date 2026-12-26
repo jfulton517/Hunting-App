@@ -62,9 +62,20 @@ describe('top sits for a mature buck', () => {
     expect(isMatureSighting(sightings[0], byId, 4.5)).toBe(false);
   });
 
-  it('marks stands with the wrong wind down', () => {
-    const se = forecast(135);
+  it('keeps an enclosed blind huntable on a marginal wind', () => {
+    const se = forecast(135); // SE wind; the blind is set up for NW/W/SW
     const { sits } = topSits({ ...base, days: se.days, wx: se.wx });
+    expect(sits.length).toBeGreaterThan(0);
+    // A blind contains your scent, so it isn't ruled out on an off wind.
+    expect(sits.every((s) => s.windOk)).toBe(true);
+    expect(sits.every((s) => !/Wrong wind/.test(s.cautions.join(' ')))).toBe(true);
+  });
+
+  it('marks an open stand down on the wrong wind', () => {
+    const se = forecast(135);
+    const openField: Stand = { ...field, kind: 'stand' }; // same spot, but an open set
+    const { sits } = topSits({ ...base, stands: [openField, ridge], days: se.days, wx: se.wx });
+    expect(sits.length).toBeGreaterThan(0);
     expect(sits.every((s) => !s.windOk)).toBe(true);
     expect(sits[0].cautions.join(' ')).toMatch(/Wrong wind/);
   });
