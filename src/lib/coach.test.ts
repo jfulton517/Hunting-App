@@ -107,6 +107,39 @@ describe('hunting coach: deer', () => {
   });
 });
 
+describe('season-aligned calling & scent', () => {
+  const callingAt = (date: number) => {
+    const { day, wx } = setup({ date, species: 'deer' });
+    const sr = day.sun.sunrise;
+    return coach(base({ now: sr + 30 * MINUTE, startedAt: sr - HOUR, stand: null, day, wx }));
+  };
+
+  it('calls aggressively and often during the rut', () => {
+    const a = callingAt(Date.UTC(2026, 10, 8, 18)); // Nov 8 @ 40°N: seeking & chasing
+    expect(a.calling.technique).toMatch(/rattl/i);
+    expect(a.calling.intervalMin).toBeLessThanOrEqual(30);
+    expect(a.calling.seasonNote).toMatch(/rut/i);
+    // Estrus doe scent is the right call now.
+    expect(a.tips.some((t) => /estrus/i.test(t.text) && /drag|now is the time/i.test(t.text))).toBe(true);
+  });
+
+  it('calls sparingly late season and drops estrus scent', () => {
+    const a = callingAt(Date.UTC(2027, 0, 6, 18)); // early Jan @ 40°N: late season
+    expect(a.calling.intervalMin).toBeGreaterThanOrEqual(50);
+    expect(a.calling.seasonNote).toMatch(/late|rarely|spook/i);
+    // No "drag estrus on your way in" suggestion; breeding is over.
+    expect(a.tips.some((t) => /drag estrus|now is the time for estrus/i.test(t.text))).toBe(false);
+    expect(a.tips.some((t) => /food/i.test(t.text))).toBe(true);
+  });
+
+  it('warns against doe-estrus scent too early in the season', () => {
+    const a = callingAt(Date.UTC(2026, 9, 1, 18)); // Oct 1 @ 40°N: early season
+    expect(a.tips.some((t) => /estrus/i.test(t.text) && /hold off|early|wary/i.test(t.text))).toBe(true);
+    // And it should not be telling you to drag estrus yet.
+    expect(a.tips.some((t) => /now is the time for estrus/i.test(t.text))).toBe(false);
+  });
+});
+
 describe('hunting coach: spring turkey', () => {
   const date = Date.UTC(2026, 3, 20, 17);
   const { day, wx } = setup({ date, species: 'turkey' });

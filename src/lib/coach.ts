@@ -37,6 +37,8 @@ export interface CallPlan {
   /** When to make the next call sequence (null = stay quiet for now) */
   nextAt: number | null;
   quietReason: string | null;
+  /** Why this technique and cadence fit the current season phase. */
+  seasonNote: string;
 }
 
 export interface StandOption {
@@ -158,11 +160,50 @@ function deerInSight(prof: HunterProfile | undefined): string[] {
   ];
 }
 
+/** How often to run a calling sequence, by rut phase. Aggressive in the rut, sparse early and late. */
+function deerCallInterval(key: string): number {
+  switch (key) {
+    case 'seeking':
+    case 'secondrut':
+      return 25; // rut: cruising bucks respond, so call often
+    case 'prerut':
+      return 35;
+    case 'peak':
+      return 40; // most bucks locked down with does — calling is hit-or-miss
+    case 'postrut':
+      return 50;
+    case 'late':
+      return 60; // pressured, wary deer — call rarely
+    default:
+      return 60; // early season: calling seldom helps and can educate deer
+  }
+}
+
+/** Why this calling technique and cadence suit the current rut phase. */
+function deerCallSeasonNote(key: string): string {
+  switch (key) {
+    case 'seeking':
+    case 'secondrut':
+      return 'Rut: bucks are cruising for does and fire up to rattling and grunts, so call aggressively and often.';
+    case 'prerut':
+      return 'Pre-rut: bucks are starting to respond. Grunt and lightly rattle, but keep it moderate so you don\'t educate them.';
+    case 'peak':
+      return 'Peak breeding: most bucks are locked down with does, so calling is hit-or-miss. Lean on estrus bleats and call less often.';
+    case 'postrut':
+      return 'Post-rut: bucks are worn down and wary. Call softly and only now and then.';
+    case 'late':
+      return 'Late season: pressured deer spook easily. Call rarely, if at all — your stand choice and the food do the work.';
+    default:
+      return 'Early season: calling seldom helps and can educate deer, so call sparingly and let your setup and the wind do the work.';
+  }
+}
+
 function deerCalling(input: CoachInput, phaseKey: string, season: SeasonPhase, windMph: number): CallPlan {
   const { now, events, startedAt } = input;
   let technique: string;
   let steps: string[];
-  let interval: number;
+  const interval = deerCallInterval(season.key);
+  const seasonNote = deerCallSeasonNote(season.key);
   switch (season.key) {
     case 'seeking':
     case 'secondrut':
@@ -172,28 +213,23 @@ function deerCalling(input: CoachInput, phaseKey: string, season: SeasonPhase, w
         'Rattle 45–90 seconds: crash antlers, grind, pause, grind again; rake brush and stomp leaves.',
         'Follow with 2–3 grunts or a snort-wheeze, then stay ready. Most bucks come in within 20 minutes, often from downwind.',
       ];
-      interval = 25;
       break;
     case 'prerut':
       technique = 'Light rattling ("tickling") + grunts';
       steps = ['2–3 contact grunts.', 'Tickle antlers 20–30 seconds, as two bucks sparring, not a fight.', 'Wait 20+ minutes with your gun or bow ready.'];
-      interval = 35;
       break;
     case 'peak':
       technique = 'Estrus bleats + tending grunts';
       steps = ['1–2 estrus bleats from a can call.', 'A short series of tending grunts (quick, rhythmic "urp-urp-urp").', 'Rattling is less effective now because bucks are locked down with does.'];
-      interval = 35;
       break;
     case 'postrut':
     case 'late':
       technique = 'Soft doe and fawn bleats';
       steps = ['2 soft doe bleats, or a fawn bleat near food.', 'An occasional soft grunt. Bucks are worn down and wary, so keep it subtle.'];
-      interval = 45;
       break;
     default:
       technique = 'Sparse contact calls';
       steps = ['2–3 soft contact grunts or doe bleats.', 'Too much calling this early educates deer, so less is more.'];
-      interval = 45;
   }
   if (windMph > 15) steps.push('In this wind, call a little louder and more often. Sound doesn\'t carry far.');
   const prof = input.profile;
@@ -226,6 +262,7 @@ function deerCalling(input: CoachInput, phaseKey: string, season: SeasonPhase, w
         intervalMin: 5,
         nextAt: null,
         quietReason: 'Call only when he\'s walking away or looking elsewhere.',
+        seasonNote,
       };
     return {
       technique: 'Deer in sight',
@@ -233,6 +270,7 @@ function deerCalling(input: CoachInput, phaseKey: string, season: SeasonPhase, w
       intervalMin: interval,
       nextAt: null,
       quietReason: 'A deer is in sight, so let him come.',
+      seasonNote,
     };
   }
 
@@ -246,11 +284,28 @@ function deerCalling(input: CoachInput, phaseKey: string, season: SeasonPhase, w
           : null;
   const last = lastEvent(events, ['called']);
   const base = last ? last.t + interval * MINUTE : (startedAt ?? now) + 20 * MINUTE;
-  return { technique, steps, intervalMin: interval, nextAt: quiet ? null : Math.max(base, now), quietReason: quiet };
+  return { technique, steps, intervalMin: interval, nextAt: quiet ? null : Math.max(base, now), quietReason: quiet, seasonNote };
+}
+
+/** Why the turkey calling approach fits the current breeding/season phase. */
+function turkeyCallSeasonNote(key: string): string {
+  switch (key) {
+    case 'breakup':
+      return 'Early spring: toms are still henned up, so be patient and call sparingly — gobbling builds by the day.';
+    case 'peakgobble':
+      return 'Peak gobbling: breeding is in full swing. Birds are fired up, so be ready at fly-down and answer hot gobblers.';
+    case 'nesting':
+      return 'Late spring: hens are nesting and leave toms mid-morning, so lonely gobblers hunt and respond best from 9 AM to 1 PM.';
+    case 'fall':
+      return 'Fall: birds run in flocks and key on food. Scatter a flock and call it back together, or pattern their feeding.';
+    default:
+      return 'Off-season in most states: use the time to scout and roost birds, and check your local regulations.';
+  }
 }
 
 function turkeyCalling(input: CoachInput, phaseKey: string, season: SeasonPhase, windMph: number): CallPlan {
   const { now, events, startedAt } = input;
+  const seasonNote = turkeyCallSeasonNote(season.key);
   const gobble = lastEvent(events, ['heard_gobble']);
   const recentGobble = gobble && now - gobble.t < 15 * MINUTE;
   let technique: string;
@@ -297,13 +352,14 @@ function turkeyCalling(input: CoachInput, phaseKey: string, season: SeasonPhase,
       intervalMin: 10,
       nextAt: null,
       quietReason: 'He\'s hung up, so silence often brings him the last 40 yards.',
+      seasonNote,
     };
   if (windMph > 12 && !quiet) steps.push('Windy: use a box call (loudest), and hunt sheltered hollows and field edges where birds can hear.');
   if (phaseKey === 'prep' || phaseKey === 'walkin') quiet = 'Get set up before calling. Move quietly, with no lights near the roost.';
   if (phaseKey === 'walkout') quiet = 'Done for the day.';
   const last = lastEvent(events, ['called']);
   const base = last ? last.t + interval * MINUTE : (startedAt ?? now) + 10 * MINUTE;
-  return { technique, steps, intervalMin: interval, nextAt: quiet ? null : Math.max(base, now), quietReason: quiet };
+  return { technique, steps, intervalMin: interval, nextAt: quiet ? null : Math.max(base, now), quietReason: quiet, seasonNote };
 }
 
 // ------------------------------------------------------------------ stands
@@ -403,18 +459,22 @@ export function attractantTips(species: Species, season: SeasonPhase): Tip[] {
     case 'early':
     case 'lull':
       tips.push({ category: 'attractant', text: 'Food is king now. Hunt the trails between bedding and acorns or food plots. A mock scrape on a field edge starts working by late October.' });
+      tips.push({ category: 'attractant', text: 'Hold off on doe-estrus scent — there are no estrous does yet, so it\'s unnatural this early and can make mature bucks wary. Save it for the seeking and chasing phase.' });
       break;
     case 'prerut':
       tips.push({ category: 'attractant', text: 'Freshen a mock scrape with buck urine or a scrape dripper, and make sure it has an overhanging licking branch. Hang it crosswind of your stand in a shooting lane.' });
+      tips.push({ category: 'attractant', text: 'Still a touch early for estrus doe scent — stick with buck urine and curiosity scents now, and switch to estrus once bucks start chasing.' });
       break;
     case 'seeking':
-    case 'peak':
     case 'secondrut':
-      tips.push({ category: 'attractant', text: 'Drag estrus doe scent on your walk in. Stop the drag 20–30 yards from your stand, crosswind, in a shooting lane.' });
+      tips.push({ category: 'attractant', text: 'Now is the time for estrus doe scent. Drag it on your walk in, then stop the drag 20–30 yards from your stand, crosswind, in a shooting lane.' });
       tips.push({ category: 'attractant', text: 'Hang 2–3 scent wicks upwind or crosswind in shooting lanes. Bucks circle downwind to scent-check, so make sure your shooting lanes cover that side.' });
       break;
+    case 'peak':
+      tips.push({ category: 'attractant', text: 'Estrus scent still works, but most bucks are locked down with real does, so it\'s less reliable. Hang wicks crosswind and focus on doe bedding and funnels.' });
+      break;
     default:
-      tips.push({ category: 'attractant', text: 'Late season is about food. Hunt the best remaining food source on cold afternoons. Scents add little now.' });
+      tips.push({ category: 'attractant', text: 'Late season is about food. Hunt the best remaining food source on cold afternoons. Estrus and other rut scents are a waste now — the breeding is over.' });
   }
   tips.push({ category: 'attractant', text: legal });
   return tips;

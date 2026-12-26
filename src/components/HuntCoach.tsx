@@ -562,6 +562,7 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
       <>
       <section className="card headline-card">
         <p className="headline">{advice.headline}</p>
+        <p className="small now-tip">▸ <strong>{day.phase.name}:</strong> {day.phase.note}</p>
         {nowTips.slice(0, 2).map((t) => (
           <p key={t.text} className="small now-tip">
             ▸ {t.text}
@@ -589,6 +590,7 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
           </span>
         </div>
         {advice.calling.quietReason && <p className="small warn-text">{advice.calling.quietReason}</p>}
+        <p className="small muted">{advice.calling.seasonNote}</p>
         <details className="call-steps">
           <summary className="small">How to call now ({advice.calling.steps.length} steps, about every {advice.calling.intervalMin} min)</summary>
           <ol className="small">
