@@ -234,3 +234,34 @@ describe('hunting coach: turkey wording in every phase', () => {
     }
   });
 });
+
+describe('reacting to shots heard during a hunt', () => {
+  const date = Date.UTC(2026, 10, 8, 18);
+  const { day, wx } = setup({ date, species: 'deer' });
+  const sr = day.sun.sunrise;
+  const started = sr - 40 * MINUTE;
+
+  it('holds calling and tells you to sit tight, watching the direction the shot came from', () => {
+    const now = sr + 60 * MINUTE;
+    const events: HuntEvent[] = [{ t: now - 5 * MINUTE, kind: 'shot', dir: 'SW' }];
+    const a = coach(base({ now, startedAt: started, stand: creek, day, wx, events }));
+    expect(a.calling.quietReason).toMatch(/shot/i);
+    expect(a.calling.nextAt).toBeNull();
+    expect(a.tips.some((t) => t.category === 'now' && /shot heard/i.test(t.text) && /SW/.test(t.text))).toBe(true);
+  });
+
+  it('resumes the normal cadence once the shot is old news', () => {
+    const now = sr + 60 * MINUTE;
+    const events: HuntEvent[] = [{ t: now - 40 * MINUTE, kind: 'shot', dir: 'SW' }];
+    const a = coach(base({ now, startedAt: started, stand: creek, day, wx, events }));
+    expect(a.calling.quietReason).toBeNull();
+    expect(a.calling.nextAt).not.toBeNull();
+  });
+
+  it('flags heavy pressure after several shots', () => {
+    const now = sr + 60 * MINUTE;
+    const events: HuntEvent[] = [-50, -35, -20].map((m) => ({ t: now + m * MINUTE, kind: 'shot' as const }));
+    const a = coach(base({ now, startedAt: started, stand: creek, day, wx, events }));
+    expect(a.tips.some((t) => /heavy pressure/i.test(t.text))).toBe(true);
+  });
+});
