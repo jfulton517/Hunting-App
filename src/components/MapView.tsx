@@ -28,7 +28,7 @@ import { scentCone } from '../lib/scentCoach';
 import { huntability } from '../lib/scoring';
 import { formatDay, formatTime, HOUR } from '../lib/time';
 import { compass, compass8, COMPASS_8, type Compass8, type HourWeather } from '../lib/weather';
-import { FACING_NAME, windsForFacing } from '../lib/wind';
+import { FACING_NAME, windFit, windsForFacing } from '../lib/wind';
 import { KEY_SPOTS, MARK_CATEGORY, MARK_INFO, newTrackName, summarizeTrack, TURKEY_SPOTS } from '../lib/tracking';
 import { gobbleLine, triangulate } from '../lib/turkeyScout';
 import { ShotTracker } from './ShotTracker';
@@ -106,12 +106,10 @@ interface Draft {
   isNew: boolean;
 }
 
-/** Wind works for a stand when it blows from the direction the stand faces (±45°). */
-export function standWindOk(s: Pick<Stand, 'winds' | 'facing'>, windDeg: number | null): boolean | null {
-  if (windDeg == null) return null;
-  const winds = s.winds.length ? s.winds : s.facing ? windsForFacing(s.facing) : [];
-  if (!winds.length) return null;
-  return winds.includes(compass8(windDeg));
+/** Wind works for a stand when it blows from the direction it faces (±45°); blinds are forgiving. */
+export function standWindOk(s: Pick<Stand, 'winds' | 'facing' | 'kind'>, windDeg: number | null): boolean | null {
+  const fit = windFit(s, windDeg);
+  return fit === 'unknown' ? null : fit !== 'bad';
 }
 
 function standIcon(s: { kind: 'stand' | 'blind'; name: string }, ok: boolean | null, selected: boolean) {

@@ -107,6 +107,24 @@ describe('hunting coach: deer', () => {
   });
 });
 
+describe('stand wind fit: blinds are forgiving', () => {
+  const date = Date.UTC(2026, 10, 8, 18); // setup() winds blow from NW (315) by default
+  const { day, wx } = setup({ date, species: 'deer' });
+  const sBlind: Stand = { ...north, id: 'b', name: 'Field Blind', winds: ['SE', 'S', 'SW'], facing: 'S', kind: 'blind' };
+  const sOpen: Stand = { ...creek, id: 'o', name: 'Open Set', winds: ['SE', 'S', 'SW'], facing: 'S', kind: 'stand' };
+
+  it('keeps a blind huntable on a wrong wind but flags an open stand', () => {
+    const now = day.sun.sunrise + 30 * MINUTE;
+    const opts = rankStands(base({ now, day, wx, stands: [sBlind, sOpen] }), now);
+    const blind = opts.find((o) => o.stand.id === 'b')!;
+    const open = opts.find((o) => o.stand.id === 'o')!;
+    expect(blind.windOk).toBe(true);
+    expect(blind.why).toMatch(/windows/i);
+    expect(open.windOk).toBe(false);
+    expect(open.why).toMatch(/wrong wind/i);
+  });
+});
+
 describe('season-aligned calling & scent', () => {
   const callingAt = (date: number) => {
     const { day, wx } = setup({ date, species: 'deer' });
