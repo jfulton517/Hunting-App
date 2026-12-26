@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Stand } from './data/types';
-import { effectiveWinds, octantGap, windFit } from './wind';
+import { effectiveWinds, octantGap, standStructure, standWindAdvice, windFit } from './wind';
 
 const stand = (over: Partial<Stand>): Stand => ({
   id: 'x',
@@ -35,6 +35,38 @@ describe('windFit', () => {
   it('derives the winds from the facing when none are saved', () => {
     expect(effectiveWinds(stand({ facing: 'N' }))).toEqual(['NW', 'N', 'NE']);
     expect(windFit(stand({ facing: 'N' }), 0)).toBe('good');
+  });
+});
+
+describe('windFit grades each structure differently', () => {
+  // winds SE/S/SW. W (270) quarters one octant off SW; N (0) is 3 octants off.
+  const w = ['SE', 'S', 'SW'] as const;
+  it('box blind is the most forgiving: a quartering wind is still good, a wrong wind only ok', () => {
+    expect(windFit(stand({ winds: [...w], kind: 'blind', structure: 'box' }), 270)).toBe('good');
+    expect(windFit(stand({ winds: [...w], kind: 'blind', structure: 'box' }), 0)).toBe('ok');
+  });
+  it('a ground/pop-up blind holds scent (never bad) but off winds are only ok', () => {
+    expect(windFit(stand({ winds: [...w], kind: 'blind', structure: 'ground' }), 270)).toBe('ok');
+    expect(windFit(stand({ winds: [...w], kind: 'blind', structure: 'ground' }), 0)).toBe('ok');
+  });
+  it('a tree stand / saddle tolerates a quartering wind but not a wrong one', () => {
+    expect(windFit(stand({ winds: [...w], structure: 'tree' }), 270)).toBe('ok');
+    expect(windFit(stand({ winds: [...w], structure: 'saddle' }), 270)).toBe('ok');
+    expect(windFit(stand({ winds: [...w], structure: 'tree' }), 0)).toBe('bad');
+  });
+  it('an open sit is strictest: only a dead-on wind is good', () => {
+    expect(windFit(stand({ winds: [...w], structure: 'open' }), 180)).toBe('good'); // S, dead on
+    expect(windFit(stand({ winds: [...w], structure: 'open' }), 270)).toBe('bad'); // one off → bad
+  });
+  it('defaults an older stand from its coarse kind', () => {
+    expect(standStructure({ kind: 'stand' })).toBe('tree');
+    expect(standStructure({ kind: 'blind' })).toBe('ground');
+    expect(standStructure({ kind: 'stand', structure: 'open' })).toBe('open');
+  });
+  it('gives structure-specific advice', () => {
+    expect(standWindAdvice('tree', 'S', 'good', ['S'])).toMatch(/over deer/i);
+    expect(standWindAdvice('box', 'S', 'ok', ['SW'])).toMatch(/windows/i);
+    expect(standWindAdvice('open', 'N', 'bad', ['S'])).toMatch(/no cover/i);
   });
 });
 

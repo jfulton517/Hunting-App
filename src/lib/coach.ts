@@ -16,7 +16,7 @@ import type { Species } from './scoring';
 import type { SeasonPhase } from './season';
 import { formatHour, formatTime, HOUR, MINUTE } from './time';
 import { compass, compass8, type HourWeather } from './weather';
-import { windFit } from './wind';
+import { effectiveWinds, standStructure, standWindAdvice, windFit } from './wind';
 
 export type TipCategory = 'now' | 'calling' | 'stand' | 'wind' | 'scent' | 'attractant' | 'safety' | 'decoy' | 'bow';
 
@@ -413,17 +413,11 @@ export function rankStands(input: CoachInput, t: number): StandOption[] {
       }
       score += extra.reduce((sum, x) => sum + x.delta, 0);
       const windWhy =
-        fit === 'good'
-          ? `${dir} wind is good here.`
-          : fit === 'ok'
-            ? s.kind === 'blind'
-              ? `${dir} wind: a blind holds your scent — keep the downwind windows shut and shoot from the crosswind side.`
-              : `${dir} wind quarters across — huntable, but keep an eye on your downwind side.`
-            : fit === 'bad'
-              ? `Wrong wind (${dir}): your scent blows toward where deer approach.${s.winds.length ? ` This stand is best on ${s.winds.join('/')} winds.` : ''}`
-              : deg == null
-                ? 'Light and variable wind.'
-                : `Set which way ${s.name} faces (Account → Stands & blinds) so the coach can grade the wind for you.`;
+        fit === 'unknown'
+          ? deg == null
+            ? 'Light and variable wind.'
+            : `Set which way ${s.name} faces (Account → Stands & blinds) so the coach can grade the wind for you.`
+          : standWindAdvice(standStructure(s), dir!, fit, effectiveWinds(s));
       const why = [
         windWhy,
         input.standStats?.get(s.id) ? `Your hunts here: ${input.standStats.get(s.id)!.perHour.toFixed(1)} seen an hour over ${input.standStats.get(s.id)!.hunts} hunt${input.standStats.get(s.id)!.hunts === 1 ? '' : 's'}.` : '',

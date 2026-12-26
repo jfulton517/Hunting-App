@@ -5,7 +5,7 @@ import type { Stand, Terrain } from './data/types';
 import { angleDiff, bearingDeg, distanceM, formatDistance } from './geo';
 import { HOUR } from './time';
 import { compass, compass8 } from './weather';
-import { windFit } from './wind';
+import { effectiveWinds, standStructure, standWindAdvice, windFit } from './wind';
 
 export type Thermal = 'falling' | 'rising' | 'switching';
 
@@ -109,18 +109,12 @@ export function scentAdvice(input: ScentInput): ScentAdvice {
     const bedding = s.bedding && windMph >= 2 && angleDiff(scentToDeg, ({ N: 0, NE: 45, E: 90, SE: 135, S: 180, SW: 225, W: 270, NW: 315 } as const)[s.bedding]) < 60;
     const text =
       fit === 'bad'
-        ? `${compass8(from)} wind blows your scent toward where deer come from.${s.winds.length ? ` Best on ${s.winds.join('/')}.` : ''}`
+        ? standWindAdvice(standStructure(s), compass8(from), 'bad', effectiveWinds(s))
         : bedding
           ? 'Wind works, but your scent drifts toward the bedding area.'
-          : fit === 'ok'
-            ? s.kind === 'blind'
-              ? 'A blind holds your scent — shut the downwind windows and shoot from the crosswind side.'
-              : `${compass8(from)} wind quarters across — hunt it with care on your downwind side.`
-            : fit === 'unknown'
-              ? 'Set which way this stand faces (Account → Stands & blinds) so I can grade the wind.'
-              : s.facing
-                ? `Faces ${s.facing}: scent goes behind you.`
-                : 'Good wind.';
+          : fit === 'unknown'
+            ? 'Set which way this stand faces (Account → Stands & blinds) so I can grade the wind.'
+            : standWindAdvice(standStructure(s), compass8(from), fit, effectiveWinds(s));
     return {
       stand: s,
       ok: fit !== 'bad' && !bedding,

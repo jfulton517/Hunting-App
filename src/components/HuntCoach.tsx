@@ -12,6 +12,7 @@ import { placeKey } from '../lib/placeWeather';
 import { huntingPressure } from '../lib/scoring';
 import { useAppCached, useOnline } from '../lib/useOnline';
 import { compass, compass8, hpaToInHg } from '../lib/weather';
+import { STRUCTURE_ICON, standStructure } from '../lib/wind';
 import type { ForecastCtx } from './CameraInsights';
 import { ForecastReport, HuntLog, OUTCOME_LABEL, TallyCounters, useHuntSummary } from './HuntLog';
 import { WeaponTipsCard } from './WeaponTipsCard';
@@ -532,7 +533,7 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
               <option value="">{huntSpecies === 'turkey' ? 'Turkey setup (no stand)' : 'No stand'}</option>
               {advice.stands.map((o) => (
                 <option key={o.stand.id} value={o.stand.id}>
-                  {o.stand.kind === 'blind' ? '⛺' : '🪜'} {o.stand.name}
+                  {STRUCTURE_ICON[standStructure(o.stand)]} {o.stand.name}
                   {huntSpecies === 'deer' ? (o.windOk ? ' ✓' : ' ✗ wind') : ''}
                   {occupied.has(o.stand.id) ? ' · partner here' : ''}
                 </option>
@@ -541,7 +542,7 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
                 .filter((x) => !advice.stands.some((o) => o.stand.id === x.id))
                 .map((x) => (
                   <option key={x.id} value={x.id}>
-                    {x.kind === 'blind' ? '⛺' : '🪜'} {x.name}
+                    {STRUCTURE_ICON[standStructure(x)]} {x.name}
                   </option>
                 ))}
             </select>

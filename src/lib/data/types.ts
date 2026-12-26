@@ -48,9 +48,19 @@ export interface Stand extends Base {
   bedding?: Compass8 | null;
   /** Direction you walk in from */
   access?: Compass8 | null;
+  /** Coarse type, kept for icons/gear/turkey logic: open = stand/saddle/open sit, enclosed = blind */
   kind: 'stand' | 'blind';
+  /**
+   * How the setup sits in the woods, which changes how your scent behaves on the wind:
+   * elevated + open (tree stand, saddle), elevated + enclosed (box blind),
+   * ground + enclosed (pop-up/ground blind), ground + open (open sit).
+   * Optional for back-compat; falls back to `kind` (stand → tree, blind → ground).
+   */
+  structure?: StandStructure | null;
   notes: string;
 }
+
+export type StandStructure = 'tree' | 'saddle' | 'box' | 'ground' | 'open';
 
 export interface Camera extends Base {
   place_id: string | null;

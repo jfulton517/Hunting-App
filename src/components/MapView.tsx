@@ -28,7 +28,8 @@ import { scentCone } from '../lib/scentCoach';
 import { huntability } from '../lib/scoring';
 import { formatDay, formatTime, HOUR } from '../lib/time';
 import { compass, compass8, COMPASS_8, type Compass8, type HourWeather } from '../lib/weather';
-import { FACING_NAME, windFit, windsForFacing } from '../lib/wind';
+import { FACING_NAME, STRUCTURE_ICON, STRUCTURE_LABEL, standStructure, windFit, windsForFacing } from '../lib/wind';
+import type { StandStructure } from '../lib/data/types';
 import { KEY_SPOTS, MARK_CATEGORY, MARK_INFO, newTrackName, summarizeTrack, TURKEY_SPOTS } from '../lib/tracking';
 import { gobbleLine, triangulate } from '../lib/turkeyScout';
 import { ShotTracker } from './ShotTracker';
@@ -102,21 +103,22 @@ interface Draft {
   lon: number;
   name: string;
   kind: 'stand' | 'blind';
+  structure: StandStructure | null;
   facing: Compass8 | null;
   isNew: boolean;
 }
 
-/** Wind works for a stand when it blows from the direction it faces (±45°); blinds are forgiving. */
-export function standWindOk(s: Pick<Stand, 'winds' | 'facing' | 'kind'>, windDeg: number | null): boolean | null {
+/** Wind works when it blows from a direction the setup is built for; blinds are forgiving. */
+export function standWindOk(s: Pick<Stand, 'winds' | 'facing' | 'kind' | 'structure'>, windDeg: number | null): boolean | null {
   const fit = windFit(s, windDeg);
   return fit === 'unknown' ? null : fit !== 'bad';
 }
 
-function standIcon(s: { kind: 'stand' | 'blind'; name: string }, ok: boolean | null, selected: boolean) {
+function standIcon(s: { kind: 'stand' | 'blind'; structure?: StandStructure | null; name: string }, ok: boolean | null, selected: boolean) {
   const cls = ok == null ? 'unknown' : ok ? 'ok' : 'bad';
   return L.divIcon({
     className: '',
-    html: `<div class="map-pin ${cls} ${selected ? 'sel' : ''}"><span>${s.kind === 'blind' ? '⛺' : '🪜'}</span></div><div class="map-pin-label">${s.name.replace(/[<>&"]/g, '')}</div>`,
+    html: `<div class="map-pin ${cls} ${selected ? 'sel' : ''}"><span>${STRUCTURE_ICON[standStructure(s)]}</span></div><div class="map-pin-label">${s.name.replace(/[<>&"]/g, '')}</div>`,
     iconSize: [34, 34],
     iconAnchor: [17, 17],
   });
@@ -336,7 +338,7 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
           L.polygon(wedge(s.lat!, s.lon!, cone.bearing, cone.half, cone.meters), { color: ok === false ? '#e85c46' : '#e8893a', weight: 1, fillOpacity: ok === false ? 0.35 : 0.2, interactive: false }).addTo(g);
         if (s.facing) L.polyline([[s.lat!, s.lon!], destination(s.lat!, s.lon!, DEG[s.facing], 70)], { color: '#ffffff', weight: 2, dashArray: '4 4', interactive: false }).addTo(g);
         const mk = L.marker([s.lat!, s.lon!], { icon: standIcon(occupied.has(s.id) ? { ...s, name: `${s.name} · partner here` } : s, ok, sel), draggable: !locked, title: s.name }).addTo(g);
-        mk.on('click', () => setDraft({ id: s.id, lat: s.lat!, lon: s.lon!, name: s.name, kind: s.kind, facing: s.facing ?? null, isNew: false }));
+        mk.on('click', () => setDraft({ id: s.id, lat: s.lat!, lon: s.lon!, name: s.name, kind: s.kind, structure: s.structure ?? null, facing: s.facing ?? null, isNew: false }));
         mk.on('dragend', () => {
           const p = mk.getLatLng();
           save('stands', { ...s, lat: Number(p.lat.toFixed(6)), lon: Number(p.lng.toFixed(6)) });
@@ -420,7 +422,7 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
     }
     if (draft?.isNew) {
       if (cone && windDeg != null) L.polygon(wedge(draft.lat, draft.lon, cone.bearing, cone.half, cone.meters), { color: '#6fb3ff', weight: 1, fillOpacity: 0.2, interactive: false }).addTo(g);
-      L.marker([draft.lat, draft.lon], { icon: standIcon({ kind: draft.kind, name: draft.name || 'New' }, draft.facing && windDeg != null ? windsForFacing(draft.facing).includes(compass8(windDeg)) : null, true) }).addTo(g);
+      L.marker([draft.lat, draft.lon], { icon: standIcon({ kind: draft.kind, structure: draft.structure, name: draft.name || 'New' }, draft.facing && windDeg != null ? windsForFacing(draft.facing).includes(compass8(windDeg)) : null, true) }).addTo(g);
     }
   }, [turkeyMode, stands, cameras, w, windDeg, draft, save, rows.marks, track, trackId, selMark, rings, measure, locked, layers, markSize, when, mapMode, ringList.join(), [...occupied.keys()].join()]);
 
@@ -465,7 +467,7 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
       return;
     }
     if (p.type === 'stand') {
-      setDraft({ id: newId(), lat, lon, name: '', kind: 'stand', facing: null, isNew: true });
+      setDraft({ id: newId(), lat, lon, name: '', kind: 'stand', structure: 'tree', facing: null, isNew: true });
       setPick(null);
     } else if (p.type === 'camera') {
       setCamDraft({ id: newId(), place_id: placeId, name: '', lat: Number(lat.toFixed(6)), lon: Number(lon.toFixed(6)), notes: '', brand: rows.cameras[rows.cameras.length - 1]?.brand ?? 'other', date_order: 'auto', stand_id: null } as Camera);
@@ -540,6 +542,7 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
       id: draft.id,
       name: draft.name.trim() || (draft.kind === 'blind' ? 'New blind' : 'New stand'),
       kind: draft.kind,
+      structure: draft.structure,
       lat: Number(draft.lat.toFixed(6)),
       lon: Number(draft.lon.toFixed(6)),
       facing,
@@ -840,10 +843,14 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
         <div className="card map-editor">
           <h3>{draft.isNew ? 'New stand or blind' : `Edit ${draft.name}`}</h3>
           <input className="input" placeholder="Name, e.g. Creek crossing ladder" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
-          <div className="seg">
-            {(['stand', 'blind'] as const).map((k) => (
-              <button key={k} className={draft.kind === k ? 'active' : ''} onClick={() => setDraft({ ...draft, kind: k })}>
-                {k === 'stand' ? '🪜 Tree stand' : '⛺ Ground blind'}
+          <div className="seg wrap">
+            {(['tree', 'saddle', 'box', 'ground', 'open'] as const).map((k) => (
+              <button
+                key={k}
+                className={standStructure(draft) === k ? 'active' : ''}
+                onClick={() => setDraft({ ...draft, structure: k, kind: k === 'box' || k === 'ground' ? 'blind' : 'stand' })}
+              >
+                {STRUCTURE_ICON[k]} {STRUCTURE_LABEL[k]}
               </button>
             ))}
           </div>
@@ -1035,7 +1042,7 @@ export function MapView({ days, wx, tz, place }: { days: DayForecast[]; wx: Map<
               <div key={st.id} className="my-stand">
                 <div className="my-stand-head">
                   <span>
-                    {st.kind === 'blind' ? '⛺' : '🪜'} <strong>{st.name}</strong>{' '}
+                    {STRUCTURE_ICON[standStructure(st)]} <strong>{st.name}</strong>{' '}
                     {!placed ? <span className="small warn-text">not on map</span> : ok == null ? null : ok ? <span className="small ok-text">✓ wind works</span> : <span className="small warn-text">✗ wrong wind</span>}
                     {occupied.has(st.id) && <span className="pill partner">🔴 Partner here</span>}
                   </span>

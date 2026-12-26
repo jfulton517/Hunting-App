@@ -111,6 +111,7 @@ alter table public.stands add column if not exists food text;
 alter table public.stands add column if not exists terrain text;
 alter table public.stands add column if not exists bedding text;
 alter table public.stands add column if not exists access text;
+alter table public.stands add column if not exists structure text;
 alter table public.hunts add column if not exists hunter text not null default '';
 alter table public.hunts add column if not exists tally jsonb not null default '{}'::jsonb;
 alter table public.hunts add column if not exists outcome text not null default 'none';
