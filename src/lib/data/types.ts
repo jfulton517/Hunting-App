@@ -254,12 +254,14 @@ export const DEFAULT_SETTINGS: UserSettings = {
   inviteEmailWeekly: false,
 };
 
-export type HuntEventKind = 'saw_buck' | 'saw_doe' | 'saw_target' | 'buck_hung_up' | 'heard_gobble' | 'saw_turkey' | 'called' | 'bumped' | 'moved' | 'harvest';
+export type HuntEventKind = 'saw_buck' | 'saw_doe' | 'saw_target' | 'buck_hung_up' | 'heard_gobble' | 'saw_turkey' | 'called' | 'bumped' | 'moved' | 'shot' | 'harvest';
 
 export interface HuntEvent {
   t: number; // epoch ms
   kind: HuntEventKind;
   standId?: string | null;
+  /** Compass direction a sound came from (e.g. which way a shot was heard). */
+  dir?: Compass8 | null;
   note?: string;
 }
 

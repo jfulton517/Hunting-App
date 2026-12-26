@@ -11,7 +11,7 @@ import { prefsFromSettings } from '../lib/prefs';
 import { placeKey } from '../lib/placeWeather';
 import { huntingPressure } from '../lib/scoring';
 import { useAppCached, useOnline } from '../lib/useOnline';
-import { compass, compass8, hpaToInHg } from '../lib/weather';
+import { compass, compass8, COMPASS_8, hpaToInHg, type Compass8 } from '../lib/weather';
 import { STRUCTURE_ICON, standStructure } from '../lib/wind';
 import type { ForecastCtx } from './CameraInsights';
 import { ForecastReport, HuntLog, OUTCOME_LABEL, TallyCounters, useHuntSummary } from './HuntLog';
@@ -35,6 +35,7 @@ const EVENT_LABEL: Record<HuntEventKind, string> = {
   called: 'Called',
   bumped: 'Bumped deer',
   moved: 'Moved stands',
+  shot: 'Heard a shot',
   harvest: 'Harvest!',
 };
 
@@ -270,6 +271,7 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
   const [endNotes, setEndNotes] = useState('');
   const [ptab, setPtab] = useState<'plan' | 'wind' | 'tips' | 'log'>('plan');
   const [ltab, setLtab] = useState<'now' | 'wind' | 'tips' | 'log'>('now');
+  const [shotPick, setShotPick] = useState(false);
   useWakeLock(!!active && keepOn);
   // Latest live hunt, so a picture that finishes uploading doesn't overwrite newer events.
   const activeRef = useRef(active);
@@ -614,7 +616,38 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
               {k === 'buck_hung_up' && huntSpecies === 'turkey' ? 'Tom hung up' : k === 'buck_hung_up' ? 'Buck hung up' : EVENT_LABEL[k]}
             </button>
           ))}
+          <button className={`btn ${shotPick ? 'active' : ''}`} onClick={() => setShotPick((v) => !v)}>
+            🔫 Heard a shot
+          </button>
         </div>
+        {shotPick && (
+          <div className="shot-pick">
+            <span className="small">Which way did it come from? (helps me tell you where deer may move)</span>
+            <div className="dir-grid">
+              {COMPASS_8.map((d) => (
+                <button
+                  key={d}
+                  className="btn small ghost"
+                  onClick={async () => {
+                    await log('shot', { dir: d as Compass8 });
+                    setShotPick(false);
+                  }}
+                >
+                  {d}
+                </button>
+              ))}
+            </div>
+            <button
+              className="btn small"
+              onClick={async () => {
+                await log('shot');
+                setShotPick(false);
+              }}
+            >
+              Not sure / all around
+            </button>
+          </div>
+        )}
       </section>
 
       </>
@@ -677,7 +710,7 @@ export function HuntCoach({ fc }: { fc: ForecastCtx | null }) {
             <div key={i} className="timeline-row small">
               <span>{formatTime(e.t, fc.tz)}</span>
               <span>{EVENT_LABEL[e.kind]}</span>
-              <span className="muted">{e.kind === 'moved' ? rows.stands.find((s) => s.id === e.standId)?.name : ''}</span>
+              <span className="muted">{e.kind === 'moved' ? rows.stands.find((s) => s.id === e.standId)?.name : e.kind === 'shot' && e.dir ? `from the ${e.dir}` : ''}</span>
             </div>
           ))}
         </section>
