@@ -111,3 +111,11 @@ export const IconScout = (p: IconProps) => (
     <path d="M3.2 14 5.5 6.5h3L10 12M20.8 14 18.5 6.5h-3L14 12M10 13.5h4" />
   </Svg>
 );
+
+/** Open book — the Learn hub. */
+export const IconLearn = (p: IconProps) => (
+  <Svg {...p} strokeLinecap="round" strokeLinejoin="round">
+    <path d="M12 6.5C10.5 5.3 8.4 4.8 5.5 4.8 4.7 4.8 4 5.5 4 6.3v11c0 .8.7 1.4 1.5 1.4 2.9 0 5 .5 6.5 1.7 1.5-1.2 3.6-1.7 6.5-1.7.8 0 1.5-.6 1.5-1.4v-11c0-.8-.7-1.5-1.5-1.5-2.9 0-5 .5-6.5 1.7z" />
+    <path d="M12 6.5v12.6" />
+  </Svg>
+);

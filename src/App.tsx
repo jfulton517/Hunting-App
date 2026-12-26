@@ -1,6 +1,6 @@
 import { camerasForPlace, homeFor, standsForPlace } from './lib/placeStands';
 import { useDesktop } from './lib/useDesktop';
-import { IconAccount, IconBuck, IconChevron, IconForecast, IconHunt, IconRefresh, IconScout, IconTrailCam, IconTurkey, IconWaypoint } from './components/Icons';
+import { IconAccount, IconBuck, IconChevron, IconForecast, IconHunt, IconLearn, IconRefresh, IconScout, IconTrailCam, IconTurkey, IconWaypoint } from './components/Icons';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { AlertScheduler } from './components/AlertScheduler';
 import { InviteSync } from './components/InviteSync';
@@ -44,9 +44,10 @@ const LandPlan = lazy(() => import('./components/LandPlan').then((m) => ({ defau
 const RegionMap = lazy(() => import('./components/RegionMap').then((m) => ({ default: m.RegionMap })));
 const Scout = lazy(() => import('./components/Scout').then((m) => ({ default: m.Scout })));
 const TrailCam = lazy(() => import('./components/TrailCam').then((m) => ({ default: m.TrailCam })));
+const Learn = lazy(() => import('./components/Learn').then((m) => ({ default: m.Learn })));
 const Loading = () => <div className="banner">Loading…</div>;
 
-type Tab = 'forecast' | 'scout' | 'hunt' | 'bucks' | 'cam' | 'account';
+type Tab = 'forecast' | 'scout' | 'hunt' | 'bucks' | 'cam' | 'learn' | 'account';
 type ForecastView = 'sits' | 'day' | 'best' | 'compare' | 'map' | 'land';
 
 
@@ -360,6 +361,7 @@ function Main() {
             ['hunt', <IconHunt />, 'Hunt'],
             ['bucks', species === 'turkey' ? <IconTurkey /> : <IconBuck />, species === 'turkey' ? 'Gobblers' : 'Bucks'],
             ['cam', <IconTrailCam />, 'Trail Cam'],
+            ['learn', <IconLearn />, 'Learn'],
             ['account', <IconAccount />, 'Account'],
           ] as const
         ).map(([key, icon, label]) => (
@@ -542,6 +544,7 @@ function Main() {
       {tab === 'scout' && <Scout place={place} savedPlace={savedPlace} species={species} />}
       {tab === 'hunt' && <HuntCoach fc={forecast ? { days: forecast.days, wx: wxMap, tz, place, fetchedAt: weather?.fetchedAt ?? null } : null} />}
       {tab === 'cam' && <TrailCam tz={tz} place={place} fc={deerForecast ? { days: deerForecast.days, wx: wxMap, tz, place } : null} />}
+      {tab === 'learn' && <Learn initialCategory={species === 'turkey' ? 'turkey' : 'deer'} />}
       {tab === 'account' && <Account lat={place.lat} lon={place.lon} />}
       </Suspense>
       </main>
