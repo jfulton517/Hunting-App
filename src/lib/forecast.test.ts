@@ -179,3 +179,41 @@ describe('zoned time parsing', () => {
     expect(zonedToEpoch('2026-07-04T18:00', 'America/New_York')).toBe(Date.UTC(2026, 6, 4, 22, 0));
   });
 });
+
+describe('season-aware emphasis (time of day + weather weighting)', () => {
+  const TN_LAT = 36.0; // Percy Priest, TN — rut peak ~Nov 20, so late Dec is late season
+  const TN_LON = -86.6;
+  const TN_TZ = 'America/Chicago';
+
+  function dayFor(date: number, opts: { tempF?: number } = {}) {
+    const start = localMidnight(date, TN_TZ) - 2 * DAY;
+    const hours: HourWeather[] = [];
+    for (let i = 0; i < 24 * 5; i++) {
+      const t = start + i * HOUR;
+      hours.push({ time: t, tempF: opts.tempF ?? 30, humidity: 70, pressureHpa: 1020, windMph: 5, gustMph: 9, windDirDeg: 315, precipIn: 0, precipProb: 5, snowIn: 0, cloudCover: 40, weatherCode: 2 });
+    }
+    const { days } = buildForecast({ lat: TN_LAT, lon: TN_LON, species: 'deer', weather: { timezone: TN_TZ, hours, fetchedAt: date }, normals: null, days: 2, now: date });
+    return days.find((d) => d.hours.length) ?? days[0];
+  }
+  const amMax = (d: ReturnType<typeof dayFor>) => Math.max(...d.hours.filter((h) => h.legal && localParts(h.t, TN_TZ).hour < 12).map((h) => h.score));
+  const pmMax = (d: ReturnType<typeof dayFor>) => Math.max(...d.hours.filter((h) => h.legal && localParts(h.t, TN_TZ).hour >= 12).map((h) => h.score));
+
+  it('ranks late-season afternoons above mornings', () => {
+    const late = dayFor(Date.UTC(2026, 11, 26, 18)); // Dec 26: late season at 36°N
+    expect(deerPhase(Date.UTC(2026, 11, 26, 18), TN_LAT).key).toBe('late');
+    expect(pmMax(late)).toBeGreaterThan(amMax(late));
+  });
+
+  it('does not penalize rut mornings the same way', () => {
+    const rut = dayFor(Date.UTC(2026, 10, 18, 18)); // mid-Nov: seeking/peak at 36°N
+    expect(['seeking', 'peak']).toContain(deerPhase(Date.UTC(2026, 10, 18, 18), TN_LAT).key);
+    expect(amMax(rut)).toBeGreaterThanOrEqual(pmMax(rut) - 3);
+  });
+
+  it('weights temperature more heavily in the food-driven late season', () => {
+    const cold = dayFor(Date.UTC(2026, 11, 26, 18), { tempF: 25 });
+    const warm = dayFor(Date.UTC(2026, 11, 26, 18), { tempF: 68 });
+    // A warm late-season day should cost the afternoon a clear margin (temp carries ~0.48 weight).
+    expect(pmMax(cold) - pmMax(warm)).toBeGreaterThan(8);
+  });
+});

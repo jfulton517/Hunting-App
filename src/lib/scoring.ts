@@ -238,6 +238,28 @@ function precipFactor(ctx: HourContext, species: Species): Factor {
 
 // ---------------------------------------------------------------- deer
 
+/**
+ * How the dawn vs. dusk balance shifts through the deer season. Early- and late-season movement is
+ * food-driven and leans to the afternoon/evening (deer feed at night and bed early, then get up to
+ * feed before dark), while the rut puts bucks on their feet at first light. Without this, a cold,
+ * calm late-season *morning* scored almost like a rut morning — the opposite of how it hunts.
+ * Basis: late-season GPS/activity work and the "October lull" — see docs/research.md.
+ */
+function phaseAmPm(key: string): { am: number; pm: number } {
+  switch (key) {
+    case 'early':
+      return { am: 0.85, pm: 1 };
+    case 'lull':
+      return { am: 0.9, pm: 1 };
+    case 'postrut':
+      return { am: 0.9, pm: 1.05 };
+    case 'late':
+      return { am: 0.72, pm: 1.12 };
+    default:
+      return { am: 1, pm: 1 }; // prerut, seeking, peak, secondrut: first light matters
+  }
+}
+
 function deerActivity(ctx: HourContext, mid: number): { value: number; peak: number; factors: Factor[]; notes: string[] } {
   const { sun, moon, phase } = ctx;
   const notes: string[] = [];
@@ -249,7 +271,13 @@ function deerActivity(ctx: HourContext, mid: number): { value: number; peak: num
   // In the rut, collared bucks' morning peak came about two hours after sunrise (Mississippi State).
   const rutting = phase.key === 'seeking' || phase.key === 'peak';
   if (rutting) morning = Math.max(morning, 0.95 * gauss(mid - (sun.sunrise + 120 * MINUTE), 75 * MINUTE));
-  const evening = gauss(mid - (sun.sunset - 30 * MINUTE), 70 * MINUTE);
+  let evening = gauss(mid - (sun.sunset - 30 * MINUTE), 70 * MINUTE);
+  // Shift the dawn/dusk balance by season: food-driven early and late season lean to the afternoon.
+  const amPm = phaseAmPm(phase.key);
+  morning *= amPm.am;
+  evening *= amPm.pm;
+  if (phase.key === 'late' && mid > sun.civilDawn && mid < sun.solarNoon && morning > 0.3)
+    notes.push('Late season: deer feed at night and bed early, so mornings are slow. The best sits are cold afternoons over high-energy food.');
   if (gloomy && morning > 0.3 && mid > sun.sunrise) notes.push(fog ? 'Fog keeps the light low, so morning movement lasts longer.' : 'Heavy overcast stretches morning movement later.');
   if (rutting && mid > sun.sunrise + 75 * MINUTE && mid < sun.sunrise + 180 * MINUTE) notes.push('Rut: GPS-collared bucks moved most about two hours after sunrise, so stay on stand through mid-morning.');
   const isNight = mid < sun.civilDawn || mid > sun.civilDusk;
@@ -457,13 +485,23 @@ export function scoreHour(species: Species, ctx: HourContext): HourScore {
   if (!ctx.wx) {
     weather = NEUTRAL_WEATHER;
   } else {
+    // What matters most shifts with the season. In food-driven early/late season, temperature and
+    // cold fronts drive feeding, so temp carries the most weight. In the rut, bucks move in almost
+    // any weather, so weather matters less overall (also handled by the peak lift below) and among
+    // the weather factors timing/temperature even out. See docs/research.md.
+    const foodDriven = ['early', 'lull', 'postrut', 'late'].includes(ctx.phase.key);
+    const deerWeights = foodDriven
+      ? { pressure: 0.12, temp: 0.48, wind: 0.16, precip: 0.24 }
+      : ctx.phase.key === 'seeking' || ctx.phase.key === 'peak'
+        ? { pressure: 0.15, temp: 0.3, wind: 0.22, precip: 0.33 }
+        : { pressure: 0.14, temp: 0.37, wind: 0.2, precip: 0.29 };
     const weighted: [Factor, number][] =
       species === 'deer'
         ? [
-            [pressureFactor(ctx, 'deer'), 0.14],
-            [deerTemperature(ctx), 0.37],
-            [deerWind(ctx), 0.2],
-            [precipFactor(ctx, 'deer'), 0.29],
+            [pressureFactor(ctx, 'deer'), deerWeights.pressure],
+            [deerTemperature(ctx), deerWeights.temp],
+            [deerWind(ctx), deerWeights.wind],
+            [precipFactor(ctx, 'deer'), deerWeights.precip],
           ]
         : [
             [turkeyWind(ctx), 0.3],
